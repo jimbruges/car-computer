@@ -8,7 +8,7 @@
 python3 -m unittest discover -s tests -v
 ```
 
-Tests cover PID decoding/error handling, per-reading expiry, bounded persistence, GPS validation, the HTTP telemetry contract and cloud freshness semantics. They do not certify projection, vehicle communication or audio.
+Tests cover PID decoding/error handling, per-reading expiry, bounded persistence, GPS validation, the HTTP telemetry contract, cloud freshness semantics, and theme IPC/isolation/rollback. They do not certify projection, vehicle communication or audio.
 
 Physical acceptance: pair a phone, establish wireless Android Auto, verify reconnect after power cycling and touch alignment, play media and test calls, pair/read the real ELM327 with ignition on, test all Bluetooth roles concurrently, verify actual internet routing, and finally verify fresh Cloud properties with valid credentials/location. Driver AP capability alone is not a successful projection test.
 
@@ -20,6 +20,7 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Telemetry service | `systemctl --user status unoq-car-telemetry.service` |
 | Cloud service | `systemctl --user status unoq-car-cloud.service` (disabled until provisioned) |
 | LIVI settings | `~/.config/LIVI/config.json` |
+| Restore native appearance | `python3 ~/unoq-car-computer/scripts/set-theme.py restore` |
 | OBD and telemetry configuration | `~/.config/unoq-car-computer/config.json` |
 | Cloud credentials | `~/.config/unoq-car-computer/cloud.env`, mode `600` |
 | Latest snapshot and history | `~/.local/state/unoq-car-computer/` |

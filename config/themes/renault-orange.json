@@ -1,0 +1,15 @@
+{
+  "name": "Renault-inspired orange LCD",
+  "description": "Native LIVI colour preset, inspired by 2000s Renault amber displays. Does not replace fonts, layouts or phone projection styling.",
+  "config": {
+    "darkMode": true,
+    "primaryColorDark": "#F39827",
+    "highlightColorDark": "#C67C1D",
+    "backgroundColorDark": "#130B05",
+    "textColorDark": "#FFB047",
+    "primaryColorLight": "#492102",
+    "highlightColorLight": "#683009",
+    "backgroundColorLight": "#F5A138",
+    "textColorLight": "#281304"
+  }
+}

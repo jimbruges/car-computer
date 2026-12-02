@@ -1,0 +1,15 @@
+{
+  "name": "LIVI standard colours",
+  "description": "Remove native colour overrides and use LIVI's built-in palette.",
+  "config": {
+    "darkMode": true,
+    "primaryColorDark": null,
+    "highlightColorDark": null,
+    "backgroundColorDark": null,
+    "textColorDark": null,
+    "primaryColorLight": null,
+    "highlightColorLight": null,
+    "backgroundColorLight": null,
+    "textColorLight": null
+  }
+}

@@ -4,7 +4,7 @@ Turn an Arduino UNO Q and the Waveshare 10.1-inch DSI touchscreen into a wireles
 
 **Based on LIVI by Lasse Heitgres.** This repository provides the pinned software, board configuration, installer and telemetry services for repeating the setup on another UNO Q.
 
-[Installation](docs/setup.md) · [Audio and troubleshooting](docs/use-and-troubleshooting.md) · [OBD and Cloud](docs/integrations.md) · [Maintenance](docs/maintenance.md)
+[Installation](docs/setup.md) · [Audio and troubleshooting](docs/use-and-troubleshooting.md) · [OBD and Cloud](docs/integrations.md) · [Themes](docs/themes.md) · [Maintenance](docs/maintenance.md)
 
 ![LIVI upstream Android Auto screenshot showing its navigation interface](docs/screenshots/aa.png)
 
@@ -22,6 +22,7 @@ Observed on the connected board on **December 2, 2026**:
 | Wireless Android Auto | **Verified** | Pixel 7a connected; H.265 hardware decoding at 1280×720. |
 | Display speaker audio | **Verified** | User heard Android Auto music after the 16-bit PipeWire fix. |
 | Start at boot | **Verified** | Display and telemetry services start automatically. |
+| Renault-inspired amber colours | **Implemented; live configuration verified** | Reversible native UI preset, with dark and orange-backlight modes. Custom LCD font/layout is a concept. |
 | Animation smoothness | **Needs work** | Scrolling is jerky; 60 fps and lower main resolution did not help. |
 | Bluetooth ELM327 telemetry | **Implemented; hardware test pending** | Service is running. Adapter has not yet been powered in the car. |
 | Audio to the car over Bluetooth | **Hardware test pending** | Requires a car with A2DP media playback and testing concurrent Bluetooth roles. |
@@ -117,6 +118,22 @@ Keep **Disable Audio** off and start with a low **Head Unit** volume. The instal
 
 *These are credited LIVI UI examples, not captures of this board or live readings from the user's car. Dashboard examples include gear/navigation features beyond the generic OBD bridge. [Sources and license notices](docs/screenshots/README.md).*
 
+## Orange LCD theme
+
+An optional native colour preset recalls 2000s Renault amber displays. It includes orange text on dark and dark text on orange-backlight modes, plus a restore command. Android Auto retains its phone-rendered styling.
+
+**On the UNO Q:**
+
+```sh
+python3 ~/unoq-car-computer/scripts/set-theme.py renault-orange
+```
+
+Add `--mode light` for the orange backlight, or use `restore` to return to your previous colours. [Theme guide and interactive concept](docs/themes.md).
+
+![Original concept of a Renault-era orange LCD interface with dark text on an orange backlight](docs/themes/renault-light.png)
+
+*Design concept, not a board screenshot. The colour preset is implemented; this dot-matrix font and custom page layout would need a native LIVI UI build.*
+
 ## Guides and project layout
 
 | Guide | What it covers |
@@ -125,14 +142,15 @@ Keep **Disable Audio** off and start with a low **Head Unit** volume. The instal
 | [Using the display](docs/use-and-troubleshooting.md) | Audio selection, graphics fix, animation trials and quick diagnosis. |
 | [OBD, internet and Cloud](docs/integrations.md) | Pairing, supported readings, GPS input, cloud properties and CAN limits. |
 | [Maintenance and rollback](docs/maintenance.md) | Tests, service commands, local files and returning to the desktop. |
+| [Orange LCD theme](docs/themes.md) | Applying/restoring amber colours and exploring the original LCD concept. |
 | [Evidence](docs/evidence.md) / [Validation](docs/validation.md) | Sources, observed behaviour and unverified features. |
 
 | Directory | Contents |
 | --- | --- |
 | `scripts/` | Fetch, deploy, install, configuration and diagnostic tools. |
 | `carcomputer/` | OBD transport, telemetry state and optional Cloud publisher. |
-| `config/` | Version pins, default settings and WirePlumber audio rule. |
+| `config/` | Version pins, default settings, colour presets and WirePlumber audio rule. |
 | `systemd/` | Display, telemetry and Cloud service templates. |
-| `tests/` | PID parsing, freshness, persistence, HTTP and Cloud SDK checks. |
+| `tests/` | PID parsing, freshness, persistence, HTTP, Cloud SDK and theme rollback checks. |
 
 LIVI retains its GPL-3.0-or-later license and additional attribution terms. Downloads and screenshots preserve its license notices; upstream source is pinned in [config/versions.json](config/versions.json). Board credentials, paired-device data, diagnostics and downloaded artifacts are excluded from Git.

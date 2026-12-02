@@ -15,7 +15,7 @@ adb = [args.adb, "-s", args.serial]
 subprocess.run(adb + ["shell", "mkdir", "-p", "/home/arduino/unoq-car-computer"], check=True)
 with tempfile.TemporaryDirectory(prefix="unoq-deploy-") as temp:
     bundle = Path(temp) / "bundle.tar.gz"
-    contents = ["carcomputer", "config/default.json", "config/versions.json", "config/wireplumber", "scripts",
+    contents = ["carcomputer", "config/default.json", "config/versions.json", "config/wireplumber", "config/themes", "scripts",
                 "systemd", "tests", "docs", "README.md", "requirements-cloud.txt"]
     if (ROOT / "artifacts").is_dir():
         contents.append("artifacts")

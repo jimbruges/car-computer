@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orange LCD · Renault-era interface concept</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0d0d0c; color: #e8e6df; }
+  body { max-width: 1280px; margin: auto; padding: 24px; }
+  header { display: flex; justify-content: space-between; gap: 20px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 22px; font-weight: 550; margin: 0 0 8px; }
+  p { color: #b1b0a7; line-height: 1.5; max-width: 900px; }
+  select, button { background: #272724; color: #e8e6df; border: 1px solid #686860; padding: 12px; font: inherit; }
+  select:focus-visible, button:focus-visible { outline: 2px solid #ffb047; outline-offset: 3px; }
+  svg { width: 100%; height: auto; display: block; margin-top: 20px; }
+  svg [data-page]:focus-visible { outline: 2px solid #ffb047; }
+  nav { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  button[aria-pressed="true"] { border-color: #ffb047; color: #ffb047; }
+  code { color: #ffb047; }
+  @media (max-width: 600px) { body { padding: 12px; } }
+</style>
+<header>
+  <div><h1>Renault-era orange LCD</h1><p>An original interface study for the UNO Q display.</p></div>
+  <label>LCD treatment <select id="mode"><option value="dark">Orange text / dark</option><option value="light">Dark text / orange backlight</option></select></label>
+</header>
+<main>
+  <!-- LCD_SCENE -->
+  <nav aria-label="Concept pages">
+    <button type="button" data-preview="audio" aria-pressed="true">Audio</button>
+    <button type="button" data-preview="vehicle" aria-pressed="false">Vehicle / OBD</button>
+    <button type="button" data-preview="settings" aria-pressed="false">Settings</button>
+  </nav>
+  <p><strong>Concept, not a capture of the installed interface.</strong> The colour preset works in LIVI now. This dot-matrix font and layout would require a custom native UI. Android Auto retains its phone-rendered interface. The connection status and clock above are illustrative; OBD readings are unavailable.</p>
+  <p>On the board: <code>python3 ~/unoq-car-computer/scripts/set-theme.py renault-orange</code>. Add <code>--mode light</code> for the orange backlight. Use <code>restore</code> to undo.</p>
+</main>
+<script>
+  const palettes = /* LCD_PALETTES */;
+  const lcd = document.querySelector('svg');
+  document.getElementById('mode').addEventListener('change', event => {
+    Object.entries(palettes[event.target.value]).forEach(([key, value]) => lcd.style.setProperty(`--${key}`, value));
+  });
+  function showPage(page) {
+    ['audio', 'vehicle', 'settings'].forEach(name => {
+      document.getElementById(`page-${name}`).style.display = name === page ? '' : 'none';
+    });
+    document.querySelectorAll('[data-preview]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.preview === page));
+    });
+  }
+  document.querySelectorAll('[data-preview]').forEach(button => {
+    button.addEventListener('click', () => showPage(button.dataset.preview));
+  });
+  lcd.querySelectorAll('[data-page]').forEach(button => {
+    button.addEventListener('click', () => showPage(button.dataset.page));
+    button.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault(); showPage(button.dataset.page);
+      }
+    });
+  });
+</script>
+</html>

@@ -2,7 +2,9 @@
 
 [Project overview](../../README.md)
 
-The README images are UI examples from **LIVI 10.6.0**, commit `60e2d6572e775d81e6529cbef2a08e85c17b4ce3`. They are not screenshots of the connected UNO Q. The dashboard contains upstream sample values, including gear/navigation features that this project's generic OBD bridge does not supply.
+The images in this directory are UI examples from **LIVI 10.6.0**, commit `60e2d6572e775d81e6529cbef2a08e85c17b4ce3`. They are not screenshots of the connected UNO Q. The dashboard contains upstream sample values, including gear/navigation features that this project's generic OBD bridge does not supply.
+
+The separate [orange LCD concept images](../themes.md#a-fuller-renault-era-lcd-design) are original generated designs, not upstream screenshots or captures of the installed UI.
 
 | Local image | Original upstream image |
 | --- | --- |
