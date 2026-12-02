@@ -1,0 +1,13 @@
+[Unit]
+Description=UNO Q ELM327 telemetry to LIVI
+
+[Service]
+WorkingDirectory=__ROOT__
+ExecStart=/usr/bin/python3 -m carcomputer.bridge --config %h/.config/unoq-car-computer/config.json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=UNO Q LIVI direct DSI head unit
+After=systemd-user-sessions.service seatd.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=__USERNAME__
+PAMName=unoq-car
+WorkingDirectory=__HOME__
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=inherit
+Environment=LIVI_KIOSK=1
+Environment=LIBSEAT_BACKEND=seatd
+ExecStart=__ROOT__/scripts/launch.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

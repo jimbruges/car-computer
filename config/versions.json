@@ -1,0 +1,7 @@
+{
+  "livi_version": "10.6.0",
+  "livi_commit": "60e2d6572e775d81e6529cbef2a08e85c17b4ce3",
+  "livi_url": "https://github.com/f-io/LIVI/releases/download/v10.6.0/LIVI-10.6.0-linux-arm64.AppImage",
+  "livi_sha256": "f6351eab214cf928fdce4c2403730558359d9ebf0eef7a3ba72667ef465da3ee",
+  "cloud_sdk_commit": "a908265df93898ea6087334711071a2af747737a"
+}

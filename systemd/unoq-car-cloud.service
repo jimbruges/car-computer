@@ -1,0 +1,15 @@
+[Unit]
+Description=UNO Q latest vehicle telemetry to Arduino Cloud
+After=unoq-car-telemetry.service
+
+[Service]
+WorkingDirectory=__ROOT__
+EnvironmentFile=%h/.config/unoq-car-computer/cloud.env
+ExecStart=__ROOT__/.venv/bin/python -m carcomputer.cloud --config %h/.config/unoq-car-computer/config.json
+Restart=on-failure
+RestartSec=30
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

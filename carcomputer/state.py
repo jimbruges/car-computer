@@ -1,0 +1,85 @@
+import json
+import math
+import os
+from pathlib import Path
+import sqlite3
+import time
+
+from .elm import PIDS
+
+FIELDS = tuple(info[0] for info in PIDS.values())
+
+
+def load_config(path):
+    config = json.loads(Path(path).read_text())
+    for key in ("poll_seconds", "stale_seconds", "obd_timeout_seconds", "cloud_interval_seconds"):
+        if config[key] <= 0:
+            raise ValueError(f"{key} must be positive")
+    if config["history_rows"] < 1:
+        raise ValueError("history_rows must be positive")
+    config["state_dir"] = str(Path(config["state_dir"]).expanduser())
+    return config
+
+
+def read_gps(path, stale_seconds, now=None):
+    if not path:
+        return None
+    now = time.time() if now is None else now
+    try:
+        data = json.loads(Path(path).expanduser().read_text())
+        lat, lng, ts = (data[k] for k in ("lat", "lng", "ts"))
+        if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x)
+               for x in (lat, lng, ts)):
+            return None
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180 and 0 <= now - ts <= stale_seconds):
+            return None
+        return {"lat": lat, "lng": lng, "fixTs": int(ts * 1000)}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def atomic_json(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    with temporary.open("w") as stream:
+        json.dump(data, stream, allow_nan=False)
+        stream.write("\n")
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
+class State:
+    def __init__(self, directory, limit=10000):
+        self.directory = Path(directory)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.directory / "history.sqlite")
+        self.db.execute("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+        self.limit = limit
+        self.values = {}
+
+    def update(self, field, value, now=None):
+        self.values[field] = (value, time.monotonic() if now is None else now)
+
+    def snapshot(self, stale_seconds, connected, gps=None, now=None):
+        now = time.monotonic() if now is None else now
+        timestamp = time.time()
+        telemetry = {field: (self.values[field][0] if field in self.values
+                     and 0 <= now - self.values[field][1] <= stale_seconds else None)
+                     for field in FIELDS}
+        telemetry["gps"] = gps  # Null clears LIVI's previously merged fix when stale.
+        telemetry["ts"] = int(timestamp * 1000)
+        return {"updated_at": timestamp, "obd_connected": connected,
+                "field_ages": {field: now - observed for field, (_, observed) in self.values.items()},
+                "obd_fresh": connected and any(telemetry[k] is not None for k in FIELDS),
+                "gps_fresh": gps is not None, "telemetry": telemetry}
+
+    def save(self, snapshot):
+        atomic_json(self.directory / "latest.json", snapshot)
+        with self.db:
+            self.db.execute("INSERT INTO samples(payload) VALUES (?)", (json.dumps(snapshot, allow_nan=False),))
+            self.db.execute("DELETE FROM samples WHERE id NOT IN (SELECT id FROM samples ORDER BY id DESC LIMIT ?)",
+                            (self.limit,))
+
+    def close(self):
+        self.db.close()

@@ -1,0 +1,11 @@
+__pycache__/
+.venv/
+artifacts/
+results/
+*.sqlite*
+config/local.json
+config/cloud.env
+install.log
+.DS_Store
+.env
+*.env

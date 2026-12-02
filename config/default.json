@@ -1,0 +1,13 @@
+{
+  "obd_address": "",
+  "obd_channel": 1,
+  "obd_timeout_seconds": 4,
+  "poll_seconds": 1,
+  "stale_seconds": 15,
+  "livi_url": "http://127.0.0.1:4000/telemetry",
+  "state_dir": "~/.local/state/unoq-car-computer",
+  "gps_file": "",
+  "history_rows": 10000,
+  "cloud_interval_seconds": 10,
+  "cloud_fields": ["speedKph", "rpm", "coolantC", "fuelPct", "batteryV"]
+}
