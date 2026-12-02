@@ -1,0 +1,85 @@
+# OBD, internet, location and Arduino Cloud
+
+[Project overview](../README.md) · [Using the display](use-and-troubleshooting.md)
+
+## Bluetooth ELM327 mini
+
+**Current hardware status:** the telemetry service is installed and running, but the ELM327 has not yet been powered in the car. No live ECU readings have been verified.
+
+Before pairing, plug the adapter into the vehicle, turn ignition on, bring the UNO Q within Bluetooth range, and close any phone app using the adapter.
+
+This implementation supports **Bluetooth Classic SPP/RFCOMM ELM327**, not every product sold under the “mini” name. If your adapter exposes BLE GATT instead, a model-specific transport is still needed. Pair with BlueZ while parked, using the adapter's documented PIN:
+
+```sh
+bluetoothctl
+# In the interactive prompt:
+power on
+agent on
+default-agent
+scan on
+pair AA:BB:CC:DD:EE:FF
+trust AA:BB:CC:DD:EE:FF
+scan off
+quit
+```
+
+Find the Serial Port service's RFCOMM channel from the adapter's SDP record (`sdptool browse AA:BB:CC:DD:EE:FF` if available). Channel 1 is a configurable starting value, not a guarantee. No `/dev/rfcomm0` binding or root daemon is needed; Python opens a Bluetooth socket directly.
+
+Edit `~/.config/unoq-car-computer/config.json`: set `obd_address` and `obd_channel`. Then:
+
+```sh
+systemctl --user restart unoq-car-telemetry
+journalctl --user -u unoq-car-telemetry -f
+```
+
+The bridge discovers supported Mode 01 PIDs before polling. It can publish speed, RPM, coolant/intake/ambient temperature, throttle, fuel percentage, and ECU voltage to LIVI's dashboard. Availability depends on the car/ECU. No supported reading is replaced with fake data. Malformed, truncated or conflicting ECU replies are ignored. A disconnected adapter retries; readings expire individually after 15 seconds, and lost GPS fixes are cleared in LIVI. Values may remain visible until this timeout. Only ELM initialization and Mode 01 current-data queries are exposed; no ECU coding, actuator control or trouble-code clearing.
+
+Latest state: `~/.local/state/unoq-car-computer/latest.json`. SQLite history retains at most 10,000 snapshots in the same directory. This bounded local history continues through cloud outages. It is not an ignition-aware trip logger; mounting power and orderly shutdown remain deployment concerns.
+
+## Internet and location
+
+Projection is not assumed to give the UNO Q internet access. A phone using cellular data for its projected apps does not automatically route arbitrary Linux traffic. While the board's only Wi-Fi interface is the projection AP, a separate home/hotspot station connection may be unavailable. Bluetooth PAN tethering is a no-USB candidate if the phone supports it concurrently with projection; it needs a verified DHCP/default route and DNS, and is not automatically configured here. With no working uplink, cloud stays offline and local history continues.
+
+Likewise, a projected navigation map is not a generic phone-GPS API. LIVI documents GPS input from the vehicle toward the phone. The current bridge accepts an explicit local GPS file via `gps_file`; obtaining a fix from a phone companion app, a separate receiver, or a vehicle-specific CAN decoder is not implemented. No location is fabricated or uploaded without a fresh fix.
+
+An external location producer can atomically write this JSON and configure its path. `ts` is Unix seconds; `lat`/`lng` are decimal degrees. Fixes expire using `stale_seconds`:
+
+```json
+{"lat": 51.5, "lng": -0.12, "ts": 1796212800}
+```
+
+This example is illustrative and will be rejected when stale. Position data can also feed LIVI's vehicle-to-phone GPS channel; it does not prove phone-to-vehicle GPS access.
+
+## Arduino Cloud
+
+Create a device compatible with the official SDK's device ID/secret-key authentication and associate it with a Thing. Creating cloud resources and granting credentials is not automated. Give each replicated board its own device identity. Configure **read-only** properties matching the publisher:
+
+| Property | Cloud type | Purpose |
+| --- | --- | --- |
+| `speedKph`, `rpm`, `coolantC`, `fuelPct`, `batteryV` | Floating Point Number | Available OBD values |
+| `obdFresh`, `gpsFresh` | Boolean | Validity of the latest readings |
+| `sampleTime` | Character String | Original UTC sample time |
+| `validFields` | Character String | Comma-separated properties fresh at publish time |
+| `location` | Location | Latitude/longitude, only with a fresh fix |
+
+Remove unwanted numeric properties from `cloud_fields` in the board configuration and from the Thing consistently. Numeric/map values can retain their last cloud value after a sensor outage: always display `validFields`, the freshness flags and sample time beside them. An individual PID may be unavailable while another remains fresh, so `obdFresh` alone does not validate every gauge.
+
+Create `~/.config/unoq-car-computer/cloud.env`, mode 600, on the board:
+
+```text
+ARDUINO_DEVICE_ID=your-device-id
+ARDUINO_SECRET_KEY=your-device-secret
+```
+
+Then run:
+
+```sh
+bash ~/unoq-car-computer/scripts/enable-cloud.sh
+journalctl --user -u unoq-car-cloud -f
+```
+
+The official Arduino SDK is pinned to a source commit; this optional step creates a Python virtual environment. The cloud service publishes the latest fresh sample every ten seconds when connectivity exists. SDK reconnects are independent of OBD collection. Local SQLite history is retained through outages, but historical samples are **not** backfilled into Cloud charts and delivery is not claimed as exactly-once. Credentials and actual cloud delivery have not been tested on this board.
+
+## CAN alternative
+
+Direct CAN remains a future integration, not an implemented transport. A CAN controller requires a compatible physical transceiver and verified UNO Q pins/firmware; never connect CAN-H/CAN-L directly to MCU GPIO. Car-specific CAN IDs and signal scaling require the make/model/year and a validated DBC or equivalent. With no extra hardware, the existing Bluetooth OBD adapter is the supported starting point. The vehicle's generic Mode 01 data does not guarantee GPS, gear, doors or other manufacturer-specific signals.

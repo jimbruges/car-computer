@@ -1,0 +1,77 @@
+# Using the display and troubleshooting
+
+[Project overview](../README.md) · [Installation](setup.md)
+
+## Display and projection
+
+To apply a launcher update without reinstalling packages, run on the board:
+
+```sh
+bash ~/unoq-car-computer/scripts/restart-display.sh
+```
+
+The linear-buffer setting addresses observed Mesa 26.1.6/kernel compatibility errors. It can increase memory bandwidth use. Revalidate it after graphics stack updates; an explicit `FD_MESA_DEBUG` environment setting overrides the default.
+
+Android Auto animation remains jerky in the user's testing. Full-resolution 60 fps was worse; a lower-resolution 30 fps stream gave similar lag and a softer image. The current baseline remains 30 fps at the original resolution. To run a reversible comparison through LIVI's local settings API, use the board terminal:
+
+```sh
+python3 ~/unoq-car-computer/scripts/set-projection-fps.py 60 --apply
+# Restore the original canvas and frame rate:
+python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --apply
+```
+
+`--apply` briefly reconnects the phone. `--resolution low` selects an 800×500 canvas and the 800×480 Android Auto tier; the physical display and touch calibration are unchanged. These choices are saved locally. Installer reruns restore the original projection baseline.
+
+LIVI also advertises an Android Auto instrument-cluster stream when its dashboard is enabled on the main screen. The initial auxiliary settings were 1280×720 at 60 fps. A trial reduced that auxiliary stream while keeping the main image sharp; a smoother result has not yet been confirmed. To reproduce it, or restore the original auxiliary settings:
+
+```sh
+python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --cluster light --apply
+python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --cluster original --apply
+```
+
+This keeps LIVI's dashboard available for OBD data; it changes the phone's auxiliary video configuration rather than disabling the dashboard.
+
+## Audio
+
+The Waveshare display has two built-in speakers. Its Line Out speaker connection is mono; MIC-IN/HPH is stereo headphone output with microphone input, and the separate Earphones Out is mono. After installation/reboot this board exposes the headphone and lineout sinks in the HiFi profile.
+
+In **LIVI Settings → Audio → Audio Output**, choose:
+
+- **Built-in Audio Lineout playback** for the display speakers.
+- **Built-in Audio Headphones playback** for the stereo MIC-IN/HPH jack.
+- The car's Bluetooth output after it has been paired and connected for A2DP.
+
+Keep **Disable Audio** off. Start with **Head Unit** volume around 20%, then adjust. The output choice is optional and can be changed in the same menu. Android Auto music through the display speakers was confirmed by the user on December 2, 2026. Jack playback and calls still need separate listening tests.
+
+On this board, the default PipeWire `S24_LE` hardware format was silent even with an active stream and unmuted controls. A controlled tone through ALSA `S16_LE` was audible; setting PipeWire to `S16LE` at 48 kHz made both built-in playback routes audible through the speakers. The installer copies [the scoped WirePlumber rule](../config/wireplumber/51-unoq-pcm-format.conf) into `~/.config/wireplumber/wireplumber.conf.d/`. It changes only the UNO Q's two built-in playback nodes and preserves output selection and volume settings. This is an observed compatibility workaround, not a diagnosis of the underlying driver defect. Revalidate after kernel or audio-stack updates.
+
+To apply this audio update to an existing installation without reinstalling packages, deploy the updated files and run as the board's normal user:
+
+```sh
+bash ~/unoq-car-computer/scripts/configure-audio.sh --restart
+```
+
+This restarts WirePlumber and briefly interrupts audio. The setting survives service restarts and is loaded at boot. Playback after a fresh WirePlumber restart was confirmed without any codec-reset service. To roll back the format setting, remove `~/.config/wireplumber/wireplumber.conf.d/51-unoq-pcm-format.conf` and restart WirePlumber.
+
+For car Bluetooth audio, pair/trust the car, connect its A2DP audio sink, and select that output in LIVI or PipeWire. The UNO Q is the A2DP **source**, and the car is the **sink**. Android Auto also needs the phone-facing HFP role. Keep LIVI's own Bluetooth role management: its helper handles the phone connection while PipeWire handles playback. Simultaneous phone HFP, car A2DP and OBD RFCOMM must be tested on the shared adapter. Car microphone/call routing and latency are unverified. If the car only supports phone calls rather than A2DP media, this output path is unavailable.
+
+Useful diagnostics:
+
+```sh
+bash ~/unoq-car-computer/scripts/probe.sh
+bluetoothctl info CAR_MAC
+pactl list short sinks
+wpctl status
+```
+
+## Quick diagnosis
+
+| Symptom | Check or action |
+| --- | --- |
+| Corrupted or scrambled picture | Apply `scripts/restart-display.sh`; the launcher requests compatible linear GPU buffers. |
+| Speakers click but music is silent | Apply `scripts/configure-audio.sh --restart`; verify the built-in sink reports `s16le` in `pactl list short sinks`. |
+| OBD dashboard has no readings | Power the adapter in the car, turn ignition on, configure its Bluetooth address/channel and inspect the telemetry journal. |
+| Cloud stays offline | Verify the board itself has DNS and an internet route; phone projection alone is insufficient. |
+| Scrolling feels jerky | Keep the original 30 fps baseline. The tested 60 fps and lower main resolution did not improve it. |
+
+See [maintenance and rollback](maintenance.md) for service commands and desktop recovery.

@@ -1,0 +1,21 @@
+# Screenshot sources
+
+[Project overview](../../README.md)
+
+The README images are UI examples from **LIVI 10.6.0**, commit `60e2d6572e775d81e6529cbef2a08e85c17b4ce3`. They are not screenshots of the connected UNO Q. The dashboard contains upstream sample values, including gear/navigation features that this project's generic OBD bridge does not supply.
+
+| Local image | Original upstream image |
+| --- | --- |
+| [aa.png](aa.png) | [docs/media/aa.png](https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/docs/media/aa.png) |
+| [settings.png](settings.png) | [docs/media/settings.png](https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/docs/media/settings.png) |
+| [telemetry.png](telemetry.png) | [docs/media/telemetry.png](https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/docs/media/telemetry.png) |
+
+Images were resized proportionally to 1280×768 and saved as optimized PNGs for the README. Their UI content is unchanged.
+
+**Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI).** Copyright © 2025–2026 Lasse Heitgres. The upstream [LICENSE](LICENSE) and [NOTICE](NOTICE) are retained alongside the images.
+
+## Capturing this board
+
+On December 2, 2026 the pinned LIVI compositor had no standard screenshot-capture protocol exposed in its source. The readable `/dev/fb0` buffer contained a single colour and did not represent the active DRM kiosk. No blank framebuffer image is presented as a hardware screenshot.
+
+Future hardware photos or captures should identify the board/version and distinguish live vehicle data from demonstrations. Review images for phone notifications, location, credentials and other personal details before committing them.
