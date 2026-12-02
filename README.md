@@ -58,6 +58,15 @@ python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full -
 
 `--apply` briefly reconnects the phone. `--resolution low` selects an 800×500 canvas and the 800×480 Android Auto tier; the physical display and touch calibration are unchanged. These choices are saved locally. Installer reruns restore the original projection baseline.
 
+LIVI also advertises an Android Auto instrument-cluster stream when its dashboard is enabled on the main screen. The initial auxiliary settings were 1280×720 at 60 fps. A trial reduced that auxiliary stream while keeping the main image sharp; a smoother result has not yet been confirmed. To reproduce it, or restore the original auxiliary settings:
+
+```sh
+python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --cluster light --apply
+python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --cluster original --apply
+```
+
+This keeps LIVI's dashboard available for OBD data; it changes the phone's auxiliary video configuration rather than disabling the dashboard.
+
 ## Bluetooth ELM327 mini
 
 This implementation supports **Bluetooth Classic SPP/RFCOMM ELM327**, not every product sold under the “mini” name. If your adapter exposes BLE GATT instead, a model-specific transport is still needed. Pair with BlueZ while parked, using the adapter's documented PIN:
