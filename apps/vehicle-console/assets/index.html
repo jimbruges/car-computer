@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>UNO Q · Vehicle Console</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">UNO Q / VEHICLE CONSOLE</p><h1 id="page-title">Vehicle</h1></div>
+    <div class="header-right"><time id="clock">--:--</time><button id="theme" aria-label="Switch LCD colours">LCD ◐</button><button id="return">Return to LIVI ↗</button></div>
+  </header>
+  <nav aria-label="Pages">
+    <button data-page="vehicle" aria-current="page">01 Vehicle</button>
+    <button data-page="motion">02 G forces</button>
+    <button data-page="diagnostics">03 Diagnostics</button>
+    <button data-page="recordings">04 Recordings</button>
+  </nav>
+  <main>
+    <p id="connection" class="status" role="status">Connecting to the vehicle service…</p>
+    <section id="vehicle" aria-label="Vehicle readings">
+      <div class="metrics">
+        <article><h2>Speed</h2><p class="reading" data-signal="speedKph">--</p><span>km/h</span><small data-source="speedKph">Unavailable</small></article>
+        <article><h2>Engine</h2><p class="reading" data-signal="rpm">--</p><span>rpm</span><small data-source="rpm">Unavailable</small></article>
+        <article><h2>Coolant</h2><p class="reading" data-signal="coolantC">--</p><span>°C</span><small data-source="coolantC">Unavailable</small></article>
+        <article><h2>Battery</h2><p class="reading" data-signal="batteryV">--</p><span>V</span><small data-source="batteryV">Unavailable</small></article>
+        <article><h2>Fuel</h2><p class="reading" data-signal="fuelPct">--</p><span>%</span><small data-source="fuelPct">Unavailable</small></article>
+        <article><h2>Throttle</h2><p class="reading" data-signal="throttlePct">--</p><span>%</span><small data-source="throttlePct">Unavailable</small></article>
+      </div>
+      <p class="note">Live values come from the vehicle. An unavailable reading stays blank.</p>
+    </section>
+    <section id="motion" hidden aria-label="Acceleration">
+      <div class="motion-layout">
+        <div class="plot-panel"><canvas id="gplot" width="500" height="430" aria-label="Forward and lateral acceleration plot"></canvas><p class="note">Forward ↑ · Left ← · Rings: 0.5 g / 1 g</p></div>
+        <div>
+          <div class="motion-values"><article><h2>Forward / braking</h2><p id="forward" class="reading">--</p><span>g</span></article><article><h2>Left / right</h2><p id="left" class="reading">--</p><span>g</span></article></div>
+          <p id="motion-status" class="status">Modulino Movement not connected</p>
+          <div class="actions"><button data-action="calibrate">Calibrate while stationary</button><button id="record" data-action="record_start">Start recording</button></div>
+          <p id="calibration-status" class="note">Mount the sensor firmly and calibrate at rest.</p>
+          <details><summary>Sensor mounting axes</summary><p>Choose sensor axes pointing forward, left and up. Changing these requires recalibration.</p>
+            <form id="axes"><label>Forward<select name="forward"></select></label><label>Left<select name="left"></select></label><label>Up<select name="up"></select></label><button type="submit">Save mounting</button></form>
+          </details>
+        </div>
+      </div>
+      <p class="note">Acceleration relative to stationary calibration. Vehicle tilt affects the result. Motion recording does not measure GPS speed or Dragy-style run times.</p>
+    </section>
+    <section id="diagnostics" hidden aria-label="Fault diagnostics">
+      <div class="section-head"><div><h2>Engine / emissions</h2><p class="note">Standard OBD fault codes and readiness. Module-specific Renault diagnostics are not included.</p></div><button data-action="scan" id="scan">Read fault codes</button></div>
+      <p id="scan-status" class="status">No diagnostic scan yet</p>
+      <div class="metrics diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" class="reading compact">--</p></article></div>
+      <div class="codes"><article><h2>Stored</h2><ul id="codes-stored"><li>Not scanned</li></ul></article><article><h2>Pending</h2><ul id="codes-pending"><li>Not scanned</li></ul></article><article><h2>Permanent</h2><ul id="codes-permanent"><li>Not scanned</li></ul></article></div>
+      <h2>Emissions readiness</h2><div id="readiness" class="readiness"><p class="note">Not scanned</p></div>
+    </section>
+    <section id="recordings" hidden aria-label="Motion recordings">
+      <div class="section-head"><div><h2>Recorded sessions</h2><p class="note">Raw accelerometer, gyro and calibrated G forces. Up to 20 sessions, 2 minutes each.</p></div><button data-action="record_stop">Stop recording</button></div>
+      <p id="record-status" class="status">No active recording</p>
+      <div id="runs"><p class="note">No recordings yet. Connect and calibrate the motion sensor to begin.</p></div>
+    </section>
+  </main>
+  <footer><span id="footer-sources">OBD -- / MCU --</span><span>LOCAL DATA / OFFLINE READY</span></footer>
+  <div id="toast" role="alert" hidden></div>
+</body>
+</html>

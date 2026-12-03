@@ -1,4 +1,4 @@
-"""Bluetooth Classic ELM327, restricted to Mode 01 current-data requests.
+"""Bluetooth Classic ELM327, restricted to current data and read-only diagnostics.
 
 No DTC clearing, ECU coding, actuator control, or raw CAN transmission API.
 ATH0/ATS0 make expected responses headerless; reject malformed or conflicting
@@ -74,9 +74,9 @@ class ELM:
             raise
 
     def command(self, cmd):
-        if not (cmd in ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0")
+        if not (cmd in ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATDPN", "03", "07", "0A")
                 or re.fullmatch(r"01[0-9A-F]{2}", cmd)):
-            raise ValueError("Only ELM initialization and Mode 01 are allowed")
+            raise ValueError("Only ELM initialization, current data and read-only diagnostics are allowed")
         self.sock.sendall((cmd + "\r").encode("ascii"))
         reply = bytearray()
         deadline = time.monotonic() + self.timeout

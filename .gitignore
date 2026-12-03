@@ -9,3 +9,6 @@ install.log
 .DS_Store
 .env
 *.env
+apps/*/data/
+apps/*/.cache/
+*.arduino-app.zip

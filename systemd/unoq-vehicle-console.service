@@ -1,0 +1,16 @@
+[Unit]
+Description=UNO Q Vehicle Console App Lab backend
+After=unoq-car-telemetry.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 __STARTER__ __APP__
+ExecStop=-/usr/bin/arduino-app-cli app stop __APP__
+TimeoutStartSec=120
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

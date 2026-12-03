@@ -1,10 +1,10 @@
 # UNO Q car computer
 
-Turn an Arduino UNO Q and the Waveshare 10.1-inch DSI touchscreen into a wireless Android Auto display, with built-in speaker audio, a Bluetooth OBD telemetry bridge and optional Arduino Cloud publishing.
+Turn an Arduino UNO Q and the Waveshare 10.1-inch DSI touchscreen into a wireless Android Auto display, with built-in speaker audio, a Bluetooth OBD telemetry bridge, an independent App Lab vehicle console and optional Arduino Cloud publishing.
 
 **Based on LIVI by Lasse Heitgres.** This repository provides the pinned software, board configuration, installer and telemetry services for repeating the setup on another UNO Q.
 
-[Installation](docs/setup.md) · [Audio and troubleshooting](docs/use-and-troubleshooting.md) · [OBD and Cloud](docs/integrations.md) · [Themes](docs/themes.md) · [Maintenance](docs/maintenance.md)
+[Installation](docs/setup.md) · [Vehicle Console / Movement](docs/vehicle-console.md) · [Audio and troubleshooting](docs/use-and-troubleshooting.md) · [OBD and Cloud](docs/integrations.md) · [Themes](docs/themes.md) · [Maintenance](docs/maintenance.md)
 
 ![LIVI upstream Android Auto screenshot showing its navigation interface](docs/screenshots/aa.png)
 
@@ -14,7 +14,7 @@ Turn an Arduino UNO Q and the Waveshare 10.1-inch DSI touchscreen into a wireles
 
 ## What works today
 
-Observed on the connected board on **December 2, 2026**:
+Observed on the connected board on **December 2–3, 2026**:
 
 | Feature | Status | Details |
 | --- | --- | --- |
@@ -23,11 +23,15 @@ Observed on the connected board on **December 2, 2026**:
 | Display speaker audio | **Verified** | User heard Android Auto music after the 16-bit PipeWire fix. |
 | Start at boot | **Verified** | Display and telemetry services start automatically. |
 | Renault-inspired amber colours | **Implemented; live configuration verified** | Reversible native UI preset, with dark and orange-backlight modes. Custom LCD font/layout is a concept. |
+| Independent App Lab Vehicle Console | **Verified** | Amber WebUI/GTK touch app alongside unmodified LIVI; four pages and Return to LIVI checked. |
+| Modulino Movement G-force recording | **Verified on the bench** | MCU → RouterBridge → App Lab; stationary calibration and real CSV recording passed. |
+| Standard OBD fault codes/readiness | **Implemented; car test pending** | Reuses the single ELM327 owner; read-only stored/pending/permanent codes. |
 | Animation smoothness | **Needs work** | Scrolling is jerky; 60 fps and lower main resolution did not help. |
 | Bluetooth ELM327 telemetry | **Implemented; hardware test pending** | Service is running. Adapter has not yet been powered in the car. |
 | Audio to the car over Bluetooth | **Hardware test pending** | Requires a car with A2DP media playback and testing concurrent Bluetooth roles. |
-| Arduino Cloud | **Implemented; provisioning pending** | Needs per-board credentials and a verified internet uplink. |
-| Phone internet and GPS export | **Not configured** | Projection alone has not been shown to provide either to Linux. |
+| Phone internet via Bluetooth tethering | **Verified** | Pixel supplied DHCP/default route and working DNS/HTTPS alongside projection Wi-Fi; reconnect enabled. |
+| Arduino Cloud | **Implemented; provisioning pending** | Internet uplink checked; per-board credentials and real delivery still pending. |
+| Phone GPS export | **Not configured** | A location producer is still required. |
 | CarPlay / direct CAN | **Unavailable in this setup** | CarPlay needs authentication hardware; direct CAN transport is not implemented. |
 
 The checked configuration is Debian 13.2 ARM64, kernel `7.0.0-g122c2c22d838`, 4 GB RAM and LIVI **10.6.0**. See [hardware observations](docs/evidence.md) and [validation results](docs/validation.md) for the evidence and remaining tests.
@@ -41,6 +45,7 @@ The checked configuration is Debian 13.2 ARM64, kernel `7.0.0-g122c2c22d838`, 4 
 | Compatible power supply | Power the board/display according to the Waveshare setup guide. |
 | Android phone | Wireless Android Auto; the tested phone is a Pixel 7a. |
 | Bluetooth Classic ELM327 mini, optional | Reads vehicle-supported OBD-II current-data PIDs. BLE variants need a different driver. |
+| Modulino Movement, optional | Connects to the UNO Q's MCU over the Modulino/Qwiic connector; accelerometer and gyro recording. |
 
 ```mermaid
 flowchart LR
@@ -58,9 +63,10 @@ flowchart LR
     Adapter[ELM327 in the car] -.->|Bluetooth Classic serial| OBD
     LIVI -.->|Optional Bluetooth A2DP| Car[Car speakers]
     Publisher -.->|Verified internet uplink required| Cloud[Arduino Cloud]
+    Phone -->|Tested Bluetooth PAN internet| Publisher
 ```
 
-Dashed connections still need vehicle/network testing. Local telemetry history continues without an internet connection.
+Dashed connections still need vehicle/cloud testing. Local telemetry history continues without an internet connection. [Vehicle Console architecture](docs/vehicle-console.md#source-boundaries-and-future-can) shows the App Lab/MCU path.
 
 ## Install on another UNO Q
 
@@ -118,6 +124,42 @@ Keep **Disable Audio** off and start with a low **Head Unit** volume. The instal
 
 *These are credited LIVI UI examples, not captures of this board or live readings from the user's car. Dashboard examples include gear/navigation features beyond the generic OBD bridge. [Sources and license notices](docs/screenshots/README.md).*
 
+## Vehicle Console: App Lab, motion and diagnostics
+
+An independent Arduino App Lab app adds vehicle readings, G-force recording,
+standard OBD diagnostics and CSV export. It uses Arduino's WebUI brick, with a
+small GTK/WebKit window over LIVI. **Return to LIVI** closes the app window and
+selects projection. No LIVI fork is required; the stock LIVI navigation bar has
+no external app-tile API.
+
+| G forces · dark amber | G forces · orange backlight |
+| --- | --- |
+| ![Actual Vehicle Console dark amber page with live stationary Movement data](docs/screenshots/vehicle-console-motion-dark.png) | ![Actual Vehicle Console orange-backlight page with live stationary Movement data](docs/screenshots/vehicle-console-motion-light.png) |
+
+*Actual app WebKit captures from the connected UNO Q on December 3, 2026.
+Readings are from the attached module at rest after calibration, not a driving test.*
+
+The Arduino sketch samples Modulino Movement on `Wire1` and sends bounded,
+timestamped batches through RouterBridge. The app stores raw acceleration,
+gyro and calibrated G forces locally. Stationary calibration and a five-second
+CSV export with 443 real samples passed. This is a motion recorder; accurate
+Dragy-style speed/distance timing is not implemented.
+
+Standard fault codes/readiness use the existing ELM327 connection. A separate
+decoded-signal adapter is prepared for a future MCU CAN node, with source
+priority and expiry independent of the UI. The adapter's live vehicle test and
+CAN hardware/vehicle signal map remain pending.
+
+```sh
+# On your computer: import this ZIP in App Lab, then Run it.
+python3 scripts/package-vehicle-app.py /tmp/vehicle-console.arduino-app.zip
+```
+
+[Vehicle Console guide](docs/vehicle-console.md) covers the imported app path,
+MCU package/offline build, calibration, startup, screenshots and CAN contracts.
+The default package is Python only; `--with-mcu` includes the Movement sketch
+and replaces the existing MCU sketch when Run in App Lab.
+
 ## Orange LCD theme
 
 An optional native colour preset recalls 2000s Renault amber displays. It includes orange text on dark and dark text on orange-backlight modes, plus a restore command. Android Auto retains its phone-rendered styling.
@@ -141,6 +183,7 @@ Add `--mode light` for the orange backlight, or use `restore` to return to your 
 | [Installation](docs/setup.md) | Carrier prerequisites, ADB, pinned downloads, deployment and boot setup. |
 | [Using the display](docs/use-and-troubleshooting.md) | Audio selection, graphics fix, animation trials and quick diagnosis. |
 | [OBD, internet and Cloud](docs/integrations.md) | Pairing, supported readings, GPS input, cloud properties and CAN limits. |
+| [Vehicle Console](docs/vehicle-console.md) | Independent App Lab app, motion recording, diagnostics, MCU setup and extension contracts. |
 | [Maintenance and rollback](docs/maintenance.md) | Tests, service commands, local files and returning to the desktop. |
 | [Orange LCD theme](docs/themes.md) | Applying/restoring amber colours and exploring the original LCD concept. |
 | [Evidence](docs/evidence.md) / [Validation](docs/validation.md) | Sources, observed behaviour and unverified features. |
@@ -149,6 +192,8 @@ Add `--mode light` for the orange backlight, or use `restore` to return to your 
 | --- | --- |
 | `scripts/` | Fetch, deploy, install, configuration and diagnostic tools. |
 | `carcomputer/` | OBD transport, telemetry state and optional Cloud publisher. |
+| `apps/vehicle-console/` | Independent App Lab WebUI, signal adapters, calibration and bounded motion recordings. |
+| `firmware/vehicle-sensors/` | Arduino RouterBridge/Modulino sketch, pinned profile and library checksums. |
 | `config/` | Version pins, default settings, colour presets and WirePlumber audio rule. |
 | `systemd/` | Display, telemetry and Cloud service templates. |
 | `tests/` | PID parsing, freshness, persistence, HTTP, Cloud SDK and theme rollback checks. |

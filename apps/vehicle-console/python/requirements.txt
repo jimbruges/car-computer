@@ -1,0 +1,2 @@
+# App Lab supplies WebUI and RouterBridge in its pinned Python runner.
+# The application core uses the Python standard library only.

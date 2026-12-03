@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 
 from .elm import ELM
 from .state import State, load_config, read_gps
+from .console_host import ConsoleHost
 
 
 def push(url, telemetry):
@@ -25,6 +26,9 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = load_config(args.config)
     state = State(config["state_dir"], config["history_rows"])
+    console = ConsoleHost()
+    if config.get("console_socket"):
+        console.start(config["console_socket"])
     running = True
     def stop(*_):
         nonlocal running
@@ -58,6 +62,7 @@ def main():
                     retry_at = time.monotonic() + 10
             gps = read_gps(config["gps_file"], config["stale_seconds"])
             snapshot = state.snapshot(config["stale_seconds"], elm is not None, gps)
+            console.publish(snapshot)
             state.save(snapshot)
             try:
                 push(config["livi_url"], snapshot["telemetry"])
@@ -65,12 +70,15 @@ def main():
                 if time.monotonic() - last_error_log >= 60:
                     logging.warning("LIVI telemetry unavailable: %s", error)
                     last_error_log = time.monotonic()
+            # The polling thread owns all ELM operations; never race a second socket.
+            console.perform_scan(elm)
             if args.once:
                 break
             deadline = time.monotonic() + config["poll_seconds"]
             while running and time.monotonic() < deadline:
                 time.sleep(min(0.2, max(0, deadline - time.monotonic())))
     finally:
+        console.close()
         if elm:
             elm.close()
         state.close()

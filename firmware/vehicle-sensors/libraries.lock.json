@@ -1,0 +1,109 @@
+{
+  "libraries": [
+    {
+      "name": "Arduino_RouterBridge",
+      "version": "0.4.4",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_RouterBridge-0.4.4.zip",
+      "archiveFileName": "Arduino_RouterBridge-0.4.4.zip",
+      "checksum": "SHA-256:3f56954bf3331f25d5d468c666f181397e6f155668f712e94ef75f8f17cc4e1e"
+    },
+    {
+      "name": "Arduino_RPClite",
+      "version": "0.4.0",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_RPClite-0.4.0.zip",
+      "archiveFileName": "Arduino_RPClite-0.4.0.zip",
+      "checksum": "SHA-256:1c84bd193e0b5c2b43fe0c55014b6b483f414d209a56852e521aed60753f68b3"
+    },
+    {
+      "name": "Arduino_Modulino",
+      "version": "0.10.0",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_Modulino-0.10.0.zip",
+      "archiveFileName": "Arduino_Modulino-0.10.0.zip",
+      "checksum": "SHA-256:30e6d780a936ccda516b7b584d0017884268a79ff4aa9fb912b6a8234bf58b3c"
+    },
+    {
+      "name": "Arduino_LSM6DSOX",
+      "version": "1.1.2",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_LSM6DSOX-1.1.2.zip",
+      "archiveFileName": "Arduino_LSM6DSOX-1.1.2.zip",
+      "checksum": "SHA-256:9510bdb4e98f699c2acd7431e15993e80e796e7613f4d419303e525525f2c9b7"
+    },
+    {
+      "name": "MsgPack",
+      "version": "0.4.2",
+      "url": "https://downloads.arduino.cc/libraries/github.com/hideakitai/MsgPack-0.4.2.zip",
+      "archiveFileName": "MsgPack-0.4.2.zip",
+      "checksum": "SHA-256:1195c3e243db14841356073b791771be40d1e986a8ae97c67ed8886cc0599023"
+    },
+    {
+      "name": "STM32duino VL53L4CD",
+      "version": "1.0.5",
+      "url": "https://downloads.arduino.cc/libraries/github.com/stm32duino/STM32duino_VL53L4CD-1.0.5.zip",
+      "archiveFileName": "STM32duino_VL53L4CD-1.0.5.zip",
+      "checksum": "SHA-256:7ed8b0887be81e9d14f5cfac42ea31914c26a3dbaa3328c1de683944697d04e2"
+    },
+    {
+      "name": "STM32duino VL53L4ED",
+      "version": "1.0.1",
+      "url": "https://downloads.arduino.cc/libraries/github.com/stm32duino/STM32duino_VL53L4ED-1.0.1.zip",
+      "archiveFileName": "STM32duino_VL53L4ED-1.0.1.zip",
+      "checksum": "SHA-256:84253c02f823b947799e20cba08f518fc598fdb07a5a0181c85a472a26a97fa1"
+    },
+    {
+      "name": "Arduino_LPS22HB",
+      "version": "1.0.3",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_LPS22HB-1.0.3.zip",
+      "archiveFileName": "Arduino_LPS22HB-1.0.3.zip",
+      "checksum": "SHA-256:041c8089766b7819a8891c9b3b29c9feb553a619436af060f32446abd27e8388"
+    },
+    {
+      "name": "Arduino_HS300x",
+      "version": "1.0.1",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_HS300x-1.0.1.zip",
+      "archiveFileName": "Arduino_HS300x-1.0.1.zip",
+      "checksum": "SHA-256:917ee3ec5b9a8a6c8dbefeecc0867e920b3ca1a0e8b0922d554cfcfbdc240457"
+    },
+    {
+      "name": "ArduinoGraphics",
+      "version": "1.1.5",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/ArduinoGraphics-1.1.5.zip",
+      "archiveFileName": "ArduinoGraphics-1.1.5.zip",
+      "checksum": "SHA-256:23ba86a75b898ed59221459fccce84ddc3d031cbe8b5b81c15b8e43fc1f4c8fa"
+    },
+    {
+      "name": "Arduino_LTR381RGB",
+      "version": "1.0.1",
+      "url": "https://downloads.arduino.cc/libraries/github.com/arduino-libraries/Arduino_LTR381RGB-1.0.1.zip",
+      "archiveFileName": "Arduino_LTR381RGB-1.0.1.zip",
+      "checksum": "SHA-256:59d238557bdf39762819e66dbf144ea64a1282a5c4abf877f6101046319f456d"
+    },
+    {
+      "name": "SHT31",
+      "version": "0.5.3",
+      "url": "https://downloads.arduino.cc/libraries/github.com/RobTillaart/SHT31-0.5.3.zip",
+      "archiveFileName": "SHT31-0.5.3.zip",
+      "checksum": "SHA-256:151dd0370a010bd934c92efa860a2e4536b4a5f510bc100d51b71098ae362150"
+    },
+    {
+      "name": "ArxContainer",
+      "version": "0.7.0",
+      "url": "https://downloads.arduino.cc/libraries/github.com/hideakitai/ArxContainer-0.7.0.zip",
+      "archiveFileName": "ArxContainer-0.7.0.zip",
+      "checksum": "SHA-256:d0dea8dd2af43fb7edd88b136f025958cae6bbb7b878e02d8f2f02603d93d6b9"
+    },
+    {
+      "name": "ArxTypeTraits",
+      "version": "0.3.2",
+      "url": "https://downloads.arduino.cc/libraries/github.com/hideakitai/ArxTypeTraits-0.3.2.zip",
+      "archiveFileName": "ArxTypeTraits-0.3.2.zip",
+      "checksum": "SHA-256:778a8cf6f279d9e86cbe45dcadacfda6c5b2938e886de7dcf727ba0361696d47"
+    },
+    {
+      "name": "DebugLog",
+      "version": "0.8.4",
+      "url": "https://downloads.arduino.cc/libraries/github.com/hideakitai/DebugLog-0.8.4.zip",
+      "archiveFileName": "DebugLog-0.8.4.zip",
+      "checksum": "SHA-256:667d10ef3ac2a6cef381880983549239c18886e7c126abbd6cb299ad83ebbd18"
+    }
+  ]
+}

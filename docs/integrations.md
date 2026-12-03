@@ -38,7 +38,15 @@ Latest state: `~/.local/state/unoq-car-computer/latest.json`. SQLite history ret
 
 ## Internet and location
 
-Projection is not assumed to give the UNO Q internet access. A phone using cellular data for its projected apps does not automatically route arbitrary Linux traffic. While the board's only Wi-Fi interface is the projection AP, a separate home/hotspot station connection may be unavailable. Bluetooth PAN tethering is a no-USB candidate if the phone supports it concurrently with projection; it needs a verified DHCP/default route and DNS, and is not automatically configured here. With no working uplink, cloud stays offline and local history continues.
+Projection does not automatically give Linux a route for its own traffic. On December 3, 2026, **Bluetooth PAN tethering from the Pixel 7a worked alongside the projection Wi-Fi AP**: the board obtained DHCP/default route, DNS resolved and an HTTPS request reached Arduino's API. The first attempts were closed by the phone immediately after negotiation; toggling Bluetooth tethering off and on resolved that. Reconnection is enabled for the paired phone. Long-term projection/OBD/audio concurrency still needs testing.
+
+Enable mobile data and Bluetooth tethering on the phone, then on the board:
+
+```sh
+python3 ~/unoq-car-computer/scripts/connect-phone-internet.py PHONE_BT_MAC --autoconnect
+```
+
+The helper preserves the projection AP and checks HTTPS reachability. Cloud credentials and a location source are still needed. With no working uplink, Cloud stays offline and local history continues. [Vehicle Console internet notes](vehicle-console.md#internet-and-operation).
 
 Likewise, a projected navigation map is not a generic phone-GPS API. LIVI documents GPS input from the vehicle toward the phone. The current bridge accepts an explicit local GPS file via `gps_file`; obtaining a fix from a phone companion app, a separate receiver, or a vehicle-specific CAN decoder is not implemented. No location is fabricated or uploaded without a fresh fix.
 

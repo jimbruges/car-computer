@@ -1,0 +1,11 @@
+{
+  "verified_date": "2026-12-03",
+  "app_cli": "0.14.1",
+  "python_runner": "0.13.2",
+  "mcu_core": "arduino:zephyr@1.1.0",
+  "source_references": {
+    "app_bricks": "1c1fad4531afdfe2ea548a3e057c5f3e17aa03d7",
+    "router_bridge": "f7aab84a5623d466491e71a59f3c9ba962a91d67",
+    "modulino": "24d08a94ac4e8f83aed211df0fa6f38e9994b164"
+  }
+}
