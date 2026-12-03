@@ -402,3 +402,11 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 
 .plot-key{font-size:13px;line-height:1.1;color:var(--muted);margin:0;flex:0 0 auto}
 :root[data-theme="renaultsport"] .plot-key{font-size:17px}
+
+.feedback-settings{margin-top:20px;padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.feedback-settings h2{margin:0}.sound-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sound-options button,#sound-preview{min-height:64px;font-size:19px}
+.sound-options button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+#sound-preview{align-self:flex-start;min-width:230px}
+:root[data-theme="renaultsport"] .sound-options button,:root[data-theme="renaultsport"] #sound-preview{font-size:25px}
+@media(max-width:900px){.sound-options{grid-template-columns:repeat(2,minmax(0,1fr))}}

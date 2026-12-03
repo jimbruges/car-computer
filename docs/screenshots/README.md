@@ -19,6 +19,10 @@ stationary Modulino samples; vehicle trip summaries remain unavailable until
 car data is present. The running elapsed time is a session clock, not driving
 time or ignition status.
 
+`vehicle-console-settings-sounds.png` shows the three sound choices, Off,
+volume and preview controls on the actual UNO Q after the audio DSP recovery
+restored Lineout/Headphones.
+
 The seven `vehicle-console-theme-*.png` files show the earlier navigation at
 1280×800. `vehicle-console-themes.png` combines scaled copies of those captures
 with captions; the app content is unchanged. The Appearance screenshot shows

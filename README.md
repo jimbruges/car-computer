@@ -117,6 +117,10 @@ gear block and a dotted G-force grid on black. The other Renault options use
 local matrix/segment fonts and an LCD/bezel treatment. Themes are
 saved in the app; LIVI and Android Auto keep their own styling.
 
+**Settings → Appearance → Button sounds** offers Soft click, LCD beep, Twin
+chime and Off, with a separate volume slider and preview. The choice is saved
+on the board. Sounds play locally through the device showing the app.
+
 Movement shows raw readings including gravity until stationary calibration
 succeeds. Race Monitor adds estimated 0–100 km/h / 0–60 mph and distance times;
 manual laps work without vehicle data. Phone GPS is not exposed by LIVI, so

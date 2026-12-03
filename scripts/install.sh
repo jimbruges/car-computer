@@ -65,6 +65,11 @@ sudo install -m 0440 -o root -g root "$EXTRACT_DIR/90-unoq-livi" /etc/sudoers.d/
 sudo systemctl daemon-reload
 python3 "$ROOT/scripts/configure.py"
 bash "$ROOT/scripts/configure-audio.sh"
+sudo install -d -m 0755 -o root -g root /usr/local/lib/unoq-car-computer
+sudo install -m 0644 -o root -g root "$ROOT/scripts/recover-audio.py" /usr/local/lib/unoq-car-computer/recover-audio.py
+sudo install -m 0644 -o root -g root "$ROOT/systemd/unoq-audio-recovery.service" /etc/systemd/system/unoq-audio-recovery.service
+sudo systemctl daemon-reload
+sudo systemctl enable unoq-audio-recovery.service
 mkdir -p "$HOME/.config/systemd/user" "$HOME/.config/autostart" "$HOME/.local/state/unoq-car-computer"
 for name in telemetry cloud; do
   sed "s|__ROOT__|$ROOT|g" "$ROOT/systemd/unoq-car-$name.service" \

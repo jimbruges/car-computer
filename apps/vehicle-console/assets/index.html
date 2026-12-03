@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark light"><title>UNO Q · Vehicle Console</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="themes.js"></script><script defer src="trip.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="app.js"></script>
+  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="app.js"></script>
 </head>
 <body data-page="vehicle">
   <header>
@@ -137,6 +137,11 @@
         <div id="theme-options" class="theme-grid"></div>
         <p id="theme-save-status" class="note" role="status"></p>
         <p class="note">R.S. Monitor uses orange pixel lettering and bars on black. Renault LCD / Night use matrix headings and segmented numbers. Themes apply to Vehicle Console; LIVI and phone projection keep their own appearance.</p>
+        <article class="feedback-settings"><h2>Button sounds</h2><p class="note">Choose a sound to hear a preview. Plays through this device’s audio output.</p>
+          <div id="button-sounds" class="sound-options" role="group" aria-label="Button sound"></div>
+          <label class="volume-control">Button volume <output id="sound-volume-value">25%</output><input id="sound-volume" type="range" min="0" max="100" step="5" value="25"></label>
+          <button id="sound-preview" type="button">Preview sound</button><p id="sound-status" class="note" role="status">Soft click · saved on this board</p><p id="sound-output-status" class="note"></p>
+        </article>
       </div>
       <div id="settings-race" data-setting-panel="race" hidden>
         <article><h2>Performance setup</h2><p class="note">Choose a distance target and a shift RPM appropriate for your engine. Stop active timing before changing these.</p>

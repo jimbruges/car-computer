@@ -198,3 +198,49 @@ offline UI clears live bar fills while retaining historical trip markers.
 Vehicle, Instruments and G forces screenshots were refreshed from the actual
 board, and the normal native launcher was restored. Neither Linux nor MCU
 firmware was flashed or rebooted.
+
+## Button sounds · December 3, 2026
+
+Soft click, LCD beep and Twin chime are synthesized locally, with Off and a
+separate volume/preview control in Appearance. The complete UNO Q suite ran
+108 tests: 107 passed and the optional Cloud SDK test was skipped. Two new
+feedback contracts also passed on the Mac, covering bounded preference
+validation, restart persistence and preservation of theme, axes, CAN settings
+and the active trip. The App Lab updater preserved existing app data.
+
+Actual WebKit checks passed all eight main-screen layouts and the four sound
+choices. Volume edits survived state refreshes. Selecting Twin chime through
+the actual UI saved its preference; the original setting was restored. The
+Web Audio context ran, all three short waveforms contained finite nonzero
+samples with bounded levels, and Off/zero volume produced no playback.
+Synthetic navigation checks remained silent. Native previews started
+successfully; no internet audio assets or new runtime dependencies are used.
+
+Initial physical speaker testing was blocked on this boot: `/proc/asound/cards`
+reports no soundcards and PipeWire exposes only Dummy Output. Kernel logs
+show deferred LPASS/codec/sound-card probes, including a missing audio clock.
+This existed before the button-sound update. The settings panel reports the
+missing speaker output. Board sudo required a password and root ADB was
+unavailable. A temporary local Docker container subsequently provided the
+user-authorized board root access, with no root on the Mac. Restarting only
+the audio DSP registered Arduino-Imola-HPH-LOUT and cleared deferred probes.
+PipeWire exposed Lineout and Headphones in S16LE/48 kHz. The app selected
+Lineout at 40% and completed its real two-second test tone; user listening
+confirmation is recorded separately from software playback success.
+
+The recovery helper validates the UNO Q device tree and audio DSP, never
+resets a registered soundcard, and starts the DSP even if an intermediate
+wait fails. The installer supplies a root-owned boot service with a 60-second
+normal-probe grace period. Four recovery contracts and the dummy-output
+rejection contract passed on the Mac. A native WebKit key event produced one
+trusted button activation and one sound. No physical power-cycle test of the
+boot recovery service is claimed.
+
+The final complete board suite ran 113 tests: 112 passed, with one optional
+Cloud SDK skip. The recovery unit was installed/enabled and executed on the
+live board; its healthy-card path returned successfully without resetting
+the DSP. The final UI capture shows the new controls after recovery. Portable
+packages, Python/Bash syntax and documentation links were checked, and the
+normal native console/telemetry services were restored.
+PipeWire inspection during the final native preview confirmed the WebKit
+playback stream attached to the real Lineout sink, rather than Dummy Output.

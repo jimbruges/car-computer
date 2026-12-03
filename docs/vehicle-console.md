@@ -130,6 +130,21 @@ presets. Appearance is saved in `data/settings.json`; previous browser-local
 amber preferences migrate on first connection. Themes change only this app.
 See [theme screenshots and details](themes.md).
 
+Under **Appearance → Button sounds**, choose **Soft click**, **LCD beep** or
+**Twin chime**, or turn feedback **Off**. Selecting a sound previews it; a
+separate **Button volume** slider and **Preview sound** button let you adjust
+it without changing music volume. Choices are saved on the board and survive
+app restarts and theme changes. Soft click at 25% is the initial setting.
+
+Touch and keyboard button activation sound once, including dynamically added
+option pickers and PIN keys. Screen refreshes and disabled buttons stay silent.
+The short synthesized sounds need no internet or downloaded audio files.
+In the native console, use **Settings → Audio output** to select the device's
+output. If you open the WebUI on a laptop/phone, clicks play on that browser's
+device. A missing board audio output is reported below the preview controls.
+
+![Button sound settings on the UNO Q](screenshots/vehicle-console-settings-sounds.png)
+
 **Settings → Race setup** holds the distance target and shift RPM. Configure
 these before starting timing; the default shift cue is off.
 

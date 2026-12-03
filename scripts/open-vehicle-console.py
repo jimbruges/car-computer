@@ -275,6 +275,11 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           checks.deviceSettings = state.data?.settings?.available === true;
           checks.bluetoothStatus = state.data?.settings?.bluetooth?.available === true;
           checks.audioOutputs = state.data?.settings?.audio?.outputs?.length > 0;
+          checks.buttonSounds=document.querySelectorAll('[data-button-sound]').length===4&&BUTTON_SOUNDS.some(sound=>sound.id===state.data.feedback?.sound)&&!document.getElementById('sound-volume').disabled;
+          const soundSlider=document.getElementById('sound-volume'),savedSoundVolume=soundSlider.value;
+          soundSlider.value='45';soundSlider.dispatchEvent(new Event('input',{bubbles:true}));render(state.data);
+          checks.soundDraftPersists=soundSlider.value==='45';feedbackEditing=false;render(state.data);
+          checks.soundDraftRestored=soundSlider.value===savedSoundVolume;
           const pin = document.getElementById('obd-options').elements.pin;
           const originalPin = pin.value;
           pin.value = 'custom';pin.dispatchEvent(new Event('change'));
@@ -356,7 +361,7 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           if (__THEME__) {state.themeOverride = true;state.theme = __THEME__;showTheme();document.getElementById('theme-save-status').textContent='Preview for this window · saved theme unchanged.';}
           setPage(__PAGE__);
           document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);
-          checks.mainNavigation=document.querySelector('.main-nav [aria-current="page"]').dataset.page===state.page || state.page==='settings';
+          checks.mainNavigation=state.page==='settings'||document.querySelector('.main-nav [aria-current="page"]')?.dataset.page===state.page;
           return JSON.stringify(checks);
         })()""".replace("__PAGE__", json.dumps(args.page)).replace("__THEME__", json.dumps(args.theme)).replace("__CATEGORY__", json.dumps(args.setting)).replace('__RACE_TAB__',json.dumps(args.race_tab))
         if not args.check_ui:

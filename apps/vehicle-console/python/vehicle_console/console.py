@@ -12,6 +12,7 @@ from .sources import HostClient, ingest_obd, ingest_can, gps_fix
 from .appearance import THEMES, DEFAULT_THEME, validate_theme
 from .race import RaceMonitor, validate_config
 from .trip import Trip
+from .feedback import saved_feedback, validate_feedback
 
 
 class Console:
@@ -51,6 +52,7 @@ class Console:
                     "settings": copy.deepcopy(self.device_settings),
                     "appearance": {"theme": self.settings.get("theme") if self.settings.get("theme") in THEMES else DEFAULT_THEME,
                                    "saved": self.settings.get("theme") in THEMES},
+                    "feedback": saved_feedback(self.settings),
                     "race": self.race.snapshot(self.signals.snapshot(), motion, self.gps),
                     "trip": self.trip.snapshot(),
                     "recording": {"active": self.recorder.active, "count": self.recorder.count,
@@ -99,6 +101,10 @@ class Console:
                     self._save_settings()
                 else: raise ValueError('Unknown race action')
                 return {'ok':True}
+            elif name == "feedback":
+                self.settings['feedback'] = validate_feedback(payload)
+                self._save_settings()
+                return self.settings['feedback'].copy()
             elif name == "appearance":
                 self.settings["theme"] = validate_theme(payload)
                 self._save_settings()

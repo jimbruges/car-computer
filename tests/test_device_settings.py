@@ -6,6 +6,7 @@ import threading
 import time
 import unittest
 from unittest.mock import patch
+from contextlib import contextmanager
 
 from carcomputer.bluetooth import Bluetooth, SPP, A2DP_SINK, address, describe
 from carcomputer.device_settings import DeviceSettings, failure
@@ -130,6 +131,24 @@ class SettingsTests(unittest.TestCase):
             self.settings.action("audio_select", {"id": SINK})
             self.assertEqual(self.finish()["status"], "error")
             ipc.assert_not_called()
+
+    def test_dummy_output_is_not_advertised_or_treated_as_playback(self):
+        @contextmanager
+        def connect(_):
+            yield None, {'state': {'config': {}, 'system': {'audioSinks': [{'id':'auto_null','name':'Dummy Output'}]}}}
+        class IPC:
+            pass
+        ipc = IPC();ipc.connect = connect
+        def cmd(*args):
+            return 'auto_null' if args[-1]=='get-default-sink' else '[{"name":"auto_null"}]'
+        with patch('carcomputer.device_settings.ipc_client',return_value=ipc), patch('carcomputer.device_settings.command',side_effect=cmd):
+            DeviceSettings.refresh_audio(self.settings)
+            state = self.settings.snapshot()['audio']
+            self.assertFalse(state['available'])
+            self.assertFalse(state['selected_available'])
+            self.assertEqual(state['outputs'], [])
+            self.assertIn('No real audio output', state['error'])
+            with self.assertRaises(ValueError):self.settings._live_sink('')
 
     def test_socket_boundary_only_allows_exact_payload_fields(self):
         host = ConsoleHost()

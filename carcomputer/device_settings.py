@@ -133,20 +133,20 @@ class DeviceSettings:
                 config = welcome["state"]["config"]
                 selected = config.get("audioOutputDevice") or ""
                 outputs = [{"id": d["id"], "name": d["name"], "offline": bool(d.get("offline"))}
-                           for d in welcome["state"].get("system", {}).get("audioSinks", [])][:64]
+                           for d in welcome["state"].get("system", {}).get("audioSinks", []) if d["id"] != 'auto_null'][:64]
                 disabled = bool(config.get("disableAudioOutput"))
             live = json.loads(command("pactl", "-f", "json", "list", "sinks"))
             default = command("pactl", "get-default-sink").strip()
-            by_id = {s["name"]: s for s in live}
+            by_id = {s["name"]: s for s in live if s["name"] != 'auto_null'}
             for output in outputs:
                 output["offline"] = output["id"] not in by_id
             target = by_id.get(selected or default)
             volume = None
             if target and target.get("volume"):
                 volume = round(sum(c["value"] for c in target["volume"].values()) / len(target["volume"]) / 65536 * 100)
-            result = {"available": True, "outputs": outputs, "selected": selected, "default": default,
+            result = {"available": bool(by_id), "outputs": outputs, "selected": selected, "default": default,
                       "volume": volume, "muted": bool(target and target.get("mute")), "disabled": disabled,
-                      "error": None, "selected_available": target is not None}
+                      "error": None if by_id else "No real audio output detected. Check board audio or connect a Bluetooth receiver.", "selected_available": target is not None}
             with self.lock:
                 self.state["audio"] = result
         except Exception:
@@ -170,7 +170,7 @@ class DeviceSettings:
         if not identifier:
             identifier = command("pactl", "get-default-sink").strip()
         for sink in sinks:
-            if sink["name"] == identifier:
+            if sink["name"] == identifier and identifier != 'auto_null':
                 return sink
         raise ValueError("Audio output is offline. Connect the receiver or choose a wired output.")
 

@@ -1,0 +1,13 @@
+[Unit]
+Description=Recover missing UNO Q onboard audio after boot probing
+After=systemd-udev-trigger.service
+ConditionPathExists=/sys/firmware/devicetree/base/sound/compatible
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/unoq-car-computer/recover-audio.py --wait 60
+TimeoutStartSec=90
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

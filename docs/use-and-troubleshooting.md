@@ -53,6 +53,27 @@ bash ~/unoq-car-computer/scripts/configure-audio.sh --restart
 
 This restarts WirePlumber and briefly interrupts audio. The setting survives service restarts and is loaded at boot. Playback after a fresh WirePlumber restart was confirmed without any codec-reset service. To roll back the format setting, remove `~/.config/wireplumber/wireplumber.conf.d/51-unoq-pcm-format.conf` and restart WirePlumber.
 
+If only System default/Dummy Output appears, check `cat /proc/asound/cards`.
+On one boot the DSP was running but its audio services never registered,
+leaving the sound card and LPASS clocks deferred. Restarting only that DSP
+restored Lineout/Headphones without rebooting Linux or the MCU. The installer
+now installs `unoq-audio-recovery.service`: it waits up to 60 seconds for
+normal probing, then retries the audio DSP once only if no soundcard exists.
+A registered soundcard is left running. This is recovery for the observed
+boot failure; its underlying cause remains unconfirmed.
+
+For an existing board, deploy the new files and use its terminal:
+
+```sh
+sudo python3 ~/unoq-car-computer/scripts/recover-audio.py
+```
+
+Then select **Settings → Audio output → Lineout playback** and play the tone.
+The script requires root on the UNO Q and validates its onboard device tree.
+The app excludes Dummy Output from usable outputs and reports missing audio
+rather than claiming a test reached speakers. To disable automatic recovery,
+run `sudo systemctl disable unoq-audio-recovery.service` on the board.
+
 For car Bluetooth audio, pair/trust the car, connect its A2DP audio sink, and select that output in LIVI or PipeWire. The UNO Q is the A2DP **source**, and the car is the **sink**. Android Auto also needs the phone-facing HFP role. Keep LIVI's own Bluetooth role management: its helper handles the phone connection while PipeWire handles playback. Simultaneous phone HFP, car A2DP and OBD RFCOMM must be tested on the shared adapter. Car microphone/call routing and latency are unverified. If the car only supports phone calls rather than A2DP media, this output path is unavailable.
 
 Useful diagnostics:
@@ -70,6 +91,7 @@ wpctl status
 | --- | --- |
 | Corrupted or scrambled picture | Apply `scripts/restart-display.sh`; the launcher requests compatible linear GPU buffers. |
 | Speakers click but music is silent | Apply `scripts/configure-audio.sh --restart`; verify the built-in sink reports `s16le` in `pactl list short sinks`. |
+| Only System default / Dummy Output | Check `/proc/asound/cards`; use board `sudo python3 scripts/recover-audio.py` if no soundcard registered. |
 | OBD dashboard has no readings | Power the adapter in the car, turn ignition on, pair/select it in Console Settings → OBD adapter and inspect connection status. |
 | Console endpoint unavailable | Use native Return to LIVI; check the App Lab backend/user-service logs. |
 | Cannot change a mounting axis | Use the in-page touch picker, then Save mounting; stop recording first. |

@@ -14,6 +14,10 @@ a new statistics session without stopping recordings or race timers.
 Statistics stay in memory and restart with the app; G summaries require
 calibration and restart when calibration or mounting changes.
 
+**Settings → Appearance → Button sounds** adds Soft click, LCD beep and Twin
+chime, plus Off, preview and a separate volume control. Feedback plays locally
+on the device showing the WebUI; preference changes persist on the board.
+
 Follow `docs/setup.md` in the repository for the complete base + App Lab
 installation. Build/import the default Python-only ZIP, Run once to prepare
 its runtime, then link its imported directory on the UNO Q:
