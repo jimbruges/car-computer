@@ -26,7 +26,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = load_config(args.config)
     state = State(config["state_dir"], config["history_rows"])
-    console = ConsoleHost()
+    console = ConsoleHost(args.config)
     if config.get("console_socket"):
         console.start(config["console_socket"])
     running = True
@@ -38,15 +38,31 @@ def main():
     elm = None
     retry_at = 0
     last_error_log = -60
+    selection_revision = 0
     try:
         while running:
+            address, channel, revision = console.devices.selection()
+            if revision != selection_revision:
+                if elm:
+                    elm.close()
+                    elm = None
+                config.update(obd_address=address, obd_channel=channel)
+                state.values.clear()
+                with console.lock:
+                    console.pending = False
+                    console.diagnostics = {"status": "idle", "report": None}
+                    console.latest = None
+                retry_at, selection_revision = 0, revision
             if config["obd_address"] and elm is None and time.monotonic() >= retry_at:
                 try:
                     elm = ELM(config["obd_address"], config["obd_channel"], config["obd_timeout_seconds"])
                     logging.info("ELM327 connected; %d supported telemetry PIDs", len(elm.pids))
                 except (OSError, ValueError, AttributeError) as error:
                     logging.warning("ELM327 connection failed: %s", error)
+                    console.devices.obd_status(False, "Adapter connection failed; check ignition, range, PIN and RFCOMM channel. Retrying automatically.")
                     retry_at = time.monotonic() + 10
+                else:
+                    console.devices.obd_status(True)
             if elm:
                 try:
                     for pid in elm.pids:
@@ -59,9 +75,11 @@ def main():
                     logging.warning("ELM327 disconnected: %s", error)
                     elm.close()
                     elm = None
+                    console.devices.obd_status(False, "Adapter disconnected; retrying automatically. Check power and range.")
                     retry_at = time.monotonic() + 10
             gps = read_gps(config["gps_file"], config["stale_seconds"])
             snapshot = state.snapshot(config["stale_seconds"], elm is not None, gps)
+            snapshot["obd_address"] = config["obd_address"]
             console.publish(snapshot)
             state.save(snapshot)
             try:

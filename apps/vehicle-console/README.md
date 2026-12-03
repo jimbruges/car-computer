@@ -1,7 +1,7 @@
 # UNO Q Vehicle Console
 
 An independent Arduino App Lab app with an amber vehicle dashboard, standard
-OBD fault-code/readiness views and Modulino Movement recording. WebUI runs on
+OBD fault-code/readiness views, device pairing/audio settings and Modulino Movement recording. WebUI runs on
 Linux; an Arduino sketch samples the Movement module and sends timestamped
 batches through RouterBridge. Missing sensors show unavailable values.
 
@@ -26,3 +26,8 @@ You can also open port 7000 through App Lab's WebUI or use
 The repository's `docs/vehicle-console.md` describes setup, firmware, data
 contracts, extension points and validation. `data/` contains local settings
 and recordings and must not be included when sharing an app.
+
+Settings groups OBD search/PIN pairing, wired/Bluetooth audio outputs and
+Modulino mounting/calibration. Host BlueZ/audio operations use the private
+socket; the app needs no system Bluetooth access. Native HTTP preflight and
+recovery controls keep Return to LIVI usable during a backend outage.

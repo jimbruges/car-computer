@@ -17,6 +17,7 @@
     <button data-page="motion">02 G forces</button>
     <button data-page="diagnostics">03 Diagnostics</button>
     <button data-page="recordings">04 Recordings</button>
+    <button data-page="settings">05 Settings</button>
   </nav>
   <main>
     <p id="connection" class="status" role="status">Connecting to the vehicle service…</p>
@@ -58,8 +59,68 @@
       <p id="record-status" class="status">No active recording</p>
       <div id="runs"><p class="note">No recordings yet. Connect and calibrate the motion sensor to begin.</p></div>
     </section>
+    <section id="settings" hidden aria-label="Device settings">
+      <nav class="settings-tabs" aria-label="Settings categories">
+        <button data-setting="obd" aria-current="page">OBD adapter</button>
+        <button data-setting="audio">Audio output</button>
+        <button data-setting="sensor">Modulino</button>
+      </nav>
+      <p id="device-job" class="status" role="status">Choose a category to set up your devices.</p>
+      <div id="pairing-confirm" class="pairing-prompt" hidden>
+        <p id="pairing-instruction"></p><p id="pairing-code" class="reading compact"></p>
+        <div class="actions"><button id="pairing-accept">Codes match · Pair</button><button id="pairing-decline">Decline</button></div>
+      </div>
+      <div id="settings-obd" data-setting-panel="obd">
+        <div class="settings-grid">
+          <article><h2>ELM327 · Bluetooth OBD</h2><p id="obd-status" class="status">Checking vehicle service…</p><p id="obd-selected" class="note">No adapter selected</p>
+            <ol class="setup-steps"><li>Plug the adapter into the car’s OBD port and turn the ignition on.</li><li>Close any phone app connected to the adapter.</li><li>Search, choose the ELM327 and pair. Try PIN 1234, then 0000 if pairing fails.</li></ol>
+            <div class="actions"><button data-device-scan>Search for devices</button><button data-device-cancel hidden>Cancel</button><button id="obd-reconnect">Reconnect OBD</button></div>
+            <form id="obd-options"><label>Adapter PIN<select name="pin"><option>1234</option><option>0000</option><option>1111</option><option>6789</option><option value="custom">Other PIN…</option></select></label><label>Serial channel<select name="channel"></select></label><button type="submit">Save channel</button></form>
+            <p class="note">Bluetooth Classic serial adapters are supported. BLE-only ELM327 variants need another driver. Channel 1 is usual; change it only if your adapter uses another channel.</p>
+            <button id="obd-disable">Stop using OBD adapter</button>
+          </article>
+          <article><h2>Nearby / paired devices</h2><p class="note bluetooth-status">Checking Bluetooth…</p><div id="obd-devices" class="device-list"><p class="note">Search to find your adapter.</p></div></article>
+        </div>
+      </div>
+      <div id="settings-audio" data-setting-panel="audio" hidden>
+        <div class="settings-grid">
+          <article><h2>Where audio plays</h2><p id="audio-status" class="status">Checking audio outputs…</p>
+            <form id="audio-output"><label>Audio output<select name="output"><option value="">System default</option></select></label><button type="submit">Use output</button></form>
+            <p class="note">Lineout: display speakers. Headphones: stereo aux jack. A Bluetooth receiver must support A2DP media playback.</p>
+            <label class="volume-control">Output volume <output id="audio-volume-value">--</output><input id="audio-volume" type="range" min="0" max="100" step="5" value="25"></label>
+            <div class="actions"><button id="audio-test">Play test tone</button></div>
+            <p class="note">Output selection is saved in LIVI and takes effect immediately. If a saved Bluetooth output is offline, reconnect it below or select a wired output.</p>
+          </article>
+          <article><h2>Bluetooth audio receiver</h2><p class="note">Put the car stereo or speaker in pairing mode, then search. Disconnect it from another phone if it is busy.</p>
+            <div class="actions"><button data-device-scan>Search for devices</button><button data-device-cancel hidden>Cancel</button></div>
+            <label>Receiver PIN<select id="audio-pin"><option>0000</option><option>1234</option><option value="custom">Other PIN…</option></select></label>
+            <p class="note bluetooth-status">Checking Bluetooth…</p><div id="audio-devices" class="device-list"><p class="note">Search to find an audio receiver.</p></div>
+          </article>
+        </div>
+      </div>
+      <div id="settings-sensor" data-setting-panel="sensor" hidden>
+        <div class="settings-grid">
+          <article><h2>Modulino Movement</h2><p id="sensor-status" class="status">Checking MCU…</p><p id="sensor-detail" class="note"></p>
+            <p class="note">Connect to the Modulino/Qwiic connector. The MCU sketch detects the module automatically and streams timestamped acceleration and gyro data through RouterBridge.</p>
+            <p>Mount firmly. Choose the axes pointing forward, left and up.</p>
+            <form id="settings-axes"><label>Forward<select name="forward"></select></label><label>Left<select name="left"></select></label><label>Up<select name="up"></select></label><button type="submit">Save mounting</button></form>
+            <div class="actions"><button data-action="calibrate">Calibrate while stationary</button></div><p id="sensor-calibration" class="note"></p>
+          </article>
+          <article><h2>Sensor configuration</h2><p class="note">Mounting is saved locally. Calibration takes two seconds at rest and is repeated after an app or MCU restart. Stop recording before changing mounting or calibration.</p>
+            <p class="note">The current sketch uses the module’s 104 Hz nominal rate, ±4 g acceleration and ±2000°/s gyro ranges. Live delivery rate is shown on the left.</p>
+            <h2>Future MCU CAN</h2><p class="note">A decoded CAN signal source can use the same RouterBridge boundary. Its driver and vehicle signal map are added independently; CAN hardware is not configured yet.</p>
+          </article>
+        </div>
+      </div>
+    </section>
   </main>
   <footer><span id="footer-sources">OBD -- / MCU --</span><span>LOCAL DATA / OFFLINE READY</span></footer>
   <div id="toast" role="alert" hidden></div>
+  <div id="pin-pad" class="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-title" hidden>
+    <article><h2 id="pin-title">Enter device PIN</h2><output id="pin-value" class="reading compact">--</output><div id="pin-keys" class="pin-keys"></div><div class="actions"><button id="pin-save">Use PIN</button><button id="pin-cancel">Cancel</button></div><p class="note">The PIN is used for pairing and is not saved.</p></article>
+  </div>
+  <div id="option-picker" class="pin-modal" role="dialog" aria-modal="true" aria-labelledby="option-title" hidden>
+    <article><h2 id="option-title">Choose an option</h2><div id="option-list" class="option-list"></div><button id="option-cancel">Cancel</button></article>
+  </div>
 </body>
 </html>

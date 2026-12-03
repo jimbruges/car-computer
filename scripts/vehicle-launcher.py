@@ -18,6 +18,7 @@ import threading
 import time
 
 from livi_ipc import connect, open_page, receive
+from console_health import console_ready
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY_PAGE = "/camera"
@@ -222,13 +223,18 @@ class Launcher:
             if self.starter.poll() is not None:
                 success = self.starter.returncode == 0
                 self.starter = None
-                if success and self.core.status()[0]:
+                if success and self.core.status()[0] and console_ready(timeout=.5):
                     self.window = subprocess.Popen(
                         ["python3", str(ROOT / "scripts/open-vehicle-console.py")],
                         stdin=subprocess.DEVNULL, start_new_session=True)
                 else:
                     self.error = "Vehicle Console could not start; check its App Lab logs"
                     print(self.error, flush=True)
+                    if self.core.status()[0] and self.gate.page == ENTRY_PAGE:
+                        try:
+                            open_page("projection")
+                        except (OSError, ValueError):
+                            pass
         if self.window is not None and self.window.poll() is not None:
             if self.window.returncode:
                 self.error = "Vehicle Console window could not open"

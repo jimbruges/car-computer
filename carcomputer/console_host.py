@@ -11,11 +11,16 @@ from .diagnostics import scan
 
 
 class ConsoleHost:
-    def __init__(self):
+    def __init__(self, config_path=None):
         self.lock = threading.Lock()
         self.latest = None
         self.pending = False
         self.diagnostics = {"status": "idle", "report": None}
+        self.devices = None
+        if config_path is not None:
+            from .device_settings import DeviceSettings
+            self.devices = DeviceSettings(config_path)
+            self.devices.start()
 
     def publish(self, snapshot):
         with self.lock:
@@ -37,11 +42,19 @@ class ConsoleHost:
             self.diagnostics = result
 
     def handle(self, request):
-        if not isinstance(request, dict) or set(request) != {"op"}:
+        if not isinstance(request, dict) or "op" not in request or not isinstance(request["op"], str):
+            raise ValueError("Invalid host request")
+        if self.devices and request["op"] in self.devices.OPERATIONS:
+            if set(request) != {"op", "payload"}:
+                raise ValueError("Invalid host request")
+            return self.devices.action(request["op"], request["payload"])
+        if set(request) != {"op"}:
             raise ValueError("Invalid host request")
         if request["op"] == "snapshot":
             with self.lock:
-                return {"snapshot": copy.deepcopy(self.latest), "diagnostics": copy.deepcopy(self.diagnostics)}
+                result = {"snapshot": copy.deepcopy(self.latest), "diagnostics": copy.deepcopy(self.diagnostics)}
+            result["settings"] = self.devices.snapshot() if self.devices else {"available": False}
+            return result
         if request["op"] == "scan":
             with self.lock:
                 if self.diagnostics["status"] not in ("requested", "running"):
@@ -83,7 +96,9 @@ class ConsoleHost:
                     if len(line) > 8192 or not line.endswith(b"\n"):
                         raise ValueError("Host request too large")
                     result = {"ok": True, "data": owner.handle(json.loads(line))}
-                except (OSError, ValueError, TypeError, KeyError, RuntimeError):
+                except ValueError as error:
+                    result = {"ok": False, "error": str(error)}
+                except (OSError, TypeError, KeyError, RuntimeError):
                     result = {"ok": False, "error": "Host operation unavailable"}
                 self.wfile.write((json.dumps(result, allow_nan=False) + "\n").encode())
         class Server(socketserver.ThreadingUnixStreamServer):
@@ -94,6 +109,8 @@ class ConsoleHost:
         self.server, self.socket_path = server, path
 
     def close(self):
+        if self.devices:
+            self.devices.close()
         if hasattr(self, "server"):
             self.server.shutdown()
             self.server.server_close()

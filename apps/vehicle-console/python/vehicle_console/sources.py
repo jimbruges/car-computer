@@ -10,18 +10,21 @@ class HostClient:
     def __init__(self, path):
         self.path = str(path)
 
-    def request(self, operation):
+    def request(self, operation, payload=None):
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
             connection.settimeout(2)
             connection.connect(self.path)
-            connection.sendall((json.dumps({"op": operation}) + "\n").encode())
+            request = {"op": operation}
+            if payload is not None:
+                request["payload"] = payload
+            connection.sendall((json.dumps(request) + "\n").encode())
             with connection.makefile("rb") as stream:
                 line = stream.readline(128 * 1024 + 1)
             if len(line) > 128 * 1024 or not line.endswith(b"\n"):
                 raise ValueError("Invalid host response")
             reply = json.loads(line)
             if reply.get("ok") is not True:
-                raise ConnectionError("Host operation unavailable")
+                raise ValueError(reply.get("error", "Host operation unavailable"))
             return reply["data"]
 
 

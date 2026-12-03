@@ -27,6 +27,8 @@ class Console:
         self.errors = {"host": "Waiting for vehicle service", "motion": "Waiting for MCU motion sketch"}
         self.diagnostics = {"status": "idle", "report": None}
         self.livi = {"available": False, "dark": True}
+        self.device_settings = {"available": False}
+        self.obd_identity = None
         self.stop_event = threading.Event()
         self.threads = []
 
@@ -39,11 +41,15 @@ class Console:
             return {"schema": 1, "time": time.time(), "signals": self.signals.snapshot(),
                     "motion": motion, "diagnostics": copy.deepcopy(self.diagnostics),
                     "livi": self.livi.copy(), "sources": self.errors.copy(),
+                    "settings": copy.deepcopy(self.device_settings),
                     "recording": {"active": self.recorder.active, "count": self.recorder.count,
                                   "peak_g": self.recorder.peak}, "runs": self.recorder.runs()}
 
     def action(self, name, payload=None):
         payload = payload or {}
+        if name in ("device_scan", "device_pair", "device_confirm", "device_cancel", "obd_select",
+                    "obd_reconnect", "audio_select", "audio_volume", "audio_test"):
+            return self.host.request(name, payload)
         if name in ("projection", "settings", "scan"):
             result = self.host.request(name)
             with self.lock:
@@ -87,12 +93,18 @@ class Console:
                 if self.stop_event.is_set():
                     return
                 with self.lock:
+                    identity = (data.get("snapshot") or {}).get("obd_address")
+                    if identity != self.obd_identity:
+                        self.signals.values = {k: v for k, v in self.signals.values.items() if k[1] != "bluetooth-obd"}
+                        self.obd_identity = identity
                     ingest_obd(self.signals, data.get("snapshot"))
                     self.diagnostics = data.get("diagnostics", {"status": "unavailable", "report": None})
                     self.errors["host"] = None
+                    self.device_settings = data.get("settings", {"available": False})
             except (OSError, ValueError, KeyError, TypeError):
                 with self.lock:
                     self.errors["host"] = "Vehicle service unavailable; readings expire automatically"
+                    self.device_settings = {"available": False}
             try:
                 livi = self.host.request("livi_status")
                 if self.stop_event.is_set():

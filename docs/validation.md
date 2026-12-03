@@ -31,3 +31,37 @@
 - The complete board suite passed 43 tests; the optional Cloud SDK test was skipped (44 total). New contracts cover source expiry/priority, delayed CAN polling, diagnostics parsing/ownership, stationary calibration, MCU timestamps/rollover and bounded recording/export. Local Python syntax and documentation links also passed.
 
 Pending: power-cycle reconnect and sustained projection/app tests; 5 GHz AP operation; jack playback, microphone capture, navigation/call audio, car A2DP and Bluetooth concurrency; ignition-on ELM327 queries; a location producer; real Arduino Cloud delivery; CAN hardware/signal map; positioning-based performance timing. CarPlay is disabled because the user ruled out the MFi authentication hardware LIVI requires.
+
+## Device settings and endpoint recovery · December 3, 2026
+
+Vehicle Console now has a fifth page, **Settings**, for OBD adapters, audio
+outputs and Modulino Movement. The full board suite ran 73 tests: 72 passed
+and the optional Cloud SDK test was skipped. Live WebKit checks passed for
+all five pages, all three settings categories, the numeric PIN keypad and
+Forward/Left/Up option pickers. Axis edits survived repeated state refreshes.
+A temporary virtual touchscreen routed through libinput/LIVI selected
+`[2, -1, 3]` with the actual in-page buttons, saved it through the app API and
+verified the resulting motion state. The original mounting was restored.
+
+BlueZ discovery completed through the real host socket. Scoped pairing-agent
+registration succeeded without requesting default-agent status; the existing
+Pixel pairing was preserved. The ELM327 and an A2DP receiver were not present,
+so actual OBD/car-audio pairing and concurrent projection/OBD/audio remain
+pending. Live audio selection switched LIVI to its Lineout sink, and a
+two-second PipeWire tone completed. This verifies software routing; the tone
+was not separately confirmed by the user in this test. The previous audio
+selection was restored.
+
+The native window now checks the actual bounded `/api/state` response before
+opening. Stopping the live app container after opening caused the native
+recovery view to appear with an enabled Return to LIVI button. That button
+closed the window through LIVI's own endpoint, independent of the app backend.
+Opening a new window while the container was stopped was rejected before any
+web view appeared. Starting the same container restored a healthy endpoint.
+The test preserved app data and did not reflash or reboot the MCU.
+
+Screenshots in `docs/screenshots/vehicle-console-settings-*.png` capture the
+real app's final touch controls. Native dropdown popups were replaced with
+in-page option pickers because they were unusable on this kiosk; mounting
+choices also no longer reset during polling. Hardware pairing remains clearly
+labelled as pending rather than inferred from discovery or parser tests.

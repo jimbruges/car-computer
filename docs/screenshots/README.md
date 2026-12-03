@@ -4,7 +4,7 @@
 
 `aa.png`, `settings.png` and `telemetry.png` are UI examples from **LIVI 10.6.0**, commit `60e2d6572e775d81e6529cbef2a08e85c17b4ce3`. They are not screenshots of the connected UNO Q. The dashboard contains upstream sample values, including gear/navigation features that this project's generic OBD bridge does not supply.
 
-`vehicle-console-*.png` are **actual Vehicle Console WebKit captures from the connected UNO Q on December 3, 2026**. The motion pages show real Modulino readings at rest after calibration; the vehicle/diagnostics pages show unavailable car data because the ELM327 was not connected. They capture this independent app's web view, not LIVI's full compositor. No simulated car data, phone notifications, credentials or location are included.
+`vehicle-console-*.png` are **actual Vehicle Console WebKit captures from the connected UNO Q on December 3, 2026**. The settings captures show the real pairing/output/sensor controls, with OBD and car Bluetooth audio pairing still pending. The motion pages show real Modulino readings at rest after calibration; the vehicle/diagnostics pages show unavailable car data because the ELM327 was not connected. They capture this independent app's web view, not LIVI's full compositor. No simulated car data, phone notifications, credentials or location are included.
 
 The separate [orange LCD concept images](../themes.md#a-fuller-renault-era-lcd-design) are original generated designs, not upstream screenshots or captures of the installed UI.
 

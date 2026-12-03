@@ -19,7 +19,7 @@ zero after calibration. It is not a driving test or a capture of LIVI's full com
 | Capability | Current evidence |
 | --- | --- |
 | Standalone App Lab app | Imported and running on the UNO Q; no LIVI fork. |
-| Touch UI | All four pages, dark/light colours and recording controls exercised in the real WebKit runtime. |
+| Touch UI | All five pages, dark/light colours and recording controls exercised in the real WebKit runtime. |
 | Native LIVI entry | Existing reverse-camera button opens the app; open, return to projection and reopen passed twice with generated touch events routed through the board's actual LIVI compositor. |
 | Modulino Movement | MCU sketch compiled/flashed; real accelerometer and gyro batches received through RouterBridge. |
 | Calibration and recording | Stationary calibration accepted 181 samples; a five-second bench recording exported 443 samples with no observed sequence gaps. |
@@ -138,7 +138,7 @@ board; the computer does not need root.
 ## Mount, calibrate and record
 
 1. Mount the module firmly so its orientation stays fixed relative to the car.
-2. On **G forces → Sensor mounting axes**, select the sensor axes pointing
+2. On **Settings → Modulino** (or **G forces → Sensor mounting axes**), select the sensor axes pointing
    forward, left and up. A valid mapping is a right-handed signed permutation
    of X/Y/Z. For example, `[2, -1, 3]` means forward is +Y, left is −X, up is +Z.
 3. Keep the sensor/vehicle stationary and press **Calibrate while stationary**.
@@ -165,6 +165,93 @@ when the app restarts. Recent unflushed samples can be lost on power failure.
 App state lives in its imported `data/` directory, including `motion.sqlite`
 and mounting settings. That directory is excluded from this repository's app
 packages and deployment bundles.
+
+## Device settings
+
+Open LIVI’s native camera icon, then **Vehicle Console → Settings**. Three
+categories keep pairing and sensor setup together:
+
+| Category | Controls |
+| --- | --- |
+| OBD adapter | 15-second device search, PIN/confirmation, pair and select, status, reconnect, RFCOMM channel and stop using OBD. |
+| Audio output | Pair/connect an A2DP receiver, choose a live wired/Bluetooth output, output volume and a two-second test tone. |
+| Modulino | Live module/rate/drop status, saved mounting axes and stationary calibration. |
+
+![Actual OBD settings view on the UNO Q](screenshots/vehicle-console-settings-obd.png)
+
+### Pair the ELM327
+
+1. Plug the adapter into the car, turn ignition on, bring the UNO Q within
+   range and close any phone app using the adapter.
+2. Select **Settings → OBD adapter → Search for devices**.
+3. Choose the adapter by its name/address and tap **Pair**. PIN `1234` and
+   `0000` are common; **Other PIN…** opens a touch keypad for another numeric PIN.
+4. If the device requests code confirmation, compare the code on both devices
+   before accepting. Search/pairing can be cancelled without leaving the page.
+5. Pairing trusts and selects the adapter, saves its address/channel in the
+   host configuration, and requests a telemetry reconnect. A **paired** adapter
+   is not yet a verified ECU connection: wait for **Connected to the vehicle**.
+6. If connection fails, check power/ignition, competing phone apps and the
+   adapter's RFCOMM channel. Channel 1 is the starting value. **Save channel**
+   and **Reconnect OBD** do not require terminal access or restarting the app.
+
+Discovery searches Bluetooth Classic devices. BLE-only adapters require a
+separate transport; known BLE devices cannot be selected for this driver.
+The projection phone remains managed by LIVI and is excluded from these lists.
+The ELM327 was not discoverable during the board test; actual pairing/ECU
+readings remain pending until it is powered in the car.
+
+### Choose Bluetooth or wired audio
+
+![Actual audio settings view on the UNO Q](screenshots/vehicle-console-settings-audio.png)
+
+Put the car stereo/speaker in pairing mode, search in **Audio output**, and tap
+**Pair** (or **Connect** for an already paired receiver). The receiver must
+advertise A2DP media playback; hands-free-only equipment is insufficient.
+Once its output appears, select it and press **Use output**. Select **Lineout
+playback** for the display speakers or **Headphones playback** for the aux jack.
+Set output volume and optionally play a test tone.
+
+Output selection is saved through LIVI’s pinned local IPC and moves its live
+streams without restarting the phone session. Its PipeWire default follows an
+explicit selection. The existing S16LE speaker fix is preserved. A saved output
+that is offline is shown explicitly; connect it again or choose a wired output.
+Receiver reconnection is manual in this version. Real car-audio pairing and
+projection/OBD/A2DP concurrency still require testing with the equipment.
+
+### Configure the Movement module
+
+![Actual Modulino settings view on the UNO Q](screenshots/vehicle-console-settings-sensor.png)
+
+Tap an axis to open its in-page touch picker, choose the direction and press
+**Save mounting**. Choices are preserved while state updates arrive. The same
+picker is used for audio outputs, PIN presets and serial channels.
+
+The module is detected by the MCU sketch automatically. Settings exposes its
+actual delivery rate, queue drops, mounting axes and calibration. Mounting is
+saved; calibration is repeated after an app/MCU restart. Recording guards also
+apply to these controls. Sensor range/sample-rate changes and a physical CAN
+node driver are not implemented; firmware owns those capabilities.
+
+### Host boundary and persistence
+
+BlueZ and audio operations run in the host telemetry service, behind the
+existing private Unix socket. The App Lab container gets no system D-Bus or
+Bluetooth device access. Operations accept exact, validated payload fields;
+there is no shell-command or arbitrary RPC endpoint. Searches and pairings
+are asynchronous, with one job at a time and explicit confirmation/cancellation.
+
+A target-scoped BlueZ agent registers only for requested pairing; it never
+requests default-agent status or replaces LIVI’s phone agent. PINs are not
+saved. The host configuration preserves unrelated Cloud/GPS fields. Changes
+reach the existing ELM polling owner, which closes/reopens its own connection
+and clears the old adapter's readings/diagnostic report. No second RFCOMM
+client is created. App mounting settings and recordings stay in `data/`.
+
+The board needs `python3-gi`, BlueZ, PipeWire/Pulse tools and normal desktop-user
+Bluetooth permissions. The installer includes these dependencies. Discovery,
+agent registration, output switching and UI controls passed on the connected
+board; a real ELM327 and A2DP receiver are still needed for pairing validation.
 
 ## OBD diagnostics
 
@@ -221,6 +308,16 @@ Page-opening commands use upstream's documented telemetry HTTP endpoint:
 reports the current UI page and does not navigate; the shared helper uses the
 actual command for Return to LIVI. Settings and ordinary native navigation
 remain handled by stock LIVI.
+
+Before presenting the console, both the starter and native window validate a
+bounded `/api/state` HTTP response with the app schema; an open TCP port is
+insufficient. The window repeats this check while open. If the backend goes
+down or WebKit cannot load the page, a native recovery view replaces the web
+error page. Its **Return to LIVI** button calls LIVI directly and closes the
+window without relying on App Lab. The ordinary web-page return button uses
+the same native path. Escape also exits. When the endpoint recovers, the app
+reloads automatically. A real container stop/start test verified recovery,
+native exit and refusal to open against an unavailable endpoint.
 
 ```mermaid
 flowchart LR

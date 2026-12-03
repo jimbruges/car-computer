@@ -8,7 +8,9 @@
 
 Before pairing, plug the adapter into the vehicle, turn ignition on, bring the UNO Q within Bluetooth range, and close any phone app using the adapter.
 
-This implementation supports **Bluetooth Classic SPP/RFCOMM ELM327**, not every product sold under the “mini” name. If your adapter exposes BLE GATT instead, a model-specific transport is still needed. Pair with BlueZ while parked, using the adapter's documented PIN:
+This implementation supports **Bluetooth Classic SPP/RFCOMM ELM327**, not every product sold under the “mini” name. If your adapter exposes BLE GATT instead, a model-specific transport is still needed. Use **Vehicle Console → Settings → OBD adapter** while parked. **Search for devices**, choose the adapter and **Pair** using its documented PIN (commonly `1234` or `0000`). **Other PIN…** opens a touch keypad. Successful pairing selects/saves the adapter and reconnects the existing telemetry owner automatically. The page shows the actual OBD connection status and provides serial-channel, reconnect and disable controls. [Device settings guide](vehicle-console.md#device-settings).
+
+For a terminal fallback, pair with BlueZ:
 
 ```sh
 bluetoothctl

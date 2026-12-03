@@ -79,6 +79,7 @@ class LauncherLifecycleTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
         self.stop = patch.object(launcher, "stop_child").start()
         self.page_command = patch.object(launcher, "open_page").start()
+        self.health = patch.object(launcher, "console_ready", return_value=True).start()
 
     def cleanup(self):
         self.app.core.close()
@@ -161,6 +162,17 @@ class LauncherLifecycleTests(unittest.TestCase):
         self.assertIsNotNone(self.app.error)
         self.page("/camera")
         self.process.assert_called_once()
+
+    def test_endpoint_failure_after_starter_success_keeps_window_closed(self):
+        self.page("/media")
+        self.page("/camera")
+        self.child.poll.return_value = 0
+        self.child.returncode = 0
+        self.health.return_value = False
+        self.app.tick()
+        self.assertIsNone(self.app.window)
+        self.process.assert_called_once()
+        self.page_command.assert_called_once_with("projection")
 
     def test_a_crashed_window_returns_to_projection_without_relaunch(self):
         self.page("/media")

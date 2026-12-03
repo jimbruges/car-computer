@@ -23,12 +23,12 @@ Observed on the connected board on **December 2–3, 2026**:
 | Display speaker audio | **Verified** | User heard Android Auto music after the 16-bit PipeWire fix. |
 | Start at boot | **Verified** | Display and telemetry services start automatically. |
 | Renault-inspired amber colours | **Implemented; live configuration verified** | Reversible native UI preset, with dark and orange-backlight modes. Custom LCD font/layout is a concept. |
-| Independent App Lab Vehicle Console | **Verified** | Open from LIVI's native reverse-camera button; four amber pages and return to projection checked through real Wayland touch routing. |
+| Independent App Lab Vehicle Console | **Verified** | Open from LIVI's native reverse-camera button; five amber pages and return to projection checked through real Wayland touch routing. |
 | Modulino Movement G-force recording | **Verified on the bench** | MCU → RouterBridge → App Lab; stationary calibration and real CSV recording passed. |
 | Standard OBD fault codes/readiness | **Implemented; car test pending** | Reuses the single ELM327 owner; read-only stored/pending/permanent codes. |
 | Animation smoothness | **Needs work** | Scrolling is jerky; 60 fps and lower main resolution did not help. |
 | Bluetooth ELM327 telemetry | **Implemented; hardware test pending** | Service is running. Adapter has not yet been powered in the car. |
-| Audio to the car over Bluetooth | **Hardware test pending** | Requires a car with A2DP media playback and testing concurrent Bluetooth roles. |
+| Device pairing and audio settings | **Implemented; UI/discovery/routing verified** | Guided OBD pairing, A2DP receiver connection, live output/volume controls and Modulino mounting/calibration. Real ELM/car-audio pairing still pending. |
 | Phone internet via Bluetooth tethering | **Verified** | Pixel supplied DHCP/default route and working DNS/HTTPS alongside projection Wi-Fi; reconnect enabled. |
 | Arduino Cloud | **Implemented; provisioning pending** | Internet uplink checked; per-board credentials and real delivery still pending. |
 | Phone GPS export | **Not configured** | A location producer is still required. |
@@ -97,7 +97,7 @@ After reboot, pair the phone with **UNO Q Car Computer** in LIVI's device settin
 
 ## Choose where audio plays
 
-Open **Settings → Audio → Audio Output** in LIVI:
+Open **Vehicle Console → Settings → Audio output** to pair an audio receiver, select an output, set volume and play a test tone. LIVI’s **Settings → Audio → Audio Output** also remains available:
 
 | Output | Use |
 | --- | --- |
@@ -111,10 +111,11 @@ Keep **Disable Audio** off and start with a low **Head Unit** volume. The instal
 
 1. Plug the ELM327 into the car's OBD-II port and turn ignition on.
 2. Bring the UNO Q within Bluetooth range and close any phone app using the adapter.
-3. Pair/trust the adapter, find its RFCOMM channel and set `obd_address` / `obd_channel` in the board configuration.
-4. Restart `unoq-car-telemetry` and verify fresh readings on LIVI's dashboard.
+3. Tap LIVI’s camera icon → **Vehicle Console → Settings → OBD adapter → Search for devices**.
+4. Choose the ELM327 and tap **Pair**. Start with PIN **1234**, then try **0000** if needed. **Other PIN…** opens a touch keypad.
+5. Pairing saves/selects the adapter and reconnects telemetry automatically. Check the connection status, then open **Vehicle** or **Diagnostics**. The serial channel defaults to 1; Settings lets you change it if required.
 
-[The OBD guide](docs/integrations.md#bluetooth-elm327-mini) contains the pairing commands and configuration paths. Supported values include speed, RPM, temperatures, throttle, fuel percentage and ECU voltage when the vehicle exposes them. Readings expire individually after 15 seconds.
+[The OBD guide](docs/integrations.md#bluetooth-elm327-mini) covers the settings flow and terminal fallback. Supported values include speed, RPM, temperatures, throttle, fuel percentage and ECU voltage when the vehicle exposes them. Readings expire individually after 15 seconds.
 
 ## Interface examples
 
@@ -127,7 +128,7 @@ Keep **Disable Audio** off and start with a low **Head Unit** volume. The instal
 ## Vehicle Console: App Lab, motion and diagnostics
 
 An independent Arduino App Lab app adds vehicle readings, G-force recording,
-standard OBD diagnostics and CSV export. It uses Arduino's WebUI brick, with a
+standard OBD diagnostics, device settings and CSV export. It uses Arduino's WebUI brick, with a
 small GTK/WebKit window on the display. **Tap LIVI's native reverse-camera
 button to open it.** **Return to LIVI** closes the app window and selects
 projection. The integration reuses the existing camera button and runs as a
@@ -144,6 +145,10 @@ navigation tab would require a custom LIVI UI build.
 
 *Actual app WebKit captures from the connected UNO Q on December 3, 2026.
 Readings are from the attached module at rest after calibration, not a driving test.*
+
+![Vehicle Console OBD pairing settings on the UNO Q](docs/screenshots/vehicle-console-settings-obd.png)
+
+**Settings** groups OBD pairing, Bluetooth/wired audio outputs and Modulino setup. The launcher checks the real app endpoint before opening a window. A backend outage shows native recovery controls with **Return to LIVI**, independent of the web server. Both failure paths were tested on the board.
 
 The Arduino sketch samples Modulino Movement on `Wire1` and sends bounded,
 timestamped batches through RouterBridge. The app stores raw acceleration,

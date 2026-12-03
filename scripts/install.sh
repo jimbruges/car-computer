@@ -26,7 +26,8 @@ if (root/'artifacts/livi/COMMIT').read_text().strip() != lock['livi_commit']:
 PY
 sudo -v
 sudo apt-get update
-sudo apt-get install -y python3-venv python3-pip curl git xdg-user-dirs \
+sudo apt-get install -y python3-venv python3-pip python3-gi curl git xdg-user-dirs \
+  gir1.2-gtk-3.0 gir1.2-webkit2-4.1 pulseaudio-utils \
   pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth alsa-utils \
   gstreamer1.0-tools seatd libseat1 libinput10 libgbm1 libegl1 libgles2 \
   libwayland-client0 libwayland-cursor0 libwayland-egl1
@@ -103,5 +104,5 @@ fi
 sudo systemctl set-default multi-user.target
 dpkg-query -W > "$HOME/.local/state/unoq-car-computer/packages.tsv"
 echo 'Installed. Reboot when ready to start the direct DSI kiosk. Pair the Android phone in LIVI Settings > Devices.'
-echo 'Set the ELM327 MAC/channel in ~/.config/unoq-car-computer/config.json after pairing.'
+echo 'Use Vehicle Console > Settings > OBD adapter to pair/select an ELM327.'
 echo 'Physical audio needs a working kernel sound card; check scripts/probe.sh.'

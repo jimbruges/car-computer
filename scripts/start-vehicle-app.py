@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import time
-from urllib.request import urlopen
+from console_health import console_ready
 
 
 def main():
@@ -22,13 +22,9 @@ def main():
     # App Lab returns when the container starts; WebUI needs a little longer.
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        try:
-            with urlopen("http://127.0.0.1:7000/api/state", timeout=2) as response:
-                if response.status == 200 and json.load(response).get("schema") == 1:
-                    print("Vehicle Console WebUI is ready on port 7000")
-                    return
-        except (OSError, ValueError):
-            pass
+        if console_ready(timeout=1):
+            print("Vehicle Console WebUI is ready on port 7000")
+            return
         time.sleep(.25)
     raise SystemExit("Vehicle Console did not become ready on port 7000")
 
