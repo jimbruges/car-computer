@@ -159,3 +159,42 @@ Both Python-only and optional-MCU App Lab ZIPs were rebuilt and checked for
 race code, all eight themes, fonts and exclusion of data/cache. Documentation
 file links, Python syntax and whitespace passed. The normal backend, telemetry
 and native launcher were restored with the user's settings intact.
+
+## Shared trip statistics · December 3, 2026
+
+The complete UNO Q suite ran 106 tests: 105 passed and the optional Cloud SDK
+test was skipped. Eleven new trip contracts also passed on the Mac. They
+cover time weighting, stationary zero speed, duplicate snapshots, missing and
+stale data, source changes/older fallback observations, reset boundaries,
+signed versus absolute G averages, MCU clock rollover, clipped samples,
+sequence gaps and calibration changes. Reset preserves an active lap and
+calibration; it does not write settings or erase saved recordings.
+
+The actual header Reset trip/confirmation buttons changed the live trip ID,
+reset elapsed time, closed the dialog and resumed calibrated G collection.
+Calibration and recording history were preserved. Two live state reads while
+the normal window opened on Vehicle confirmed that the same session's G
+sample count continued to increase independently of Race Monitor.
+
+Actual WebKit checks passed all eight themes, Vehicle and every Race Monitor
+view, diagnostics/recordings paging, the trip dialog/cancel control and header
+layout. Controls remained at least 58 pixels high. Browser-only fixtures
+stressed 350 km/h, 15,000 RPM, 215°C, long session clocks and ±3.99 g peaks.
+The panel-padding check caught the extra legend squeezing Renault instrument
+rows; relocating the legend restored a fit without scrolling or clipped text.
+Fixtures were never sent to the backend or included in screenshots.
+
+Both portable App Lab ZIPs include the shared trip processor and UI, exclude
+private data/cache, and contain MCU code only in the optional variant.
+Python syntax, whitespace and 72 local documentation links/anchors passed.
+Vehicle statistics remain awaiting an ignition-on ELM327/car test; no live
+speed, RPM or temperature acceptance is inferred from contract tests.
+
+The final updater preserved the imported app's exact settings bytes and
+recording history. Restart began a new trip as designed; stationary
+recalibration succeeded and fresh real G summaries resumed at roughly 88 Hz.
+Final WebKit checks also verified negative coolant bar positions and that an
+offline UI clears live bar fills while retaining historical trip markers.
+Vehicle, Instruments and G forces screenshots were refreshed from the actual
+board, and the normal native launcher was restored. Neither Linux nor MCU
+firmware was flashed or rebooted.

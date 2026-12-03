@@ -8,6 +8,12 @@ main navigation buttons stay visible; main screens do not scroll. Settings
 can scroll and opens beside Theme in the header.
 The WebUI runs in Python; Movement sampling runs on the MCU via RouterBridge.
 
+Vehicle and Race Monitor share running trip averages and peaks, with dotted
+average markers and peak/minimum markers. The header's **Reset trip** starts
+a new statistics session without stopping recordings or race timers.
+Statistics stay in memory and restart with the app; G summaries require
+calibration and restart when calibration or mounting changes.
+
 Follow `docs/setup.md` in the repository for the complete base + App Lab
 installation. Build/import the default Python-only ZIP, Run once to prepare
 its runtime, then link its imported directory on the UNO Q:

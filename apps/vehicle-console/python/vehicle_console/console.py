@@ -11,6 +11,7 @@ from .signals import Signals
 from .sources import HostClient, ingest_obd, ingest_can, gps_fix
 from .appearance import THEMES, DEFAULT_THEME, validate_theme
 from .race import RaceMonitor, validate_config
+from .trip import Trip
 
 
 class Console:
@@ -25,6 +26,7 @@ class Console:
         self.signals = Signals()
         self.recorder = Recorder(self.directory)
         self.race = RaceMonitor(self.directory, settings.get('race'), settings.get('race_gate'))
+        self.trip = Trip()
         self.gps = None
         self.host = HostClient(host_socket or self.directory / "host/vehicle.sock")
         self.lock = threading.RLock()
@@ -40,6 +42,7 @@ class Console:
         with self.lock:
             self.recorder.tick()
             motion = self.motion.snapshot()
+            self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
             if self.recorder.active and not motion["fresh"]:
                 self.recorder.stop("sensor-lost")
             return {"schema": 1, "time": time.time(), "signals": self.signals.snapshot(),
@@ -49,6 +52,7 @@ class Console:
                     "appearance": {"theme": self.settings.get("theme") if self.settings.get("theme") in THEMES else DEFAULT_THEME,
                                    "saved": self.settings.get("theme") in THEMES},
                     "race": self.race.snapshot(self.signals.snapshot(), motion, self.gps),
+                    "trip": self.trip.snapshot(),
                     "recording": {"active": self.recorder.active, "count": self.recorder.count,
                                   "peak_g": self.recorder.peak}, "runs": self.recorder.runs()}
 
@@ -65,7 +69,12 @@ class Console:
             return result
         with self.lock:
             fresh = self.motion.snapshot()["fresh"]
-            if name.startswith('race_'):
+            if name == 'trip_reset':
+                if payload:
+                    raise ValueError('Invalid trip reset request')
+                self.trip.reset()
+                return {'ok': True, 'trip_id': self.trip.id}
+            elif name.startswith('race_'):
                 if name == 'race_view':
                     if set(payload) != {'active'} or type(payload['active']) is not bool:
                         raise ValueError('Invalid race view request')
@@ -108,6 +117,7 @@ class Console:
                 if self.recorder.active:
                     raise ValueError("Stop recording before changing the sensor axes")
                 self.motion.set_axes(payload.get("axes"))
+                self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
                 self.settings["axes"] = self.motion.axes
                 self._save_settings()
             elif name == "record_start":
@@ -178,6 +188,8 @@ class Console:
                 batch = json.loads(raw) if isinstance(raw, str) else raw
                 with self.lock:
                     samples = self.motion.ingest(batch)
+                    self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
+                    self.trip.motion(samples)
                     self.race.motion(samples)
                     self.recorder.add(samples)
                     self.errors["motion"] = None if batch["available"] else "Modulino Movement not detected"
@@ -230,7 +242,9 @@ class Console:
         while not self.stop_event.wait(.05):
             with self.lock:
                 try:
-                    self.race.tick(self.signals.snapshot(), self.gps)
+                    signals = self.signals.snapshot()
+                    self.trip.signals(signals)
+                    self.race.tick(signals, self.gps)
                 except (ValueError, OSError):
                     self.race.launch = None
                     self.race.launch_status = 'invalid'

@@ -37,6 +37,21 @@ Calibration is repeated after an app/MCU restart or a mounting change.
 **Record motion** requires successful calibration. Saved CSV logs are in
 **Recordings → Motion logs**, three per page.
 
+G cards also show **Avg abs** and **Peak** since the trip's G session began.
+The plot's dotted lines/square show signed mean position; its dashed envelope
+retains peak braking/acceleration and left/right extrema. The grid stays at
+±1 g, with full peaks retained in the numeric summaries. Fresh calibrated,
+unclipped samples are weighted using MCU sampling time, with missing intervals
+excluded. Raw gravity readings never enter trip statistics.
+
+**Reset trip** in the header clears Vehicle and G statistics together after
+confirmation, preserving calibration and any recording or race timer.
+Statistics accumulate even outside Race Monitor. App restart starts a new
+trip; recalibration, mounting change or MCU restart starts new G summaries
+without clearing Vehicle. Instrument bars share Vehicle's time-weighted
+averages (dotted) and maxima (solid).
+[Trip sampling rules](vehicle-console.md#trip-averages-and-peaks).
+
 ![Live G forces in R.S. Monitor](screenshots/vehicle-console-race-motion.png)
 
 ## Acceleration and distance timing

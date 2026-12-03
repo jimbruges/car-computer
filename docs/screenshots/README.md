@@ -13,6 +13,12 @@ G values come from the real calibrated Modulino; performance speed/times are
 unavailable without car data. The refreshed Appearance capture includes all
 eight presets.
 
+The Vehicle, Instruments and G-forces captures were refreshed for the shared
+trip summaries and header Reset trip control. G averages/peaks reflect actual
+stationary Modulino samples; vehicle trip summaries remain unavailable until
+car data is present. The running elapsed time is a session clock, not driving
+time or ignition status.
+
 The seven `vehicle-console-theme-*.png` files show the earlier navigation at
 1280×800. `vehicle-console-themes.png` combines scaled copies of those captures
 with captions; the app content is unchanged. The Appearance screenshot shows

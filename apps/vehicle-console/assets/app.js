@@ -76,6 +76,21 @@ function drawGPlot(canvas){
     ctx.strokeRect(cx-scale,cy-scale,scale*2,scale*2);
   }else [.5,1].forEach(g=>{ctx.beginPath();ctx.arc(cx,cy,g*scale,0,Math.PI*2);ctx.stroke();});ctx.beginPath();ctx.moveTo(cx-scale,cy);ctx.lineTo(cx+scale,cy);ctx.moveTo(cx,cy-scale);ctx.lineTo(cx,cy+scale);ctx.stroke();
   ctx.fillStyle=ink;ctx.font=state.theme==='renaultsport'?'20px \"Vehicle LCD Matrix\"':'16px monospace';ctx.textAlign='center';ctx.fillText('FORWARD',cx,24);ctx.fillText('BRAKING',cx,409);ctx.fillText('LEFT',28,cy);ctx.fillText('RIGHT',472,cy);
+  const tripG=state.data?.trip?.g;
+  const forward=tripG?.forward,left=tripG?.left;
+  const clamp=value=>Math.max(-1.1,Math.min(1.1,value));
+  if(forward?.samples&&left?.samples){
+    ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.setLineDash([8,5]);
+    const x0=cx-clamp(left.max)*scale,x1=cx-clamp(left.min)*scale;
+    const y0=cy-clamp(forward.max)*scale,y1=cy-clamp(forward.min)*scale;
+    ctx.strokeRect(x0,y0,Math.max(3,x1-x0),Math.max(3,y1-y0));
+    if(Number.isFinite(forward.average)&&Number.isFinite(left.average)){
+      const x=cx-clamp(left.average)*scale,y=cy-clamp(forward.average)*scale;
+      ctx.setLineDash([2,5]);ctx.beginPath();ctx.moveTo(cx-scale,y);ctx.lineTo(cx+scale,y);ctx.moveTo(x,cy-scale);ctx.lineTo(x,cy+scale);ctx.stroke();
+      ctx.setLineDash([]);ctx.strokeRect(x-6,y-6,12,12);
+    }
+    ctx.setLineDash([]);
+  }
   const motion=state.data?.motion;if(!motion?.fresh)return;
   const trace=motion.trace||[];ctx.strokeStyle=ink;ctx.globalAlpha=.45;ctx.lineWidth=2;ctx.beginPath();trace.forEach((p,i)=>{const x=cx-Math.max(-1.1,Math.min(1.1,p.left))*scale,y=cy-Math.max(-1.1,Math.min(1.1,p.forward))*scale;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.globalAlpha=1;
   const g=motion.relative_g||motion.mapped_raw_g;
@@ -107,9 +122,9 @@ function render(data){
   ['settings-axes'].forEach(id=>{if(savedAxesKey!==axesKey)['forward','left','up'].forEach((name,index)=>{$(id).elements[name].value=String(m.axes[index]);});$(id).querySelector('button[type="submit"]').disabled=!state.online||!!data.recording.active;$(id).querySelectorAll('select').forEach(select=>select.disabled=!state.online||!!data.recording.active);});
   savedAxesKey=axesKey;
   $('footer-sources').textContent=`OBD ${Object.values(data.signals).some(s=>s.source==='bluetooth-obd')?'OK':'--'} / MCU ${m.fresh?'OK':'--'} / LIVI ${data.livi.available?'OK':'--'}`;
-  renderDiagnostics(data.diagnostics);renderSaved();renderSettings(data);renderRace(data);syncPickers();if(state.page==='race')drawPlot();
+  renderDiagnostics(data.diagnostics);renderSaved();renderSettings(data);renderRace(data);renderTrip(data);syncPickers();if(state.page==='race')drawPlot();
 }
-function offline(){state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('up').textContent='--';$('motion-mode').textContent='Motion connection lost';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';if(state.data)state.data.motion.fresh=false;drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data){renderSettings(state.data);renderRace({...state.data,signals:{},race:{...state.data.race,speed_kph:null,rpm:null,shift:false}});}}
+function offline(){state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('up').textContent='--';$('motion-mode').textContent='Motion connection lost';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';$('trip-reset').disabled=true;$('trip-confirm').disabled=true;if(state.data)state.data.motion.fresh=false;drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data){renderSettings(state.data);renderTrip({...state.data,signals:{}});renderRace({...state.data,signals:{},race:{...state.data.race,speed_kph:null,rpm:null,shift:false}});}}
 async function poll(){try{if(!state.token){const session=await fetch('/api/session',{signal:AbortSignal.timeout(2000)});if(!session.ok)throw Error();state.token=(await session.json()).token;}const response=await fetch('/api/state',{signal:AbortSignal.timeout(2000)});if(!response.ok)throw Error();render(await response.json());}catch{offline();}finally{setTimeout(poll,state.online?200:1000);}}
 function updateClock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...((state.theme.startsWith('renault-')||state.theme==='renaultsport')?{hour12:false}:{})});}
 setInterval(updateClock,1000);
@@ -241,4 +256,4 @@ document.querySelectorAll('select').forEach(select=>{
 });
 $('option-cancel').addEventListener('click',closePicker);
 syncPickers();
-initRace();initViews();
+initRace();initViews();initTrip();

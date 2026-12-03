@@ -38,6 +38,40 @@ If the backend fails, a native recovery view provides **Return to LIVI** without
 requiring the app server. Escape also exits; the web view reloads when the
 endpoint returns.
 
+## Trip averages and peaks
+
+Vehicle and Race Monitor share one session, starting when the app starts.
+The backend keeps accumulating while you switch screens, return to LIVI or
+close the console window. **Reset trip**, beside Settings in the header,
+shows the elapsed hours/minutes and asks for confirmation before clearing
+the summaries. Calibration, settings, recordings and active race timers are
+preserved. Restarting the app begins a new trip; trip summaries are kept in
+memory rather than saved to disk.
+
+Vehicle cards show a compact average and maximum for speed, RPM, coolant and
+throttle. Fuel and battery show average and minimum instead. Their bars use
+a dotted average marker and a solid peak/minimum marker. Race Monitor uses
+the same summaries for its speed display and engine/throttle/coolant bars.
+The API also summarises intake and ambient temperatures when supplied; gear
+is excluded because averaging gear numbers is not useful.
+
+Averages are weighted by time between fresh observations, rather than by UI
+refreshes or the number of samples. Genuine zero-speed observations count
+while stationary. Missing, stale or invalid readings and source changes do
+not fill gaps. There must be two continuous observations before an average
+appears; a single reading can still establish a peak. These are averages over
+the sampled intervals, not an estimate for disconnected portions of the trip.
+
+**Race Monitor → G forces** shows each axis's average absolute acceleration
+and peak magnitude. The plot retains directional extrema as a dashed envelope
+and draws dotted signed-average lines with a square mean marker. Absolute
+averages in the cards keep braking/acceleration or left/right turns from
+canceling each other. Only fresh, calibrated, unclipped samples contribute;
+the MCU clock supplies the time weighting. The plot's fixed ±1 g grid clips
+marks beyond its range, while numeric summaries retain the full values.
+Recalibration, mounting changes or MCU restart clear G summaries independently
+so different coordinate systems are not combined; vehicle summaries continue.
+
 ## Device settings
 
 ### OBD adapter

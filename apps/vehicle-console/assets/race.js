@@ -41,11 +41,13 @@ function renderRace(data){
   document.getElementById('race-speed-source').textContent=r.speed_source?{ 'bluetooth-obd':'Bluetooth OBD','mcu-can':'MCU CAN'}[r.speed_source]||'Speed data':'Fresh speed unavailable';
   const gear=data.signals.gear;
   document.getElementById('race-gear').textContent=gear?.fresh&&Number.isInteger(gear.value)&&gear.value>=1&&gear.value<=10?String(gear.value):'--';
-  for(const [id,value,max] of [['rpm',r.rpm,config.shift_rpm||8000],['throttle',data.signals.throttlePct?.value,100],['coolant',data.signals.coolantC?.value,150]]){
+  for(let [id,value,max] of [['rpm',r.rpm,config.shift_rpm||8000],['throttle',data.signals.throttlePct?.value,100],['coolant',data.signals.coolantC?.value,150]]){
     const bar=document.getElementById(`${id}-bar`),available=Number.isFinite(value);
+    max=Math.max(max,data.trip?.vehicle?.[{rpm:'rpm',throttle:'throttlePct',coolant:'coolantC'}[id]]?.max||0,available?value:0);
+    const low=Number(bar.getAttribute('aria-valuemin'));
     bar.dataset.available=String(available);bar.setAttribute('aria-valuemax',max);
-    if(available)bar.setAttribute('aria-valuenow',Math.max(0,Math.min(max,value)));else bar.removeAttribute('aria-valuenow');
-    bar.firstElementChild.style.width=`${available?Math.max(0,Math.min(100,value/max*100)):0}%`;
+    if(available)bar.setAttribute('aria-valuenow',Math.max(low,Math.min(max,value)));else bar.removeAttribute('aria-valuenow');
+    bar.firstElementChild.style.width=`${available?Math.max(0,Math.min(100,(value-low)/(max-low)*100)):0}%`;
   }
   const light=document.getElementById('shift-light');light.dataset.shift=String(online&&r.shift);
   document.getElementById('shift-label').textContent=!config.shift_rpm?'Set shift RPM in Settings':!Number.isFinite(r.rpm)?`Shift at ${config.shift_rpm} rpm · waiting for RPM`:r.shift?'SHIFT ↑':`${format(r.rpm)} / ${config.shift_rpm} rpm`;

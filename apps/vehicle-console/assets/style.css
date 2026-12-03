@@ -288,7 +288,7 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .speed-instrument>div{min-width:0}.speed-instrument .reading{display:inline-block;margin-right:12px}
 .gear-instrument{display:flex;flex-direction:column;align-items:center;width:140px;flex-shrink:0;border-left:1px solid var(--line);padding-left:16px}
 .gear-instrument h2{font-size:15px!important}.gear-instrument .reading{background:var(--ink);color:var(--bg);width:100%;text-align:center;margin:0;font-size:56px!important;padding:4px}
-.race-values .bar-instrument{flex:1;display:grid;grid-template-columns:140px minmax(0,1fr) 160px;align-items:center;gap:14px;padding:10px 16px}
+.race-values .bar-instrument{flex:1;display:grid;grid-template-columns:140px minmax(0,1fr) 180px;align-items:center;gap:14px;padding:10px 16px}
 .bar-instrument h2{margin:0!important;font-size:18px!important}.bar-instrument>div:last-child{text-align:right}
 .bar-instrument .reading{font-size:34px!important;margin:0}.bar-instrument span{font-size:14px!important}
 .instrument-bar{height:32px;border:1px solid var(--ink);padding:3px;overflow:hidden}
@@ -362,3 +362,43 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .codes ul{height:calc(100% - 42px)}
 
 .progress-reading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}.progress-reading .reading{flex:1;white-space:nowrap}
+
+/* One shared trip session, with compact marks rather than another dashboard row. */
+.header-right{gap:8px}
+#trip-reset{min-width:142px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;padding:6px 12px}
+#trip-reset span{font-size:17px;line-height:1.1}
+#trip-reset small{font:13px ui-monospace,monospace;line-height:1.1;margin:0;color:inherit}
+:root[data-theme="renaultsport"] #trip-reset span{font-size:24px}
+.trip-modal article{width:min(620px,94vw)}.trip-modal p{line-height:1.4}.trip-modal .actions{margin-top:24px}
+.trip-summary{font-size:13px;line-height:1.15;margin:0;white-space:nowrap}
+:root[data-theme="renaultsport"] .trip-summary{font-size:18px;line-height:1.1}
+.trip-graph,.instrument-bar{position:relative}
+.trip-graph{height:18px;flex:0 0 18px;border:1px solid var(--line);margin:6px 0 4px;overflow:hidden}
+.trip-fill{display:block;height:100%;background:var(--ink);opacity:.35}
+.trip-average,.trip-peak{position:absolute;top:0;bottom:0;width:0;transform:translateX(-2px);pointer-events:none}
+.trip-average{border-left:3px dotted var(--ink)}
+.trip-peak{border-left:3px solid var(--ink)}
+.instrument-bar>span{opacity:.55}
+.vehicle-metrics article{gap:3px;padding:12px 18px}
+.vehicle-metrics h2{margin:0;font-size:17px}
+.vehicle-metrics .reading{margin:0;font-size:62px!important;line-height:1}
+.vehicle-metrics small[data-source]{margin:0;font-size:13px;line-height:1.2}
+:root[data-theme^="renault-"] .vehicle-metrics h2{font-size:21px}
+:root[data-theme="renaultsport"] .vehicle-metrics h2{font-size:23px}
+:root[data-theme="renaultsport"] .vehicle-metrics .reading{font-size:70px!important}
+:root[data-theme="renaultsport"] .vehicle-metrics article>span{font-size:18px}
+:root[data-theme="renaultsport"] .vehicle-metrics small[data-source]{font-size:16px;line-height:1.1}
+.speed-current{display:flex;align-items:baseline;gap:12px}
+.speed-current .reading{margin:0}
+.race-values .speed-instrument{flex-basis:150px}
+.speed-instrument>div:first-child{gap:3px}
+.speed-instrument .reading{font-size:46px!important}
+:root[data-theme="renaultsport"] .speed-instrument .reading{font-size:48px!important}
+.g-trip-summary{display:flex;flex-direction:column;gap:3px;margin-top:12px}
+.g-trip-summary small{font-size:15px;line-height:1.1;margin:0;white-space:nowrap}
+:root[data-theme="renaultsport"] .g-trip-summary small{font-size:19px}
+.motion-values article{padding:12px 10px}
+@media(max-width:1100px){time{display:none}#trip-reset{min-width:124px}.header-right{gap:6px}}
+
+.plot-key{font-size:13px;line-height:1.1;color:var(--muted);margin:0;flex:0 0 auto}
+:root[data-theme="renaultsport"] .plot-key{font-size:17px}

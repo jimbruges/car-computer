@@ -93,7 +93,7 @@ shows native recovery controls with an exit button.
 
 | Console page | Purpose |
 | --- | --- |
-| Vehicle | Fresh, vehicle-supported OBD values. |
+| Vehicle | Fresh, vehicle-supported OBD values with trip averages and peaks/minima. |
 | Race Monitor | Instruments, G forces with calibration/recording, Performance and manual Laps. |
 | Diagnostics | Standard stored/pending/permanent engine codes and readiness. |
 | Recordings | Motion CSV exports and recent race results, with Previous/Next pages. |
@@ -121,6 +121,13 @@ Movement shows raw readings including gravity until stationary calibration
 succeeds. Race Monitor adds estimated 0–100 km/h / 0–60 mph and distance times;
 manual laps work without vehicle data. Phone GPS is not exposed by LIVI, so
 location and automatic-lap controls are absent. [Timing limits](docs/race-monitor.md).
+
+Vehicle and Race Monitor share a trip session. Dotted markers show running
+averages; solid markers show vehicle peaks (minimum for fuel/battery), and the
+G plot uses a dashed peak envelope. **Reset trip** in the header clears these
+statistics after confirmation. They accumulate while other screens or LIVI
+are open. App restart begins a new trip; G averages require calibration.
+[How the averages work](docs/vehicle-console.md#trip-averages-and-peaks).
 
 ## Project and maintenance
 

@@ -258,6 +258,12 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           checks.themePicker = !document.getElementById('theme-dialog').hidden && document.querySelectorAll('#theme-dialog [data-theme-option]').length === CONSOLE_THEMES.length;
           document.getElementById('theme-close').click();
           checks.theme = state.theme === before && document.getElementById('theme-dialog').hidden;
+          checks.tripResetInHeader=document.getElementById('trip-reset').closest('header')!==null;
+          const tripBefore=state.data.trip?.id;
+          document.getElementById('trip-reset').click();
+          checks.tripDialog=!document.getElementById('trip-dialog').hidden;
+          document.getElementById('trip-cancel').click();
+          checks.tripCancel=!document.getElementById('trip-dialog').hidden===false && state.data.trip?.id===tripBefore;
           checks.settingsInHeader=document.getElementById('settings-button').closest('header')!==null;
           for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);checks[`race_${tab}`]=!document.getElementById(`race-${tab}`).hidden;}
           checks.motionValues=state.data.motion.fresh ? document.getElementById('forward').textContent!=='--' && document.getElementById('left').textContent!=='--' : true;
@@ -292,13 +298,14 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           const liveData=state.data;
           // Browser-only stress state; never send fixture values to the backend.
           const fixture=JSON.parse(JSON.stringify(liveData));
-          for(const [name,value] of Object.entries({speedKph:350,rpm:8000,coolantC:150,batteryV:99.9,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
+          for(const [name,value] of Object.entries({speedKph:350,rpm:15000,coolantC:215,batteryV:40,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
+          fixture.trip={id:'browser-fixture',elapsed_s:72000,vehicle:Object.fromEntries(Object.entries(fixture.signals).map(([name,s])=>[name,{average:s.value,max:s.value,min:s.value,samples:100}])),g:Object.fromEntries(['forward','left','up','horizontal'].map(name=>[name,{average:-3.99,average_abs:3.99,min:-3.99,max:3.99,peak_abs:3.99,samples:100}]))};
           fixture.motion.mapped_raw_g=[-3.99,-3.99,-3.99];fixture.motion.relative_g=null;fixture.motion.calibration=null;
           fixture.motion.calibration_error='Keep the vehicle and mounted sensor stationary, then retry calibration.';
           const codes=Array.from({length:20},()=> 'P0300');
           fixture.diagnostics={status:'complete',report:{scanned_at:1796313600,codes:Object.fromEntries(['stored','pending','permanent'].map(name=>[name,{status:'ok',values:codes}])),readiness:{mil:true,reported_code_count:20,monitors:Array.from({length:11},(_,i)=>({name:'Oxygen sensor heater',supported:true,ready:i%2===0}))}}};
           fixture.runs=Array.from({length:20},(_,i)=>({id:String(i),started:1796313600,count:15000,peak_g:3.99,ended:true,reason:'sensor-calibration-lost'}));
-          fixture.race.rpm=8000;fixture.race.speed_kph=350;fixture.race.speed_source='bluetooth-obd';
+          fixture.race.rpm=15000;fixture.race.speed_kph=350;fixture.race.speed_source='bluetooth-obd';
           fixture.race.launch={status:'running',can_arm:false,elapsed_s:119.9,distance_m:999.9,peak_g:3.99,message:'Measuring from timestamped speed samples.',times:Object.fromEntries(['0_100_kph','0_60_mph','distance'].map(key=>[key,{seconds:119.9,sampling_window_s:3.9}]))};
           fixture.race.laps={active:true,mode:'manual',elapsed_s:7199.9,distance_m:999999,distance_complete:true,completed:[{seconds:7199.9}]};
           fixture.race.results=Array.from({length:20},()=>({kind:'launch',status:'invalid',reason:'Speed source changed, jumped or missed samples; run invalid.'}));
@@ -327,7 +334,19 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
             checks[`palette_${theme.id}`]=!!colour && document.documentElement.dataset.theme===theme.id;
             checks[`layout_${theme.id}`]=fits;
             checks[`touch_${theme.id}`]=touch;
+            const header=document.querySelector('header'),buttons=[...header.querySelectorAll('button')],bounds=header.getBoundingClientRect();
+            checks[`header_${theme.id}`]=buttons.every(button=>{const r=button.getBoundingClientRect();return r.right<=bounds.right+1&&r.left>=bounds.left;})&&document.getElementById('page-title').getBoundingClientRect().right<=document.querySelector('.header-right').getBoundingClientRect().left;
           }
+          checks.tripMarkers=[...document.querySelectorAll('[data-trip-graph] .trip-average')].every(marker=>!marker.hidden);
+          checks.tripMeanText=document.querySelector('[data-trip-summary="speedKph"]').textContent==='AVG 350 / MAX 350';
+          checks.gTripPeak=document.querySelector('[data-g-peak="left"]').textContent==='Peak 3.99';
+          const originalToken=state.token;
+          offline();
+          checks.offlineTrip=document.getElementById('trip-reset').disabled&&document.getElementById('trip-confirm').disabled&&[...document.querySelectorAll('.trip-fill')].every(fill=>parseFloat(fill.style.width)===0)&&document.querySelector('[data-trip-summary="speedKph"]').textContent==='AVG 350 / MAX 350'&&!document.querySelector('[data-trip-graph="speedKph"] .trip-average').hidden;
+          state.token=originalToken;
+          fixture.signals.coolantC.value=-30;fixture.trip.vehicle.coolantC={average:-20,max:-10,min:-40,samples:100};render(fixture);
+          const coolantGraphs=[...document.querySelectorAll('[data-trip-graph="coolantC"]')];
+          checks.negativeCoolant=coolantGraphs.every(graph=>Math.abs(parseFloat(graph.firstElementChild.style.width)-1000/190)<.01&&Math.abs(parseFloat(graph.querySelector('.trip-average').style.left)-2000/190)<.01);
           render(liveData);state.theme=before;state.themeOverride=originalOverride;showTheme();
           checks.matrixFont=document.fonts.check('21px "Vehicle LCD Matrix"');
           checks.segmentFont=document.fonts.check('68px "Vehicle LCD Segments"');
