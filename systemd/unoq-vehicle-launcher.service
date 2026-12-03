@@ -1,0 +1,14 @@
+[Unit]
+Description=Open Vehicle Console from LIVI's native dashboard button
+After=unoq-vehicle-console.service
+Wants=unoq-vehicle-console.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 __LAUNCHER__ __APP__
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

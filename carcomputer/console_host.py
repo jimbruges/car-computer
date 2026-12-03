@@ -61,7 +61,7 @@ class ConsoleHost:
         spec.loader.exec_module(ipc)
         with ipc.connect("UNO Q independent console") as (connection, welcome):
             if operation != "livi_status":
-                ipc.send(connection, {"type": "path", "path": operation})
+                ipc.open_page(operation)
             config = welcome.get("state", {}).get("config", {})
             return {"available": True, "dark": config.get("darkMode", True)}
 

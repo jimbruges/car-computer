@@ -20,6 +20,7 @@ zero after calibration. It is not a driving test or a capture of LIVI's full com
 | --- | --- |
 | Standalone App Lab app | Imported and running on the UNO Q; no LIVI fork. |
 | Touch UI | All four pages, dark/light colours and recording controls exercised in the real WebKit runtime. |
+| Native LIVI entry | Existing speedometer/dashboard button opens the app; open, return to projection and reopen passed twice with generated touch events routed through the board's actual LIVI compositor. |
 | Modulino Movement | MCU sketch compiled/flashed; real accelerometer and gyro batches received through RouterBridge. |
 | Calibration and recording | Stationary calibration accepted 181 samples; a five-second bench recording exported 443 samples with no observed sequence gaps. |
 | OBD diagnostics | Mode 03/07/0A codes and Mode 01 readiness parser/queue tests pass; ELM327 is not yet powered in the car. |
@@ -66,14 +67,23 @@ import may choose a different name.
 arduino-app-cli app start /home/arduino/ArduinoApps/vehicle-console-arduino-app
 python3 ~/unoq-car-computer/scripts/configure-vehicle-app.py \
   /home/arduino/ArduinoApps/vehicle-console-arduino-app --autostart
-python3 ~/unoq-car-computer/scripts/open-vehicle-console.py
 ```
 
 The configure helper backs up the telemetry configuration, creates the app's
 local host socket link, restarts telemetry and adds a desktop launcher. The
-optional `--autostart` installs a user service for the prepared Python app.
+optional `--autostart` installs user services for the prepared Python app and
+the native dashboard-button integration. **Tap LIVI's speedometer/dashboard
+button to open Vehicle Console.** It ensures the existing dashboard tab is
+enabled and uses that tab as the console entry. There is no floating launcher.
 Starting it uses `--no-prepare`, so it requires its cached runtime to be present.
-Boot starts the backend; opening its window is a separate action.
+Boot starts the backend; the native button opens its window. This setup does
+not restart LIVI or reflash the MCU. A board user service must be able to run at
+boot (`loginctl show-user arduino -p Linger` should report `yes`, as on the
+checked Arduino image).
+
+To keep LIVI's stock dashboard instead, add `--no-native-launcher` to the
+configure command. You can still open the console with its desktop launcher or
+`python3 ~/unoq-car-computer/scripts/open-vehicle-console.py`.
 
 The WebKit window needs GTK3/WebKitGTK 4.1, already present on the checked
 Arduino Linux image. On a board without them, install `gir1.2-gtk-3.0` and
@@ -172,16 +182,63 @@ capture, clearing codes and ECU control are not implemented.
 
 ![Actual amber-backlight variant of the independent app](screenshots/vehicle-console-motion-light.png)
 
-The stock LIVI 10.6.0 UI has no external app-tile/plugin API. Its compositor
-accepts the GTK/WebKit window above the native UI/projection; **Return to LIVI**
-selects projection using LIVI's IPC and closes the console window. The live
-return-button check verifies this path. There is one console window at a time.
+**Open it from LIVI's existing speedometer/dashboard button.** In Android Auto,
+use the return-to-car control first to reach LIVI's native menu, then tap the
+speedometer in its side navigation. **Return to LIVI** in the console selects
+projection and closes its window. The native button and return flow passed
+twice on the connected UNO Q using generated touchscreen events through
+libinput and LIVI's actual Wayland compositor.
+
+The stock LIVI 10.6.0 UI has no external app-tile/plugin API. This integration
+**reuses its dashboard entry**, replacing the destination while the launcher
+service is running. It does not add a sixth tab, draw an overlay button, change
+the AppImage, or require compiling LIVI. The console itself is an independent
+GTK/WebKit window presented above LIVI by the existing compositor.
+
+LIVI writes the selected native page to
+`~/.config/LIVI/state/status.json` (`version: 2`, `payload.ui.path`). The small
+launcher watches entry into `/telemetry`, ensures the App Lab backend is
+running, then opens one console window. It checks LIVI's IPC protocol before
+using the status file. Repeated telemetry updates do not open more windows;
+leaving the native page cancels a delayed start. If startup fails, LIVI's
+stock dashboard remains available. Select another native page and return to
+the speedometer to retry.
+
+After a reboot or launcher restart, a saved dashboard page is returned to
+projection so the button can be selected again. Only a new entry opens the
+console. The status location can be overridden with `--livi-status` when
+running the launcher on a differently configured installation.
+
+Page-opening commands use upstream's documented telemetry HTTP endpoint:
+`POST /telemetry` with `{"path":"/projection"}`. The IPC `path` message only
+reports the current UI page and does not navigate; the shared helper uses the
+actual command for Return to LIVI. Settings and ordinary native navigation
+remain handled by stock LIVI.
+
+```mermaid
+flowchart LR
+    Button[LIVI native speedometer button] --> Status[Published UI page]
+    Status --> Launcher[Independent launcher service]
+    Launcher --> Console[App Lab Vehicle Console window]
+    Console -->|Return to LIVI| Command[Projection page command]
+    Command --> LIVI[LIVI projection]
+```
 
 The app can also be used through App Lab's browser interface. Returning from
 that browser selects LIVI projection; close the browser to reveal LIVI.
-The desktop launcher and `open-vehicle-console.py` open the local window.
-There is no new tile inside the stock LIVI navigation bar. A future launcher
-shell can use upstream `LIVI_UI_CMD` without modifying LIVI's projection core.
+The desktop launcher and `open-vehicle-console.py` also open the local window.
+Adding arbitrary additional native tabs needs upstream UI extension support
+or a custom UI selected with `LIVI_UI_CMD`; that hook replaces the interface
+and does not inject buttons into the compiled stock UI.
+
+To restore the stock dashboard destination immediately:
+
+```sh
+systemctl --user disable --now unoq-vehicle-launcher.service
+```
+
+This leaves the App Lab backend and MCU running. To enable the native entry
+again, run the configure command with `--autostart`.
 
 ## Source boundaries and future CAN
 
@@ -257,12 +314,15 @@ Useful board commands:
 
 ```sh
 systemctl --user status unoq-vehicle-console
+systemctl --user status unoq-vehicle-launcher
 arduino-app-cli app ps
 curl -s http://127.0.0.1:7000/api/state
 systemctl --user disable --now unoq-vehicle-console
 ```
 
-Disabling the app service leaves LIVI running. To disconnect its host link,
+Disabling the app service leaves LIVI running. Disable the launcher too if
+you want to keep the backend stopped; otherwise its next native-button tap
+starts the prepared app again. To disconnect its host link,
 remove `console_socket` from the telemetry configuration and restart
 `unoq-car-telemetry`. The original configuration is saved as
 `config.before-vehicle-console.json` beside the live configuration. The MCU

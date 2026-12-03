@@ -14,9 +14,14 @@ Connect the imported app to the existing telemetry service using
 ELM327 connection; the app requests diagnostic scans through a local socket.
 No second Bluetooth serial connection is opened.
 
-Open port 7000 through App Lab's WebUI, or use
-`scripts/open-vehicle-console.py` to open the touch UI over LIVI. Return to
-LIVI closes that window and selects projection. No LIVI fork is required.
+Configure with `--autostart` to open the app from LIVI's existing native
+speedometer/dashboard button. The independent launcher uses LIVI's published
+UI page; no floating button or LIVI fork is required. Return to LIVI closes
+the console window and selects projection. Use `--no-native-launcher` to
+retain the stock dashboard destination.
+
+You can also open port 7000 through App Lab's WebUI or use
+`scripts/open-vehicle-console.py` for the local GTK/WebKit window.
 
 The repository's `docs/vehicle-console.md` describes setup, firmware, data
 contracts, extension points and validation. `data/` contains local settings

@@ -6,9 +6,27 @@ from pathlib import Path
 import socket
 import struct
 import time
+from urllib.request import Request, urlopen
 
 PROTOCOL = 11
 MAX_FRAME = 8 * 1024 * 1024
+
+
+def open_page(page):
+    """Ask LIVI to open a page; IPC ``path`` only reports the UI's position.
+
+    The pinned release documents page commands on its telemetry HTTP endpoint.
+    Projection commands are emitted even when the telemetry path hasn't changed.
+    """
+    paths = {"projection": "/projection", "settings": "/settings", "media": "/media",
+             "telemetry": "/telemetry"}
+    if page not in paths:
+        raise ValueError("Unsupported LIVI page")
+    request = Request("http://127.0.0.1:4000/telemetry",
+                      data=json.dumps({"path": paths[page]}).encode(),
+                      headers={"Content-Type": "application/json"}, method="POST")
+    with urlopen(request, timeout=2) as response:
+        response.read(1024)
 
 
 def receive(connection):
