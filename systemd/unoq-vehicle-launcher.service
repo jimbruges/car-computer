@@ -1,5 +1,5 @@
 [Unit]
-Description=Open Vehicle Console from LIVI's native dashboard button
+Description=Open Vehicle Console from LIVI's native reverse-camera button
 After=unoq-vehicle-console.service
 Wants=unoq-vehicle-console.service
 

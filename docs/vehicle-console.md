@@ -20,7 +20,7 @@ zero after calibration. It is not a driving test or a capture of LIVI's full com
 | --- | --- |
 | Standalone App Lab app | Imported and running on the UNO Q; no LIVI fork. |
 | Touch UI | All four pages, dark/light colours and recording controls exercised in the real WebKit runtime. |
-| Native LIVI entry | Existing speedometer/dashboard button opens the app; open, return to projection and reopen passed twice with generated touch events routed through the board's actual LIVI compositor. |
+| Native LIVI entry | Existing reverse-camera button opens the app; open, return to projection and reopen passed twice with generated touch events routed through the board's actual LIVI compositor. |
 | Modulino Movement | MCU sketch compiled/flashed; real accelerometer and gyro batches received through RouterBridge. |
 | Calibration and recording | Stationary calibration accepted 181 samples; a five-second bench recording exported 443 samples with no observed sequence gaps. |
 | OBD diagnostics | Mode 03/07/0A codes and Mode 01 readiness parser/queue tests pass; ELM327 is not yet powered in the car. |
@@ -72,16 +72,20 @@ python3 ~/unoq-car-computer/scripts/configure-vehicle-app.py \
 The configure helper backs up the telemetry configuration, creates the app's
 local host socket link, restarts telemetry and adds a desktop launcher. The
 optional `--autostart` installs user services for the prepared Python app and
-the native dashboard-button integration. **Tap LIVI's speedometer/dashboard
-button to open Vehicle Console.** It ensures the existing dashboard tab is
+the native camera-button integration. **Tap LIVI's reverse-camera
+button to open Vehicle Console.** It ensures the existing camera tab is
 enabled and uses that tab as the console entry. There is no floating launcher.
+The helper preserves an existing camera ID. If none is selected, it uses an
+available device ID or a local marker so the stock camera tab stays visible;
+the marker does not register camera hardware. `--no-native-launcher` removes
+that marker if the helper created it.
 Starting it uses `--no-prepare`, so it requires its cached runtime to be present.
 Boot starts the backend; the native button opens its window. This setup does
 not restart LIVI or reflash the MCU. A board user service must be able to run at
 boot (`loginctl show-user arduino -p Linger` should report `yes`, as on the
 checked Arduino image).
 
-To keep LIVI's stock dashboard instead, add `--no-native-launcher` to the
+To keep LIVI's stock camera page instead, add `--no-native-launcher` to the
 configure command. You can still open the console with its desktop launcher or
 `python3 ~/unoq-car-computer/scripts/open-vehicle-console.py`.
 
@@ -182,29 +186,32 @@ capture, clearing codes and ECU control are not implemented.
 
 ![Actual amber-backlight variant of the independent app](screenshots/vehicle-console-motion-light.png)
 
-**Open it from LIVI's existing speedometer/dashboard button.** In Android Auto,
+**Open it from LIVI's existing reverse-camera button.** In Android Auto,
 use the return-to-car control first to reach LIVI's native menu, then tap the
-speedometer in its side navigation. **Return to LIVI** in the console selects
+camera icon in its side navigation. **Return to LIVI** in the console selects
 projection and closes its window. The native button and return flow passed
 twice on the connected UNO Q using generated touchscreen events through
 libinput and LIVI's actual Wayland compositor.
 
 The stock LIVI 10.6.0 UI has no external app-tile/plugin API. This integration
-**reuses its dashboard entry**, replacing the destination while the launcher
+**reuses its camera entry**, replacing the destination while the launcher
 service is running. It does not add a sixth tab, draw an overlay button, change
 the AppImage, or require compiling LIVI. The console itself is an independent
 GTK/WebKit window presented above LIVI by the existing compositor.
+The native dashboard button shows LIVI's normal dashboard. Automatic camera
+switching when reverse gear is reported remains controlled by LIVI's existing
+`autoSwitchOnReverse` setting; this shortcut follows manual camera-page entry.
 
 LIVI writes the selected native page to
 `~/.config/LIVI/state/status.json` (`version: 2`, `payload.ui.path`). The small
-launcher watches entry into `/telemetry`, ensures the App Lab backend is
+launcher watches entry into `/camera`, ensures the App Lab backend is
 running, then opens one console window. It checks LIVI's IPC protocol before
 using the status file. Repeated telemetry updates do not open more windows;
 leaving the native page cancels a delayed start. If startup fails, LIVI's
-stock dashboard remains available. Select another native page and return to
-the speedometer to retry.
+stock camera page remains available. Select another native page and return to
+the camera button to retry.
 
-After a reboot or launcher restart, a saved dashboard page is returned to
+After a reboot or launcher restart, a saved camera page is returned to
 projection so the button can be selected again. Only a new entry opens the
 console. The status location can be overridden with `--livi-status` when
 running the launcher on a differently configured installation.
@@ -217,7 +224,7 @@ remain handled by stock LIVI.
 
 ```mermaid
 flowchart LR
-    Button[LIVI native speedometer button] --> Status[Published UI page]
+    Button[LIVI native reverse-camera button] --> Status[Published UI page]
     Status --> Launcher[Independent launcher service]
     Launcher --> Console[App Lab Vehicle Console window]
     Console -->|Return to LIVI| Command[Projection page command]
@@ -231,7 +238,7 @@ Adding arbitrary additional native tabs needs upstream UI extension support
 or a custom UI selected with `LIVI_UI_CMD`; that hook replaces the interface
 and does not inject buttons into the compiled stock UI.
 
-To restore the stock dashboard destination immediately:
+To restore the stock camera destination immediately:
 
 ```sh
 systemctl --user disable --now unoq-vehicle-launcher.service

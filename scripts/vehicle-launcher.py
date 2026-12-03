@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open Vehicle Console when LIVI's native dashboard button is selected.
+"""Open Vehicle Console when LIVI's native reverse-camera button is selected.
 
 LIVI publishes its selected page in state/status.json. This process observes
 that file and owns the independent app window; it creates no launcher surface.
@@ -20,6 +20,7 @@ import time
 from livi_ipc import connect, open_page, receive
 
 ROOT = Path(__file__).resolve().parents[1]
+ENTRY_PAGE = "/camera"
 
 
 def read_ui_path(path):
@@ -49,7 +50,7 @@ class PageGate:
             self.generation, self.page = generation, page
             return False
         before, self.page = self.page, page
-        return page == "/telemetry" and before != page
+        return page == ENTRY_PAGE and before != page
 
 
 class CoreMonitor:
@@ -148,7 +149,7 @@ class Launcher:
 
     def status(self):
         connected, _ = self.core.status()
-        return {"connected": connected, "entry": "native-dashboard", "page": self.gate.page,
+        return {"connected": connected, "entry": "native-camera", "page": self.gate.page,
                 "console_open": self.console_open(), "starting": self.starter is not None,
                 "error": self.error}
 
@@ -160,7 +161,7 @@ class Launcher:
         self.starter = subprocess.Popen(
             ["python3", str(ROOT / "scripts/start-vehicle-app.py"), str(self.app)],
             stdin=subprocess.DEVNULL, start_new_session=True)
-        print("Vehicle Console requested from LIVI's native dashboard button", flush=True)
+        print("Vehicle Console requested from LIVI's native reverse-camera button", flush=True)
 
     def observe_page(self):
         connected, generation = self.core.status()
@@ -178,8 +179,8 @@ class Launcher:
         fresh_connection = generation != self.seen_generation
         self.stamp, self.seen_generation = stamp, generation
         entered = self.gate.observe(generation, page)
-        if fresh_connection and page == "/telemetry" and not self.console_open():
-            # A saved dashboard page is not a new tap. Leave it so the native
+        if fresh_connection and page == ENTRY_PAGE and not self.console_open():
+            # A saved camera page is not a new tap. Leave it so the native
             # button can be selected again after a reboot or service restart.
             try:
                 open_page("projection")
@@ -187,7 +188,7 @@ class Launcher:
                 self.error = "LIVI projection could not be opened"
         if entered:
             self.open_console()
-        elif self.starter is not None and page != "/telemetry":
+        elif self.starter is not None and page != ENTRY_PAGE:
             stop_child(self.starter)
             self.starter = None  # Don't open a delayed window after the user leaves.
 
@@ -233,14 +234,14 @@ class Launcher:
                 self.error = "Vehicle Console window could not open"
                 print(self.error, flush=True)
             self.window = None
-            if self.gate.page == "/telemetry" and self.core.status()[0]:
+            if self.gate.page == ENTRY_PAGE and self.core.status()[0]:
                 try:
                     open_page("projection")  # Also recover from closing/crashing the window.
                 except (OSError, ValueError):
                     self.error = "LIVI projection could not be opened"
 
     def run(self):
-        print("Vehicle Console uses LIVI's native speedometer/dashboard button", flush=True)
+        print("Vehicle Console uses LIVI's native reverse-camera button", flush=True)
         try:
             while self.running:
                 self.tick()

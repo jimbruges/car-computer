@@ -23,7 +23,7 @@ Observed on the connected board on **December 2–3, 2026**:
 | Display speaker audio | **Verified** | User heard Android Auto music after the 16-bit PipeWire fix. |
 | Start at boot | **Verified** | Display and telemetry services start automatically. |
 | Renault-inspired amber colours | **Implemented; live configuration verified** | Reversible native UI preset, with dark and orange-backlight modes. Custom LCD font/layout is a concept. |
-| Independent App Lab Vehicle Console | **Verified** | Open from LIVI's native speedometer button; four amber pages and return to projection checked through real Wayland touch routing. |
+| Independent App Lab Vehicle Console | **Verified** | Open from LIVI's native reverse-camera button; four amber pages and return to projection checked through real Wayland touch routing. |
 | Modulino Movement G-force recording | **Verified on the bench** | MCU → RouterBridge → App Lab; stationary calibration and real CSV recording passed. |
 | Standard OBD fault codes/readiness | **Implemented; car test pending** | Reuses the single ELM327 owner; read-only stored/pending/permanent codes. |
 | Animation smoothness | **Needs work** | Scrolling is jerky; 60 fps and lower main resolution did not help. |
@@ -128,13 +128,13 @@ Keep **Disable Audio** off and start with a low **Head Unit** volume. The instal
 
 An independent Arduino App Lab app adds vehicle readings, G-force recording,
 standard OBD diagnostics and CSV export. It uses Arduino's WebUI brick, with a
-small GTK/WebKit window on the display. **Tap LIVI's native speedometer/dashboard
+small GTK/WebKit window on the display. **Tap LIVI's native reverse-camera
 button to open it.** **Return to LIVI** closes the app window and selects
-projection. The integration reuses the existing dashboard button and runs as a
+projection. The integration reuses the existing camera button and runs as a
 separate user service, with unmodified LIVI and no floating launcher.
 
 During Android Auto, use the phone interface's return-to-car control to reach
-LIVI's menu first. Its dashboard button is in the native side navigation bar.
+LIVI's menu first. Its camera button is in the native side navigation bar.
 The setup below installs this integration automatically; adding a separate new
 navigation tab would require a custom LIVI UI build.
 

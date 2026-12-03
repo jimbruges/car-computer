@@ -16,34 +16,44 @@ spec = importlib.util.spec_from_file_location("vehicle_launcher", ROOT / "script
 launcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
 
+spec = importlib.util.spec_from_file_location("configure_vehicle_app", ROOT / "scripts/configure-vehicle-app.py")
+configure = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(configure)
+
 
 class NativeEntryTests(unittest.TestCase):
-    def test_saved_dashboard_is_ignored_then_native_entry_opens_once(self):
+    def test_dashboard_and_other_native_pages_do_not_launch_console(self):
         gate = launcher.PageGate()
-        self.assertFalse(gate.observe(1, "/telemetry"))
-        self.assertFalse(gate.observe(1, "/telemetry"))
-        self.assertFalse(gate.observe(1, "/media"))
-        self.assertTrue(gate.observe(1, "/telemetry"))
-        self.assertFalse(gate.observe(1, "/telemetry"))
-        self.assertFalse(gate.observe(1, "/projection"))
-        self.assertTrue(gate.observe(1, "/telemetry"))
+        for page in ["/media", "/telemetry", "/settings", "/projection", "/telemetry"]:
+            self.assertFalse(gate.observe(1, page))
+        self.assertTrue(gate.observe(1, "/camera"))
 
-    def test_core_restart_does_not_open_a_stale_dashboard(self):
+    def test_saved_camera_is_ignored_then_native_entry_opens_once(self):
+        gate = launcher.PageGate()
+        self.assertFalse(gate.observe(1, "/camera"))
+        self.assertFalse(gate.observe(1, "/camera"))
+        self.assertFalse(gate.observe(1, "/media"))
+        self.assertTrue(gate.observe(1, "/camera"))
+        self.assertFalse(gate.observe(1, "/camera"))
+        self.assertFalse(gate.observe(1, "/projection"))
+        self.assertTrue(gate.observe(1, "/camera"))
+
+    def test_core_restart_does_not_open_a_stale_camera(self):
         gate = launcher.PageGate()
         gate.observe(1, "/media")
-        self.assertFalse(gate.observe(2, "/telemetry"))
+        self.assertFalse(gate.observe(2, "/camera"))
         gate.observe(2, "/settings/general")
-        self.assertTrue(gate.observe(2, "/telemetry"))
+        self.assertTrue(gate.observe(2, "/camera"))
 
     def test_only_supported_bounded_status_can_select_an_app(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "status.json"
-            path.write_text(json.dumps({"version": 2, "payload": {"ui": {"path": "/telemetry"}}}))
-            self.assertEqual(launcher.read_ui_path(path), "/telemetry")
+            path.write_text(json.dumps({"version": 2, "payload": {"ui": {"path": "/camera"}}}))
+            self.assertEqual(launcher.read_ui_path(path), "/camera")
             for bad in [[], {"version": 1}, {"version": 3},
                         {"version": 2, "payload": {"ui": []}},
-                        {"version": 2, "payload": {"ui": {"path": "telemetry"}}},
-                        {"version": 2, "payload": {"ui": {"path": ["/telemetry"]}}}]:
+                        {"version": 2, "payload": {"ui": {"path": "camera"}}},
+                        {"version": 2, "payload": {"ui": {"path": ["/camera"]}}}]:
                 path.write_text(json.dumps(bad))
                 with self.assertRaises(ValueError):
                     launcher.read_ui_path(path)
@@ -82,9 +92,9 @@ class LauncherLifecycleTests(unittest.TestCase):
 
     def test_native_entry_launches_once_and_return_can_reenter(self):
         self.page("/media")
-        self.page("/telemetry")
+        self.page("/camera")
         self.process.assert_called_once()
-        self.page("/telemetry")
+        self.page("/camera")
         self.process.assert_called_once()
         window = MagicMock()
         window.poll.return_value = None
@@ -102,21 +112,27 @@ class LauncherLifecycleTests(unittest.TestCase):
         next_start.poll.return_value = None
         self.process.return_value = next_start
         self.page("/media")
-        self.page("/telemetry")
+        self.page("/camera")
         self.assertEqual(self.process.call_count, 3)
 
     def test_leaving_page_cancels_a_delayed_start(self):
         self.page("/media")
-        self.page("/telemetry")
+        self.page("/camera")
         self.page("/settings")
         self.stop.assert_called_with(self.child)
         self.assertIsNone(self.app.starter)
         self.assertIsNone(self.app.window)
 
+    def test_dashboard_retains_its_stock_destination(self):
+        self.page("/media")
+        self.page("/telemetry")
+        self.process.assert_not_called()
+        self.page_command.assert_not_called()
+
     def test_offline_or_corrupt_status_cannot_launch(self):
         self.page("/media")
         self.monitor.status.return_value = (False, 1)
-        self.page("/telemetry")
+        self.page("/camera")
         self.process.assert_not_called()
         self.monitor.status.return_value = (True, 2)
         self.app.tick()
@@ -126,29 +142,29 @@ class LauncherLifecycleTests(unittest.TestCase):
         self.app.tick()
         self.process.assert_not_called()
 
-    def test_service_restart_leaves_saved_dashboard_ready_for_a_new_tap(self):
-        self.page("/telemetry")
+    def test_service_restart_leaves_saved_camera_ready_for_a_new_tap(self):
+        self.page("/camera")
         self.process.assert_not_called()
         self.page_command.assert_called_once_with("projection")
         self.page("/")
-        self.page("/telemetry")
+        self.page("/camera")
         self.process.assert_called_once()
 
-    def test_failed_backend_leaves_stock_dashboard_usable(self):
+    def test_failed_backend_leaves_stock_camera_usable(self):
         self.page("/media")
-        self.page("/telemetry")
+        self.page("/camera")
         self.child.poll.return_value = 1
         self.child.returncode = 1
         self.app.tick()
         self.assertIsNone(self.app.window)
         self.assertIsNone(self.app.starter)
         self.assertIsNotNone(self.app.error)
-        self.page("/telemetry")
+        self.page("/camera")
         self.process.assert_called_once()
 
     def test_a_crashed_window_returns_to_projection_without_relaunch(self):
         self.page("/media")
-        self.page("/telemetry")
+        self.page("/camera")
         self.child.poll.return_value = 0
         self.child.returncode = 0
         window = MagicMock()
@@ -191,6 +207,23 @@ class PageCommandTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 livi_ipc.open_page("../../shell")
         request.assert_not_called()
+
+
+class CameraEntryConfigTests(unittest.TestCase):
+    def test_available_camera_keeps_its_id_and_reverse_settings(self):
+        config = {"camera": {"main": True, "cluster": False, "aux": True},
+                  "cameraId": "/dev/video0", "autoSwitchOnReverse": True}
+        self.assertEqual(configure.camera_entry_patch(config, [{"id": "/dev/video1"}]), {})
+
+    def test_existing_camera_enables_only_the_main_tab(self):
+        config = {"camera": {"main": False, "cluster": True, "aux": False}, "cameraId": ""}
+        self.assertEqual(configure.camera_entry_patch(config, [{"id": "/dev/video0"}]),
+                         {"camera": {"main": True}, "cameraId": "/dev/video0"})
+
+    def test_no_camera_uses_only_a_tab_marker(self):
+        config = {"camera": {"main": True, "cluster": False, "aux": False}, "cameraId": ""}
+        self.assertEqual(configure.camera_entry_patch(config, []),
+                         {"cameraId": configure.CAMERA_ENTRY_ID})
 
 
 if __name__ == "__main__":

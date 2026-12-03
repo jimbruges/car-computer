@@ -19,7 +19,7 @@ def open_page(page):
     Projection commands are emitted even when the telemetry path hasn't changed.
     """
     paths = {"projection": "/projection", "settings": "/settings", "media": "/media",
-             "telemetry": "/telemetry"}
+             "telemetry": "/telemetry", "camera": "/camera"}
     if page not in paths:
         raise ValueError("Unsupported LIVI page")
     request = Request("http://127.0.0.1:4000/telemetry",
