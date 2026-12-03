@@ -5,12 +5,13 @@
   <meta name="color-scheme" content="dark light">
   <title>UNO Q · Vehicle Console</title>
   <link rel="stylesheet" href="style.css">
+  <script defer src="themes.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <header>
     <div><p class="eyebrow">UNO Q / VEHICLE CONSOLE</p><h1 id="page-title">Vehicle</h1></div>
-    <div class="header-right"><time id="clock">--:--</time><button id="theme" aria-label="Switch LCD colours">LCD ◐</button><button id="return">Return to LIVI ↗</button></div>
+    <div class="header-right"><time id="clock">--:--</time><button id="theme" aria-label="Choose Vehicle Console theme" aria-haspopup="dialog">Theme ◐</button><button id="return">Return to LIVI ↗</button></div>
   </header>
   <nav aria-label="Pages">
     <button data-page="vehicle" aria-current="page">01 Vehicle</button>
@@ -64,6 +65,7 @@
         <button data-setting="obd" aria-current="page">OBD adapter</button>
         <button data-setting="audio">Audio output</button>
         <button data-setting="sensor">Modulino</button>
+        <button data-setting="appearance">Appearance</button>
       </nav>
       <p id="device-job" class="status" role="status">Choose a category to set up your devices.</p>
       <div id="pairing-confirm" class="pairing-prompt" hidden>
@@ -112,6 +114,12 @@
           </article>
         </div>
       </div>
+      <div id="settings-appearance" data-setting-panel="appearance" hidden>
+        <div class="section-head"><div><h2>Console appearance</h2><p id="theme-current" class="note">Choose a theme for this app.</p></div></div>
+        <div id="theme-options" class="theme-grid"></div>
+        <p id="theme-save-status" class="note" role="status"></p>
+        <p class="note">Themes apply to Vehicle Console. The Renault treatments use original matrix lettering and segmented numbers. LIVI and the phone’s projected interface keep their own appearance.</p>
+      </div>
     </section>
   </main>
   <footer><span id="footer-sources">OBD -- / MCU --</span><span>LOCAL DATA / OFFLINE READY</span></footer>
@@ -121,6 +129,9 @@
   </div>
   <div id="option-picker" class="pin-modal" role="dialog" aria-modal="true" aria-labelledby="option-title" hidden>
     <article><h2 id="option-title">Choose an option</h2><div id="option-list" class="option-list"></div><button id="option-cancel">Cancel</button></article>
+  </div>
+  <div id="theme-dialog" class="pin-modal theme-modal" role="dialog" aria-modal="true" aria-labelledby="theme-title" hidden>
+    <article><div class="section-head"><h2 id="theme-title">Choose a theme</h2><button id="theme-close">Done</button></div><div id="theme-dialog-options" class="theme-grid"></div><p class="note">Saved on this board. Phone projection keeps its own colours.</p></article>
   </div>
 </body>
 </html>

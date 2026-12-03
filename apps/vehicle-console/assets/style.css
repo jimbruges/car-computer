@@ -1,9 +1,155 @@
-:root{--bg:#130b05;--ink:#ffb047;--accent:#f39827;--line:#794918;--panel:#211306;--muted:#c38739;color-scheme:dark;font-family:ui-monospace,"DejaVu Sans Mono",monospace;background:var(--bg);color:var(--ink)}
+@font-face{font-family:"Vehicle LCD Matrix";src:url("fonts/vehicle-lcd-matrix.ttf") format("truetype");font-display:swap}
+@font-face{font-family:"Vehicle LCD Segments";src:url("fonts/vehicle-lcd-segments.ttf") format("truetype");font-display:swap}
+:root{
+  --bg:#130b05;--ink:#ffb047;--accent:#f39827;--line:#794918;--panel:#211306;--muted:#c38739;
+  --radius:0;--chrome-bg:var(--bg);--chrome-ink:var(--ink);--chrome-line:var(--line);
+  --font:ui-monospace,"DejaVu Sans Mono",monospace;
+  color-scheme:dark;font-family:var(--font);background:var(--chrome-bg);color:var(--ink)
+}
 :root[data-theme="light"]{--bg:#f5a138;--ink:#281304;--accent:#492102;--line:#9c5b15;--panel:#e59732;--muted:#5d340c;color-scheme:light}
-*{box-sizing:border-box}body{margin:0;padding:22px 30px;min-height:100vh}button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:0;min-height:48px;padding:12px 16px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:hover:not(:disabled),button[aria-current="page"]{background:var(--ink);color:var(--bg)}button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:4px}header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:18px;border-bottom:2px solid var(--ink)}h1{font-size:28px;margin:5px 0 0;font-weight:500;text-transform:uppercase;letter-spacing:2px}.eyebrow{font-size:12px;letter-spacing:3px;margin:0;color:var(--muted)}.header-right{display:flex;gap:12px;align-items:center}time{font-size:24px;margin-right:10px}nav{display:flex;gap:12px;margin:18px 0}nav button{flex:1;text-transform:uppercase;letter-spacing:1px}main{min-height:475px}.status{padding:12px 0;font-size:14px;min-height:42px;border-bottom:1px solid var(--line);margin:0 0 18px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}article{background:var(--panel);padding:20px;border-top:2px solid var(--line)}h2{font-size:14px;text-transform:uppercase;font-weight:500;letter-spacing:2px;margin:0 0 14px}.reading{font-size:54px;line-height:1;margin:0 0 8px;font-variant-numeric:tabular-nums}.reading.compact{font-size:30px}article span{font-size:13px}small{display:block;margin-top:12px;font-size:11px;color:var(--muted)}.note{font-size:12px;line-height:1.6;color:var(--muted)}.motion-layout{display:grid;grid-template-columns:44% 1fr;gap:28px}.plot-panel{border:1px solid var(--line);padding:8px;text-align:center}canvas{width:100%;max-height:400px;object-fit:contain}.motion-values{display:grid;grid-template-columns:1fr 1fr;gap:16px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.actions button{flex:1}.section-head{display:flex;justify-content:space-between;gap:24px;align-items:center;margin-bottom:20px}.section-head .note{margin-bottom:0}.codes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:18px 0 26px}.codes ul{list-style:none;padding:0;margin:0;line-height:1.9}.codes li{font-size:17px}.codes li small{font-size:11px;margin:0 0 8px}.diagnostic-summary{grid-template-columns:1fr 1fr}.readiness{display:grid;grid-template-columns:1fr 1fr;gap:8px}.monitor{border-bottom:1px solid var(--line);padding:9px 0;display:flex;justify-content:space-between;gap:12px;font-size:12px}details{border-top:1px solid var(--line);padding-top:14px;font-size:12px;line-height:1.6}summary{cursor:pointer;min-height:32px}form{display:flex;gap:10px;flex-wrap:wrap}form label{flex:1;min-width:90px}form select{display:block;width:100%;margin-top:6px}.run{display:flex;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding:16px 0}.run p{margin:0;line-height:1.7;font-size:14px}.run a{color:var(--ink);padding:12px;border:1px solid var(--line);text-decoration:none;align-self:center}footer{display:flex;justify-content:space-between;gap:20px;padding-top:16px;border-top:1px solid var(--line);margin-top:24px;font-size:11px;letter-spacing:1px}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:20px;max-width:85%;border:2px solid var(--bg);z-index:10}section[hidden],[hidden]{display:none!important}
-@media(max-width:850px){body{padding:14px}header{flex-wrap:wrap}.header-right{gap:8px}nav{gap:6px}nav button{font-size:12px;padding:10px 5px}.reading{font-size:40px}.motion-layout{grid-template-columns:1fr}.plot-panel{max-width:500px;margin:auto;width:100%}.section-head{align-items:flex-start}main{min-height:0}}
-@media(max-width:550px){.metrics,.codes{grid-template-columns:1fr 1fr}.codes article:last-child{grid-column:1/-1}.header-right{flex-wrap:wrap}time{font-size:18px}.readiness{grid-template-columns:1fr}footer{font-size:9px}.section-head{flex-wrap:wrap}}
-.settings-tabs{max-width:720px;margin-top:0}.settings-tabs button{text-transform:none;letter-spacing:0}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.settings-grid p{line-height:1.6;font-size:13px}.settings-grid article{min-width:0}.setup-steps{padding-left:22px;font-size:13px;line-height:1.8}.setup-steps li{margin:8px 0}.device-row{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding:14px 0}.device-row p{margin:0;overflow-wrap:anywhere}.device-row small{margin:6px 0;font-size:11px}.device-row button{flex-shrink:0;min-width:118px}.device-list{max-height:355px;overflow-y:auto}.volume-control{display:block;margin-top:26px;font-size:14px}.volume-control output{float:right}.volume-control input{display:block;width:100%;height:48px;margin-top:12px;accent-color:var(--ink)}.pairing-prompt{border:2px solid var(--ink);padding:18px;margin-bottom:20px;max-width:700px}.settings-grid form button{align-self:end}.settings-grid select{max-width:100%}#audio-output label{min-width:150px}#audio-output select{font-size:12px}#audio-pin{margin:8px 0;display:block;min-width:120px}.settings-grid button{font-size:13px}
-@media(max-width:850px){.settings-grid{grid-template-columns:1fr}.settings-tabs{max-width:none}.device-list{max-height:300px}}
-.pin-modal{position:fixed;inset:0;background:#000b;z-index:20;display:flex;align-items:center;justify-content:center}.pin-modal article{width:min(420px,95vw);border:2px solid var(--ink)}.pin-modal output{display:block;min-height:48px;margin:20px 0;overflow-wrap:anywhere}.pin-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pin-keys button{min-height:56px}
-.select-picker{display:block;width:100%;margin-top:6px;text-align:left;overflow-wrap:anywhere}.option-list{display:grid;gap:10px;max-height:55vh;overflow:auto;margin-bottom:18px}.option-list button{min-height:56px;text-align:left}.option-list button[aria-current="true"]{background:var(--ink);color:var(--bg)}#audio-output .select-picker{font-size:12px}.pin-modal{overscroll-behavior:contain}
+:root[data-theme="renault-lcd"]{
+  --bg:#ec982d;--ink:#291b09;--accent:#382508;--line:#a6671e;--panel:#ec982d;--muted:#503415;
+  --chrome-bg:#222321;--chrome-ink:#e9a143;--chrome-line:#464641;color-scheme:light
+}
+:root[data-theme="renault-night"]{
+  --bg:#151309;--ink:#ed9c36;--accent:#ed9c36;--line:#615024;--panel:#151309;--muted:#c38e49;
+  --chrome-bg:#222321;--chrome-ink:#ed9c36;--chrome-line:#464641
+}
+:root[data-theme="arduino"]{
+  --bg:#09252c;--ink:#ddf4f3;--accent:#6de3df;--line:#28535b;--panel:#12353d;--muted:#9cbec2;
+  --radius:12px;--font:system-ui,"DejaVu Sans",sans-serif
+}
+:root[data-theme="rally"]{--bg:#141519;--ink:#f2f0ed;--accent:#e85648;--line:#43454d;--panel:#202228;--muted:#c0bbc0;--radius:3px}
+:root[data-theme="ice"]{--bg:#0c1927;--ink:#e2f1fd;--accent:#addefb;--line:#345772;--panel:#142d42;--muted:#a2bed2;--radius:6px}
+*{box-sizing:border-box}
+body{margin:0;padding:22px 30px;min-height:100vh}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);min-height:48px;padding:12px 16px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:hover:not(:disabled),button[aria-current="page"]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:18px;border-bottom:2px solid var(--ink)}
+h1{font-size:28px;margin:5px 0 0;font-weight:500;text-transform:uppercase;letter-spacing:2px}
+.eyebrow{font-size:12px;letter-spacing:3px;margin:0;color:var(--muted)}
+.header-right{display:flex;gap:12px;align-items:center}
+time{font-size:24px;margin-right:10px;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:12px;margin:18px 0}
+nav button{flex:1;text-transform:uppercase;letter-spacing:1px}
+main{min-height:475px}
+.status{padding:12px 0;font-size:14px;min-height:42px;border-bottom:1px solid var(--line);margin:0 0 18px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+article{background:var(--panel);padding:20px;border-top:2px solid var(--line);border-radius:var(--radius)}
+h2{font-size:14px;text-transform:uppercase;font-weight:500;letter-spacing:2px;margin:0 0 14px}
+.reading{font-size:54px;line-height:1;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.reading.compact{font-size:30px}
+article span{font-size:13px}
+small{display:block;margin-top:12px;font-size:11px;color:var(--muted)}
+.note{font-size:12px;line-height:1.6;color:var(--muted)}
+.motion-layout{display:grid;grid-template-columns:44% 1fr;gap:28px}
+.plot-panel{border:1px solid var(--line);padding:8px;text-align:center;border-radius:var(--radius)}
+canvas{width:100%;max-height:400px;object-fit:contain}
+.motion-values{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+.actions button{flex:1}
+.section-head{display:flex;justify-content:space-between;gap:24px;align-items:center;margin-bottom:20px}
+.section-head .note{margin-bottom:0}
+.codes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:18px 0 26px}
+.codes ul{list-style:none;padding:0;margin:0;line-height:1.9}
+.codes li{font-size:17px}
+.codes li small{font-size:11px;margin:0 0 8px}
+.diagnostic-summary{grid-template-columns:1fr 1fr}
+.readiness{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.monitor{border-bottom:1px solid var(--line);padding:9px 0;display:flex;justify-content:space-between;gap:12px;font-size:12px}
+details{border-top:1px solid var(--line);padding-top:14px;font-size:12px;line-height:1.6}
+summary{cursor:pointer;min-height:32px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+form label{flex:1;min-width:90px}
+form select{display:block;width:100%;margin-top:6px}
+.run{display:flex;justify-content:space-between;gap:18px;border-bottom:1px solid var(--line);padding:16px 0}
+.run p{margin:0;line-height:1.7;font-size:14px}
+.run a{color:var(--ink);padding:12px;border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;align-self:center}
+footer{display:flex;justify-content:space-between;gap:20px;padding-top:16px;border-top:1px solid var(--line);margin-top:24px;font-size:11px;letter-spacing:1px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:20px;max-width:85%;border:2px solid var(--bg);border-radius:var(--radius);z-index:10}
+section[hidden],[hidden]{display:none!important}
+.settings-tabs{max-width:850px;margin-top:0}
+.settings-tabs button{text-transform:none;letter-spacing:0}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.settings-grid p{line-height:1.6;font-size:13px}
+.settings-grid article{min-width:0}
+.setup-steps{padding-left:22px;font-size:13px;line-height:1.8}
+.setup-steps li{margin:8px 0}
+.device-row{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--line);padding:14px 0}
+.device-row p{margin:0;overflow-wrap:anywhere}
+.device-row small{margin:6px 0;font-size:11px}
+.device-row button{flex-shrink:0;min-width:118px}
+.device-list{max-height:355px;overflow-y:auto}
+.volume-control{display:block;margin-top:26px;font-size:14px}
+.volume-control output{float:right}
+.volume-control input{display:block;width:100%;height:48px;margin-top:12px;accent-color:var(--accent)}
+.pairing-prompt{border:2px solid var(--ink);padding:18px;margin-bottom:20px;max-width:700px}
+.settings-grid form button{align-self:end}
+.settings-grid select{max-width:100%}
+#audio-output label{min-width:150px}
+#audio-output select{font-size:12px}
+#audio-pin{margin:8px 0;display:block;min-width:120px}
+.settings-grid button{font-size:13px}
+.pin-modal{position:fixed;inset:0;background:#000b;z-index:20;display:flex;align-items:center;justify-content:center;overscroll-behavior:contain}
+.pin-modal article{width:min(420px,95vw);border:2px solid var(--ink)}
+.pin-modal output{display:block;min-height:48px;margin:20px 0;overflow-wrap:anywhere}
+.pin-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pin-keys button{min-height:56px}
+.select-picker{display:block;width:100%;margin-top:6px;text-align:left;overflow-wrap:anywhere}
+.option-list{display:grid;gap:10px;max-height:55vh;overflow:auto;margin-bottom:18px}
+.option-list button{min-height:56px;text-align:left}
+.option-list button[aria-current="true"]{background:var(--ink);color:var(--bg)}
+#audio-output .select-picker{font-size:12px}
+.theme-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.theme-option{display:flex;flex-direction:column;align-items:stretch;text-align:left;min-height:132px;padding:16px;position:relative}
+.theme-option[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}
+.theme-option[aria-pressed="true"] .theme-name::after{content:" ✓"}
+.theme-swatch{display:flex;height:30px;gap:0;border:1px solid var(--line);margin-bottom:12px;overflow:hidden;border-radius:var(--radius)}
+.theme-swatch span{flex:1}
+.theme-name{font-size:16px!important}
+.theme-option small{margin-top:8px;line-height:1.5}
+.theme-option:hover small{color:var(--bg)}
+.theme-modal article{width:min(960px,94vw);max-height:94vh;overflow:auto;padding:24px}
+.theme-modal .theme-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.theme-modal .section-head h2{margin:0}
+/* Renault: a continuous LCD inside a plastic bezel, with original display lettering. */
+:root[data-theme^="renault-"] header,:root[data-theme^="renault-"] body>nav,:root[data-theme^="renault-"] footer{color:var(--chrome-ink);border-color:var(--chrome-line)}
+:root[data-theme^="renault-"] header button,:root[data-theme^="renault-"] body>nav button{background:#2b2c29;color:var(--chrome-ink);border-color:var(--chrome-line);box-shadow:inset 0 1px #ffffff09,0 2px #111;}
+:root[data-theme^="renault-"] header button:hover,:root[data-theme^="renault-"] body>nav button[aria-current="page"],:root[data-theme^="renault-"] body>nav button:hover{background:#e9a143;color:#291b09}
+:root[data-theme^="renault-"] .eyebrow{color:#b8b9ab;letter-spacing:2px}
+:root[data-theme^="renault-"] h1,:root[data-theme^="renault-"] h2{font-family:"Vehicle LCD Matrix",monospace;letter-spacing:1px;font-weight:400}
+:root[data-theme^="renault-"] h1{font-size:34px;margin-top:0}
+:root[data-theme^="renault-"] h2{font-size:21px;line-height:1.2;margin-bottom:12px}
+:root[data-theme^="renault-"] time{font-family:"Vehicle LCD Segments",monospace;font-size:36px;letter-spacing:1px}
+:root[data-theme^="renault-"] main{background:var(--bg);padding:18px 22px 22px;border:6px solid #10110f;box-shadow:inset 0 0 0 1px var(--line),0 1px 0 #50514a;border-radius:4px}
+:root[data-theme^="renault-"] .metrics{gap:0;border:1px solid var(--line)}
+:root[data-theme^="renault-"] .metrics article{background:transparent;border-top:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+:root[data-theme^="renault-"] .metrics article:last-child{border-right:0}
+:root[data-theme^="renault-"] .reading{font-family:"Vehicle LCD Segments",var(--font);font-size:68px;letter-spacing:2px;line-height:1.1}
+:root[data-theme^="renault-"] .reading.compact{font-size:40px}
+:root[data-theme^="renault-"] .status{font-size:13px}
+:root[data-theme^="renault-"] .settings-grid article{border:1px solid var(--line);padding:18px}
+:root[data-theme^="renault-"] .theme-name{font-family:"Vehicle LCD Matrix",monospace;font-size:23px!important}
+:root[data-theme="renault-lcd"] main{background:linear-gradient(180deg,#efa43a,var(--bg) 38%,#e79125)}
+:root[data-theme="renault-lcd"] article,:root[data-theme="renault-lcd"] button,:root[data-theme="renault-lcd"] .plot-panel{background:#e9982f}
+:root[data-theme="renault-lcd"] button:hover:not(:disabled),:root[data-theme="renault-lcd"] button[aria-current="page"]{background:var(--ink);color:var(--bg)}
+:root[data-theme="rally"] nav button[aria-current="page"],:root[data-theme="arduino"] nav button[aria-current="page"],:root[data-theme="ice"] nav button[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+:root[data-theme="rally"] .reading{font-weight:700;letter-spacing:-2px}
+:root[data-theme="rally"] article{border-top-color:var(--accent)}
+:root[data-theme="arduino"] h1{letter-spacing:0;font-weight:650;text-transform:none}
+:root[data-theme="arduino"] h2{letter-spacing:1px;font-weight:600}
+:root[data-theme="arduino"] nav button{letter-spacing:0;text-transform:none;font-weight:600}
+@media(max-width:850px){
+  body{padding:14px}header{flex-wrap:wrap}.header-right{gap:8px}nav{gap:6px}nav button{font-size:12px;padding:10px 5px}
+  .reading{font-size:40px}.motion-layout{grid-template-columns:1fr}.plot-panel{max-width:500px;margin:auto;width:100%}
+  .section-head{align-items:flex-start}main{min-height:0}.settings-grid{grid-template-columns:1fr}.settings-tabs{max-width:none}.device-list{max-height:300px}
+  .theme-grid,.theme-modal .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}:root[data-theme^="renault-"] main{padding:14px;border-width:4px}
+}
+@media(max-width:550px){
+  .metrics,.codes{grid-template-columns:1fr 1fr}.codes article:last-child{grid-column:1/-1}.header-right{flex-wrap:wrap}
+  time{font-size:18px}.readiness{grid-template-columns:1fr}footer{font-size:9px}.section-head{flex-wrap:wrap}
+  nav{flex-wrap:wrap}nav button{flex:1 1 28%}.theme-grid,.theme-modal .theme-grid{grid-template-columns:1fr}.theme-option{min-height:110px}
+  :root[data-theme^="renault-"] .reading{font-size:52px}
+}

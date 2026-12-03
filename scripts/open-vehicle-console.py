@@ -16,11 +16,11 @@ from livi_ipc import open_page
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
 parser.add_argument("--page", choices=("vehicle", "motion", "diagnostics", "recordings", "settings"), default="vehicle")
-parser.add_argument("--setting", choices=("obd", "audio", "sensor"), default="obd", help="settings category to capture")
+parser.add_argument("--setting", choices=("obd", "audio", "sensor", "appearance"), default="obd", help="settings category to capture")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
 parser.add_argument("--check-return", action="store_true", help="also verify the Return to LIVI button closes this window")
 parser.add_argument("--check-recovery", action="store_true", help="verify native recovery/exit after an externally induced backend outage")
-parser.add_argument("--theme", choices=("dark", "light"), help="select colours for this window without changing the saved preference")
+parser.add_argument("--theme", choices=("renault-lcd", "renault-night", "arduino", "rally", "ice", "dark", "light"), help="select colours for this window without changing the saved preference")
 parser.add_argument("--check-download", action="store_true", help="verify the first recorded session downloads as CSV")
 args = parser.parse_args()
 
@@ -214,10 +214,11 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           }
           const before = state.theme;
           document.getElementById('theme').click();
-          checks.theme = state.theme !== before && document.documentElement.dataset.theme === state.theme;
-          document.getElementById('theme').click();
+          checks.themePicker = !document.getElementById('theme-dialog').hidden && document.querySelectorAll('#theme-dialog [data-theme-option]').length === CONSOLE_THEMES.length;
+          document.getElementById('theme-close').click();
+          checks.theme = state.theme === before && document.getElementById('theme-dialog').hidden;
           checks.stopControl = document.querySelector('#recordings [data-action="record_stop"]').disabled === !state.data?.recording.active;
-          for (const category of ['obd','audio','sensor']) {
+          for (const category of ['obd','audio','sensor','appearance']) {
             document.querySelector(`[data-setting="${category}"]`).click();
             checks[`settings_${category}`] = !document.getElementById(`settings-${category}`).hidden && state.setting === category;
           }
@@ -242,11 +243,28 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           render(state.data);render(state.data);
           checks.axisDraftPersists = ['forward','left','up'].map(name=>axes.elements[name].value).join(',') === '2,-1,3';
           ['forward','left','up'].forEach((name,index)=>{axes.elements[name].value=originals[index];});syncPickers();
-          setSetting(CATEGORY);
-          if (THEME) {state.theme = THEME;showTheme();}
-          setPage(PAGE);
+          const originalOverride = state.themeOverride;
+          state.themeOverride = true;
+          for (const theme of CONSOLE_THEMES) {
+            state.theme=theme.id;showTheme();
+            const css=getComputedStyle(document.documentElement);
+            const colour=css.getPropertyValue('--ink').trim();
+            let fits=true;
+            for (const page of ['vehicle','motion','diagnostics','recordings','settings']) {
+              setPage(page);
+              fits = fits && document.documentElement.scrollWidth <= window.innerWidth;
+            }
+            checks[`palette_${theme.id}`]=!!colour && document.documentElement.dataset.theme===theme.id;
+            checks[`layout_${theme.id}`]=fits;
+          }
+          state.theme=before;state.themeOverride=originalOverride;showTheme();
+          checks.matrixFont=document.fonts.check('21px "Vehicle LCD Matrix"');
+          checks.segmentFont=document.fonts.check('68px "Vehicle LCD Segments"');
+          setSetting(__CATEGORY__);
+          if (__THEME__) {state.themeOverride = true;state.theme = __THEME__;showTheme();document.getElementById('theme-save-status').textContent='Preview for this window · saved theme unchanged.';}
+          setPage(__PAGE__);
           return JSON.stringify(checks);
-        })()""".replace("PAGE", json.dumps(args.page)).replace("THEME", json.dumps(args.theme)).replace("CATEGORY", json.dumps(args.setting))
+        })()""".replace("__PAGE__", json.dumps(args.page)).replace("__THEME__", json.dumps(args.theme)).replace("__CATEGORY__", json.dumps(args.setting))
         view.evaluate_javascript(source, -1, None, None, None, inspected, None)
         return False
     def capture():

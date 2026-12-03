@@ -6,7 +6,13 @@
 
 `vehicle-console-*.png` are **actual Vehicle Console WebKit captures from the connected UNO Q on December 3, 2026**. The settings captures show the real pairing/output/sensor controls, with OBD and car Bluetooth audio pairing still pending. The motion pages show real Modulino readings at rest after calibration; the vehicle/diagnostics pages show unavailable car data because the ELM327 was not connected. They capture this independent app's web view, not LIVI's full compositor. No simulated car data, phone notifications, credentials or location are included.
 
-The separate [orange LCD concept images](../themes.md#a-fuller-renault-era-lcd-design) are original generated designs, not upstream screenshots or captures of the installed UI.
+The seven `vehicle-console-theme-*.png` files capture each installed preset at
+1280×800. `vehicle-console-themes.png` combines scaled copies of those captures
+with captions; the app content is unchanged. The Appearance screenshot shows
+the same picker available from the header’s Theme button. Temporary capture
+themes do not replace the board’s saved preference.
+
+The separate [orange LCD concept images](../themes.md#earlier-design-study) are original generated designs, not upstream screenshots or captures of the installed UI.
 
 | Local image | Original upstream image |
 | --- | --- |

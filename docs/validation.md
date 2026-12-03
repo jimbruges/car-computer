@@ -65,3 +65,39 @@ real app's final touch controls. Native dropdown popups were replaced with
 in-page option pickers because they were unusable on this kiosk; mounting
 choices also no longer reset during polling. Hardware pairing remains clearly
 labelled as pending rather than inferred from discovery or parser tests.
+
+## Console themes and repeatable updates · December 3, 2026
+
+The complete UNO Q suite ran 77 tests: 76 passed and the optional Cloud SDK
+test was skipped. Four new contracts cover theme validation/persistence,
+preserving mounting/CAN settings, matching the offline UI catalog, and keeping
+app data/runtime during a code update. Those four also passed on the Mac.
+
+The data-preserving updater ran against the actual prepared Python-only
+App Lab import. The previous Python/assets were backed up, existing settings
+were unchanged by the update, and the backend/telemetry/launcher returned to
+service. Neither Linux nor the MCU was reflashed or rebooted.
+
+Actual UNO Q WebKit checks passed all seven palettes across all five pages,
+all four Settings categories, the header theme dialog, numeric PIN keypad and
+Forward/Left/Up pickers. Both local LCD fonts loaded. No horizontal overflow
+was detected at 1280×800. Appearance uses four columns to keep all seven theme
+cards visible in two rows; smaller windows use fewer columns.
+
+A real Appearance button selection saved Arduino to `data/settings.json`.
+Closing and reopening the native window retained the choice and matched the
+backend state. The original theme was then selected through the same UI and
+all other saved settings were verified unchanged. Theme changes do not imply
+new OBD, audio or projection hardware acceptance.
+
+The final window/capture check also left the settings file’s modification time
+unchanged: an already-saved browser preference is not migrated repeatedly.
+One earlier capture emitted a WebKit allocator warning during shutdown; the
+final check exited successfully without that warning. Its cause is unconfirmed.
+
+Seven theme views and Appearance were captured from the connected board.
+The comparison image scales those actual captures and adds labels. No car
+readings were supplied for the screenshots. Both portable App Lab ZIPs were
+rebuilt and checked for the theme catalog/fonts, valid ZIP contents and
+exclusion of local data/cache; only the optional variant includes MCU code.
+Python syntax, whitespace and local documentation links/anchors were checked.

@@ -1,5 +1,5 @@
 name: UNO Q Vehicle Console
-description: Vehicle diagnostics, Modulino Movement recording and an independent amber touchscreen UI alongside LIVI.
+description: Vehicle diagnostics, Modulino Movement recording, device settings and LCD themes alongside LIVI.
 icon: 🏁
 ports: []
 bricks:

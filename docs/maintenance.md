@@ -8,7 +8,12 @@
 python3 -m unittest discover -s tests -v
 ```
 
-Tests cover PID decoding/error handling, per-reading expiry, bounded persistence, GPS validation, the HTTP telemetry contract, cloud freshness semantics, and theme IPC/isolation/rollback. They do not certify projection, vehicle communication or audio.
+Run socket/HTTP tests on the UNO Q if your host sandbox disallows listening sockets.
+
+Tests cover OBD decoding and ownership, source expiry, motion calibration and
+recording, host device settings, endpoint recovery, Cloud freshness, native
+theme rollback, console appearance persistence and data-preserving app updates.
+They do not certify projection, vehicle communication or audio.
 
 Physical acceptance: pair a phone, establish wireless Android Auto, verify reconnect after power cycling and touch alignment, play media and test calls, pair/read the real ELM327 with ignition on, test all Bluetooth roles concurrently, verify actual internet routing, and finally verify fresh Cloud properties with valid credentials/location. Driver AP capability alone is not a successful projection test.
 
@@ -18,6 +23,11 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | --- | --- |
 | Display service | `systemctl status unoq-car-display.service` |
 | Telemetry service | `systemctl --user status unoq-car-telemetry.service` |
+| App Lab backend | `systemctl --user status unoq-vehicle-console` |
+| Native console launcher | `systemctl --user status unoq-vehicle-launcher` |
+| Imported app | `arduino-app-cli app ps` / the path returned by import |
+| Console settings / recordings | `APP_DIR/data/settings.json` / `APP_DIR/data/motion.sqlite` |
+| App update code backups | `~/.local/state/unoq-car-computer/app-updates/` |
 | Cloud service | `systemctl --user status unoq-car-cloud.service` (disabled until provisioned) |
 | LIVI settings | `~/.config/LIVI/config.json` |
 | Restore native appearance | `python3 ~/unoq-car-computer/scripts/set-theme.py restore` |
@@ -27,11 +37,32 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | LIVI logs | `~/.config/LIVI/log/` |
 | Installation log | `~/unoq-car-computer/install.log` |
 
+## App updates and recovery
+
+[Update instructions](setup.md#update-an-existing-board) distinguish repository
+deployment from updating App Lab’s imported app. The updater backs up the old
+`python/` and `assets/`, preserves `data/` and does not flash firmware.
+
+For a stuck/offline console, use its native **Return to LIVI**, then inspect:
+
+```sh
+systemctl --user status unoq-vehicle-console unoq-vehicle-launcher
+arduino-app-cli app ps
+curl --fail http://127.0.0.1:7000/api/state
+journalctl --user -u unoq-vehicle-console -n 40 --no-pager
+```
+
+The native window checks the real endpoint before opening and provides recovery
+controls when it fails. A missing sensor should show blank readings, not stop
+the HTTP app. For dependency/brick changes, re-import and prepare the matching
+ZIP before configuring its new path; retain the old import’s `data/`.
+
 ## Stop services and return to the desktop
 
 To stop our telemetry/cloud services:
 
 ```sh
+systemctl --user disable --now unoq-vehicle-launcher unoq-vehicle-console
 systemctl --user disable --now unoq-car-telemetry unoq-car-cloud
 ```
 

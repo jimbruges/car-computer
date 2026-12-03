@@ -1,33 +1,27 @@
-# UNO Q Vehicle Console
+# Vehicle Console · Arduino App Lab
 
-An independent Arduino App Lab app with an amber vehicle dashboard, standard
-OBD fault-code/readiness views, device pairing/audio settings and Modulino Movement recording. WebUI runs on
-Linux; an Arduino sketch samples the Movement module and sends timestamped
-batches through RouterBridge. Missing sensors show unavailable values.
+Vehicle readings, standard OBD diagnostics, Modulino Movement recording,
+Bluetooth/audio setup and seven local themes alongside unmodified LIVI.
+The WebUI runs in Python; Movement sampling runs on the MCU via RouterBridge.
 
-Import a ZIP made with `scripts/package-vehicle-app.py`, then Run in App Lab.
-The default ZIP contains Python only. Add `--with-mcu` to include the pinned
-Movement sketch; running that package replaces the current MCU sketch.
+Follow `docs/setup.md` in the repository for the complete base + App Lab
+installation. Build/import the default Python-only ZIP, Run once to prepare
+its runtime, then link its imported directory on the UNO Q:
 
-Connect the imported app to the existing telemetry service using
-`scripts/configure-vehicle-app.py APP_PATH` on the board. The host owns the
-ELM327 connection; the app requests diagnostic scans through a local socket.
-No second Bluetooth serial connection is opened.
+```sh
+python3 ~/unoq-car-computer/scripts/configure-vehicle-app.py APP_DIR --autostart
+```
 
-Configure with `--autostart` to open the app from LIVI's existing native
-reverse-camera button. The independent launcher uses LIVI's published
-UI page; no floating button or LIVI fork is required. Return to LIVI closes
-the console window and selects projection. Use `--no-native-launcher` to
-retain the stock camera destination.
+Tap LIVI’s camera icon to open it. Return to LIVI also works from native
+recovery controls if the backend fails. Settings includes OBD pairing, audio,
+Modulino mounting/calibration and appearance; hardware operations stay behind
+the host’s private socket.
 
-You can also open port 7000 through App Lab's WebUI or use
-`scripts/open-vehicle-console.py` for the local GTK/WebKit window.
+The default package does not flash the MCU. The optional `--with-mcu` ZIP
+includes the Movement sketch and replaces firmware on Run. Use Python only
+for this project’s boot setup, with Movement flashed separately.
 
-The repository's `docs/vehicle-console.md` describes setup, firmware, data
-contracts, extension points and validation. `data/` contains local settings
-and recordings and must not be included when sharing an app.
-
-Settings groups OBD search/PIN pairing, wired/Bluetooth audio outputs and
-Modulino mounting/calibration. Host BlueZ/audio operations use the private
-socket; the app needs no system Bluetooth access. Native HTTP preflight and
-recovery controls keep Return to LIVI usable during a backend outage.
+Update an existing prepared Python-only import with
+`scripts/update-vehicle-app.py APP_DIR`. It preserves `data/` (recordings,
+mounting and theme); never include that directory in a shared app package.
+`docs/vehicle-console.md` documents device setup, firmware and extension contracts.

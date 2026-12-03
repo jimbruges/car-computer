@@ -35,7 +35,7 @@ This keeps LIVI's dashboard available for OBD data; it changes the phone's auxil
 
 The Waveshare display has two built-in speakers. Its Line Out speaker connection is mono; MIC-IN/HPH is stereo headphone output with microphone input, and the separate Earphones Out is mono. After installation/reboot this board exposes the headphone and lineout sinks in the HiFi profile.
 
-In **LIVI Settings → Audio → Audio Output**, choose:
+In **Vehicle Console → Settings → Audio output** (or **LIVI Settings → Audio → Audio Output**), choose:
 
 - **Built-in Audio Lineout playback** for the display speakers.
 - **Built-in Audio Headphones playback** for the stereo MIC-IN/HPH jack.
@@ -70,7 +70,9 @@ wpctl status
 | --- | --- |
 | Corrupted or scrambled picture | Apply `scripts/restart-display.sh`; the launcher requests compatible linear GPU buffers. |
 | Speakers click but music is silent | Apply `scripts/configure-audio.sh --restart`; verify the built-in sink reports `s16le` in `pactl list short sinks`. |
-| OBD dashboard has no readings | Power the adapter in the car, turn ignition on, configure its Bluetooth address/channel and inspect the telemetry journal. |
+| OBD dashboard has no readings | Power the adapter in the car, turn ignition on, pair/select it in Console Settings → OBD adapter and inspect connection status. |
+| Console endpoint unavailable | Use native Return to LIVI; check the App Lab backend/user-service logs. |
+| Cannot change a mounting axis | Use the in-page touch picker, then Save mounting; stop recording first. |
 | Cloud stays offline | Verify the board itself has DNS and an internet route; phone projection alone is insufficient. |
 | Scrolling feels jerky | Keep the original 30 fps baseline. The tested 60 fps and lower main resolution did not improve it. |
 

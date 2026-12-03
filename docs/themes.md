@@ -1,79 +1,104 @@
-# Orange LCD theme
+# Themes
 
-LIVI 10.6.0 supports native UI colour overrides under **Settings → Appearance → UI Colors**, alongside dashboard layouts and palettes. This project adds a repeatable **Renault-inspired orange LCD** colour preset and a command to restore your previous appearance.
+[Overview](../README.md) · [Vehicle Console](vehicle-console.md)
 
-The preset changes the native navigation controls, settings and components that use LIVI's global colours. Some dashboard gauges use their own cluster palette, and some surfaces/dividers use fixed translucent colours. **Android Auto's projected interface is rendered by the phone and keeps its own styling.** CarPlay styling also has separate settings; CarPlay remains unavailable under this project's hardware constraint.
+## Vehicle Console themes
 
-## Available now
+Tap **Theme** in the app header, or open **Settings → Appearance**. Both provide
+the same touch picker. Changes apply immediately and save on the board in the
+imported app’s `data/settings.json`, alongside mounting/source settings.
+All fonts/assets are local, so theme selection works without internet.
 
-| Preset / mode | Appearance |
+| Preset | Appearance |
 | --- | --- |
-| `renault-orange --mode dark` | Amber text and accents on a very dark warm background. Default mode. |
-| `renault-orange --mode light` | Dark brown text on an orange background, recalling a backlit LCD. |
-| `livi-default` | LIVI's standard colours with custom overrides cleared. |
-| `restore` | The exact colours and dark-mode setting saved before the first theme switch. |
+| **Renault LCD** | Orange LCD backlight, dark segmented numbers and matrix headings, inside a charcoal bezel. Default for a fresh app. |
+| **Renault Night** | Amber lettering on a dim LCD with the same bezel and typography. |
+| **Arduino** | Teal accents, clean system type and rounded controls. |
+| **Rally** | Red accents, bright numbers and dark instruments. |
+| **Ice** | Cool blue accents and a dark night palette. |
+| **Classic Amber** | Original orange-on-dark console. |
+| **Classic Backlight** | Original flat orange console. |
 
-Run these commands **on the UNO Q as `arduino`**, while the display service is running:
+![Actual Vehicle Console theme comparison](screenshots/vehicle-console-themes.png)
+
+*Captures of the same app on the UNO Q, December 3, 2026. Absent car readings
+remain blank; the themes do not supply demonstration values.*
+
+![Appearance settings on the UNO Q](screenshots/vehicle-console-settings-appearance.png)
+
+The selected preset has a tick and outline. Appearance also saves the choice
+for future windows and other browsers connected to the same app.
+
+### Renault treatment
+
+The Renault presets go beyond the earlier colour swap: a continuous LCD area
+sits inside dark plastic-style controls, headings use original 5×7 matrix
+lettering, and large numbers/clock use an original seven-segment font. LCD
+sections are separated by fine rules rather than independent dark cards.
+Body instructions retain readable system type and controls retain their touch
+sizes. The backlight treatment has a static, subtle brightness variation.
+
+These are adaptations of the 2000s Renault display style to the console’s
+pages, rather than a replica of one radio or instrument cluster. No Renault
+logo, OEM font or proprietary artwork is bundled. The two display fonts are
+built by [build-console-fonts.py](../scripts/build-console-fonts.py), extending
+this repository’s original LCD alphabet. `fontTools` is needed only to rebuild
+fonts on a development computer, not to run or install the app.
+
+The previous `dark` / `light` browser preferences remain supported and migrate
+to the app’s persistent settings. Choosing a theme preserves calibration,
+mounting, recording state and host Bluetooth/audio settings.
+
+For screenshots or a temporary comparison on the board:
 
 ```sh
-python3 ~/unoq-car-computer/scripts/set-theme.py list
+python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --page vehicle --theme renault-lcd
+python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --page vehicle --theme arduino
+```
+
+`--theme` affects that window only and does not overwrite the saved appearance.
+Theme IDs are `renault-lcd`, `renault-night`, `arduino`, `rally`, `ice`, `dark`
+and `light`. Close the existing console window before opening another.
+
+## LIVI’s native colours
+
+Vehicle Console themes are separate from LIVI. The pinned stock LIVI UI supports
+native colour overrides; the provided `set-theme.py` applies them without a
+fork. It does not add the console’s custom fonts or layout to LIVI.
+Android Auto is rendered by the phone and retains its own styling.
+
+Run on the UNO Q as `arduino`, while LIVI is running:
+
+```sh
 python3 ~/unoq-car-computer/scripts/set-theme.py renault-orange
-```
-
-For the orange backlight treatment:
-
-```sh
 python3 ~/unoq-car-computer/scripts/set-theme.py renault-orange --mode light
-```
-
-To restore your own previous appearance:
-
-```sh
 python3 ~/unoq-car-computer/scripts/set-theme.py restore
 ```
 
-Or select LIVI's built-in palette:
-
-```sh
-python3 ~/unoq-car-computer/scripts/set-theme.py livi-default
-```
-
-Changes apply through LIVI's local IPC and are saved by LIVI; they do not require restarting projection. The preset sets native `darkMode` independently of the phone's appearance settings. You can switch between its two treatments through LIVI's **Appearance → Dark Mode** toggle.
-
-The first switch saves **only eight colour fields and `darkMode`** to `~/.local/state/unoq-car-computer/appearance-before-theme.json` (or the equivalent under `XDG_STATE_HOME`). Later switches preserve that baseline. A successful restore removes it, so your next theme switch takes a new baseline. The backup is private to the board user and contains no paired devices, credentials or audio settings. An invalid/missing backup makes restore stop without changing the display.
-
-On an existing installation, stage the latest repository with [the deployment command](setup.md#2-find-adb-and-stage-the-files). The theme files are included automatically; you do not need to rerun the root installer for a colour change. A fresh install keeps LIVI's normal palette until you select a theme.
-
-## A fuller Renault-era LCD design
-
-These are **original concept images**, not screenshots of the installed interface. The concept uses an original 5×7 dot-matrix alphabet, a narrow clock/status strip, large monochrome labels and rectangular touch controls. It is inspired by the era rather than a reproduction of a particular Renault unit.
-
-| Dark amber | Orange backlight |
+| Command | Result |
 | --- | --- |
-| ![Concept of an amber-on-dark LCD audio interface](themes/renault-dark.png) | ![Concept of a dark-on-orange backlit LCD audio interface](themes/renault-light.png) |
+| `renault-orange` | Amber native text/accents on dark. |
+| `renault-orange --mode light` | Dark text on orange. |
+| `livi-default` | Clear custom colour overrides. |
+| `restore` | Restore the exact native appearance saved before the first switch. |
+| `list` | List native presets. |
 
-Open [the interactive concept](themes/preview.html) locally in your browser to switch LCD treatments and explore Audio, Vehicle and Settings pages. GitHub displays HTML source; download/open the file or use a local clone. It has no network dependencies and does not communicate with the car or board. The clock and connection labels are illustrative; vehicle readings remain `--` because there is no connected OBD adapter.
+The setter allows only eight colour fields and `darkMode`, uses the pinned IPC
+protocol and does not call `applySettings` or reconnect projection. The first
+switch saves a private appearance-only backup at
+`~/.local/state/unoq-car-computer/appearance-before-theme.json`. Restore removes
+that baseline after success; audio/phone/Wi-Fi settings are not backed up or
+changed by this tool. A fresh base install keeps LIVI’s normal palette.
 
-The **colour preset is implemented**. The concept's dot-matrix typography, status strip, page arrangement and buttons are **not implemented in the installed LIVI UI**. A full skin would require changes to LIVI's native Slint components and a rebuilt/pinned ARM64 application. Its Audio page could launch the existing projection interface, and its Vehicle page could consume the existing telemetry state with unavailable/stale readings shown as dashes. Android Auto would still retain the phone's interface when opened.
+Both native treatments and exact rollback were verified through live state and
+saved configuration on December 2, 2026. Some stock dashboard gauges/dividers
+have their own colours; a full native LIVI skin still requires a custom UI build.
+[Native palette](../config/themes/renault-orange.json) · [Native theme tests](../tests/test_themes.py).
 
-The PNG/SVG assets are generated from the same original scene by [render-preview.py](themes/render-preview.py); [preview.template.html](themes/preview.template.html) supplies the browser controls. To regenerate them on a development machine with Pillow installed:
+## Earlier design study
 
-```sh
-python3 docs/themes/render-preview.py
-```
-
-No fonts, manufacturer logos or OEM artwork are bundled. Pillow is used only to build the documentation images, not to run the board.
-
-## Configuration and validation
-
-The palette is in [config/themes/renault-orange.json](../config/themes/renault-orange.json). The setter strictly allows the nine appearance keys, uses IPC protocol 11 from the pinned LIVI release and refuses incompatible protocols. It does not call `applySettings`, which would reconnect projection.
-
-On December 2, 2026, the connected UNO Q accepted both treatments through live IPC and persisted the matching values to LIVI's configuration. Restore returned the exact original appearance in live state and on disk; all other configuration values were unchanged. The dark preset was then reapplied, retaining the original baseline. Twenty-four board tests passed, with the optional Cloud SDK test skipped because that SDK is not installed. This verifies configuration and rollback; the LCD concept remains a separate design study.
-
-The corresponding pinned LIVI source is `native/crates/livi-ui-model/src/settings/schemas/appearance.rs` (settings), `native/crates/livi-ui-model/src/shell.rs` (colour selection), and `native/crates/livi-ui/ui/theme.slint` (native components' colour tokens), at the commit in [config/versions.json](../config/versions.json).
-
-Run the focused IPC/isolation/rollback checks on a host:
-
-```sh
-python3 -m unittest discover -s tests -p 'test_themes.py' -v
-```
+The [interactive LCD concept](themes/preview.html) and its PNG/SVG assets are an
+earlier standalone design study, with illustrative clock/source labels. They
+do not communicate with the board. The Vehicle Console screenshots above show
+the implemented app; the older concept is not a screenshot or a native LIVI skin.
+Regenerate that study with `python3 docs/themes/render-preview.py` and Pillow.

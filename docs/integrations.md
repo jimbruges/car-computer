@@ -34,7 +34,7 @@ systemctl --user restart unoq-car-telemetry
 journalctl --user -u unoq-car-telemetry -f
 ```
 
-The bridge discovers supported Mode 01 PIDs before polling. It can publish speed, RPM, coolant/intake/ambient temperature, throttle, fuel percentage, and ECU voltage to LIVI's dashboard. Availability depends on the car/ECU. No supported reading is replaced with fake data. Malformed, truncated or conflicting ECU replies are ignored. A disconnected adapter retries; readings expire individually after 15 seconds, and lost GPS fixes are cleared in LIVI. Values may remain visible until this timeout. Only ELM initialization and Mode 01 current-data queries are exposed; no ECU coding, actuator control or trouble-code clearing.
+The bridge discovers supported Mode 01 PIDs before polling. It can publish speed, RPM, coolant/intake/ambient temperature, throttle, fuel percentage, and ECU voltage to LIVI's dashboard. Availability depends on the car/ECU. No supported reading is replaced with fake data. Malformed, truncated or conflicting ECU replies are ignored. A disconnected adapter retries; readings expire individually after 15 seconds, and lost GPS fixes are cleared in LIVI. Values may remain visible until this timeout. Vehicle Console can also request standard stored/pending/permanent fault codes and emissions readiness through the same OBD owner. No ECU coding, actuator control or trouble-code clearing is exposed.
 
 Latest state: `~/.local/state/unoq-car-computer/latest.json`. SQLite history retains at most 10,000 snapshots in the same directory. This bounded local history continues through cloud outages. It is not an ignition-aware trip logger; mounting power and orderly shutdown remain deployment concerns.
 
@@ -48,7 +48,7 @@ Enable mobile data and Bluetooth tethering on the phone, then on the board:
 python3 ~/unoq-car-computer/scripts/connect-phone-internet.py PHONE_BT_MAC --autoconnect
 ```
 
-The helper preserves the projection AP and checks HTTPS reachability. Cloud credentials and a location source are still needed. With no working uplink, Cloud stays offline and local history continues. [Vehicle Console internet notes](vehicle-console.md#internet-and-operation).
+The helper preserves the projection AP and checks HTTPS reachability. Cloud credentials and a location source are still needed. With no working uplink, Cloud stays offline and local history continues. [Vehicle Console data notes](vehicle-console.md#data-updates-and-validation).
 
 Likewise, a projected navigation map is not a generic phone-GPS API. LIVI documents GPS input from the vehicle toward the phone. The current bridge accepts an explicit local GPS file via `gps_file`; obtaining a fix from a phone companion app, a separate receiver, or a vehicle-specific CAN decoder is not implemented. No location is fabricated or uploaded without a fresh fix.
 

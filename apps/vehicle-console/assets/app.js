@@ -1,6 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const state = {token:null, data:null, page:'vehicle', setting:'obd', theme:localStorage.getItem('vehicle-theme') || 'dark', online:false};
+function savedTheme(){try{return localStorage.getItem('vehicle-theme');}catch{return null;}}
+const previousTheme=savedTheme();
+const state = {token:null, data:null, page:'vehicle', setting:'obd', theme:consoleTheme(previousTheme)?previousTheme:DEFAULT_CONSOLE_THEME, online:false, themeOverride:false};
 const descriptions = {
   P0300:'Random / multiple-cylinder misfire detected',P0301:'Cylinder 1 misfire detected',P0302:'Cylinder 2 misfire detected',
   P0303:'Cylinder 3 misfire detected',P0304:'Cylinder 4 misfire detected',P0420:'Catalyst efficiency below threshold (bank 1)',
@@ -8,9 +10,39 @@ const descriptions = {
   P0115:'Engine coolant temperature sensor circuit',P0120:'Throttle / pedal position sensor circuit',
   P0130:'Oxygen sensor circuit (bank 1, sensor 1)',P0440:'Evaporative emission system fault'
 };
-function showTheme(){document.documentElement.dataset.theme=state.theme;}
+function showTheme(){
+  if(!consoleTheme(state.theme))state.theme=DEFAULT_CONSOLE_THEME;
+  document.documentElement.dataset.theme=state.theme;
+  const chosen=consoleTheme(state.theme);
+  $('theme-current').textContent=`${chosen.name} · ${chosen.detail}`;
+  document.querySelectorAll('[data-theme-option]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.themeOption===state.theme));button.disabled=themeSaving;});
+  updateClock();
+  drawPlot();
+}
+let themeSaving=false,themeInitialized=false;
 showTheme();
-$('theme').addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';localStorage.setItem('vehicle-theme',state.theme);showTheme();drawPlot();});
+$('theme').addEventListener('click',()=>{$('theme-dialog').hidden=false;document.querySelector('#theme-dialog [aria-pressed="true"]')?.focus();});
+$('theme-close').addEventListener('click',()=>{$('theme-dialog').hidden=true;$('theme').focus();});
+function themeCards(container){
+  CONSOLE_THEMES.forEach(theme=>{
+    const button=document.createElement('button');button.type='button';button.className='theme-option';button.dataset.themeOption=theme.id;
+    const preview=document.createElement('span');preview.className='theme-swatch';preview.setAttribute('aria-hidden','true');
+    theme.swatch.forEach(colour=>{const chip=document.createElement('span');chip.style.backgroundColor=colour;preview.append(chip);});
+    const name=document.createElement('span');name.className='theme-name';name.textContent=theme.name;
+    const detail=document.createElement('small');detail.textContent=theme.detail;
+    button.append(preview,name,detail);button.addEventListener('click',()=>selectTheme(theme.id));container.append(button);
+  });
+}
+themeCards($('theme-options'));themeCards($('theme-dialog-options'));showTheme();
+async function selectTheme(id){
+  if(!consoleTheme(id)||themeSaving)return;
+  themeSaving=true;state.theme=id;
+  try{localStorage.setItem('vehicle-theme',id);}catch{}
+  showTheme();$('theme-save-status').textContent='Saving appearance…';
+  try{await requestAction('appearance',{theme:id});$('theme-save-status').textContent='Appearance saved on this board.';}
+  catch(error){$('theme-save-status').textContent='Colour set for this window. Reconnect and choose it again to save.';toast(error.message);}
+  finally{themeSaving=false;showTheme();}
+}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,6000);}
 function setPage(page){state.page=page;['vehicle','motion','diagnostics','recordings','settings'].forEach(name=>{$(name).hidden=name!==page;document.querySelector(`[data-page="${name}"]`).setAttribute('aria-current',name===page?'page':'false');});$('page-title').textContent={vehicle:'Vehicle',motion:'G forces',diagnostics:'Diagnostics',recordings:'Recordings',settings:'Settings'}[page];if(page==='motion')drawPlot();}
 document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));
@@ -57,6 +89,13 @@ function renderRuns(runs){
 }
 function render(data){
   state.data=data;state.online=true;
+  if(!state.themeOverride&&!themeSaving){
+    if(data.appearance?.saved&&consoleTheme(data.appearance.theme)){
+      if(state.theme!==data.appearance.theme){state.theme=data.appearance.theme;showTheme();}
+    }
+    else if(!themeInitialized&&consoleTheme(previousTheme)){selectTheme(previousTheme);}
+  }
+  themeInitialized=true;
   $('connection').textContent=data.sources.host||'Vehicle service connected · Values expire when their source stops';
   document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=format(signal?.value,name==='batteryV'?1:0);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:'Unavailable';});
   const m=data.motion;$('forward').textContent=format(m.relative_g?.[0],2);$('left').textContent=format(m.relative_g?.[1],2);$('motion-status').textContent=m.fresh?`Modulino Movement · ${format(m.rate_hz,1)} Hz · ${m.gaps} missing samples${m.clipped?' · SENSOR LIMIT':''}`:data.sources.motion||'Motion readings expired';
@@ -73,7 +112,8 @@ function render(data){
 }
 function offline(){state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';if(state.data)state.data.motion.fresh=false;drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data)renderSettings(state.data);}
 async function poll(){try{if(!state.token){const session=await fetch('/api/session',{signal:AbortSignal.timeout(2000)});if(!session.ok)throw Error();state.token=(await session.json()).token;}const response=await fetch('/api/state',{signal:AbortSignal.timeout(2000)});if(!response.ok)throw Error();render(await response.json());}catch{offline();}finally{setTimeout(poll,state.online?200:1000);}}
-setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});},1000);
+function updateClock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...(state.theme.startsWith('renault-')?{hour12:false}:{})});}
+setInterval(updateClock,1000);
 poll();
 
 function setSetting(name){

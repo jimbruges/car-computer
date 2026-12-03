@@ -9,6 +9,7 @@ from .motion import Motion
 from .recording import Recorder
 from .signals import Signals
 from .sources import HostClient, ingest_obd, ingest_can
+from .appearance import THEMES, DEFAULT_THEME, validate_theme
 
 
 class Console:
@@ -42,6 +43,8 @@ class Console:
                     "motion": motion, "diagnostics": copy.deepcopy(self.diagnostics),
                     "livi": self.livi.copy(), "sources": self.errors.copy(),
                     "settings": copy.deepcopy(self.device_settings),
+                    "appearance": {"theme": self.settings.get("theme") if self.settings.get("theme") in THEMES else DEFAULT_THEME,
+                                   "saved": self.settings.get("theme") in THEMES},
                     "recording": {"active": self.recorder.active, "count": self.recorder.count,
                                   "peak_g": self.recorder.peak}, "runs": self.recorder.runs()}
 
@@ -58,7 +61,11 @@ class Console:
             return result
         with self.lock:
             fresh = self.motion.snapshot()["fresh"]
-            if name == "calibrate":
+            if name == "appearance":
+                self.settings["theme"] = validate_theme(payload)
+                self._save_settings()
+                return {"theme": self.settings["theme"]}
+            elif name == "calibrate":
                 if self.recorder.active:
                     raise ValueError("Stop recording before calibrating")
                 if not fresh:
@@ -68,10 +75,8 @@ class Console:
                 if self.recorder.active:
                     raise ValueError("Stop recording before changing the sensor axes")
                 self.motion.set_axes(payload.get("axes"))
-                temporary = self.config_path.with_suffix(".tmp")
                 self.settings["axes"] = self.motion.axes
-                temporary.write_text(json.dumps(self.settings) + "\n")
-                temporary.replace(self.config_path)
+                self._save_settings()
             elif name == "record_start":
                 if not fresh or self.motion.calibrating:
                     raise ValueError("A fresh calibrated motion sensor is required")
@@ -81,6 +86,12 @@ class Console:
             else:
                 raise ValueError("Unknown action")
             return {"ok": True}
+
+    def _save_settings(self):
+        temporary = self.config_path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(self.settings) + "\n")
+        temporary.chmod(0o600)
+        temporary.replace(self.config_path)
 
     def export(self, identifier):
         with self.lock:
