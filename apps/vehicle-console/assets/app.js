@@ -12,7 +12,7 @@ const descriptions = {
 };
 function showTheme(){
   if(!consoleTheme(state.theme))state.theme=DEFAULT_CONSOLE_THEME;
-  document.documentElement.dataset.theme=state.theme;
+  document.documentElement.dataset.theme=state.theme;document.getElementById('page-title').textContent=pageTitle(state.page);document.getElementById('footer-mode').textContent=state.theme==='renaultsport'?'R.S. MONITOR':'LOCAL DATA';
   const chosen=consoleTheme(state.theme);
   $('theme-current').textContent=`${chosen.name} · ${chosen.detail}`;
   document.querySelectorAll('[data-theme-option]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.themeOption===state.theme));button.disabled=themeSaving;});
@@ -44,8 +44,9 @@ async function selectTheme(id){
   finally{themeSaving=false;showTheme();}
 }
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,6000);}
-function setPage(page){state.page=page;['vehicle','motion','diagnostics','recordings','settings'].forEach(name=>{$(name).hidden=name!==page;document.querySelector(`[data-page="${name}"]`).setAttribute('aria-current',name===page?'page':'false');});$('page-title').textContent={vehicle:'Vehicle',motion:'G forces',diagnostics:'Diagnostics',recordings:'Recordings',settings:'Settings'}[page];if(page==='motion')drawPlot();}
-document.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));
+function pageTitle(page){return page==='race'&&state.theme==='renaultsport'?'R.S. Monitor':{vehicle:'Vehicle',race:'Race Monitor',diagnostics:'Diagnostics',recordings:'Recordings',settings:'Settings'}[page];}
+function setPage(page){state.page=page;document.body.dataset.page=page;['vehicle','race','diagnostics','recordings','settings'].forEach(name=>{$(name).hidden=name!==page;document.querySelector(`button[data-page="${name}"]`).setAttribute('aria-current',name===page?'page':'false');});$('page-title').textContent=pageTitle(page);if(page==='race')drawPlot();if(page==='recordings')renderSaved();if(page==='race')raceViewLease();}
+document.querySelectorAll('button[data-page]').forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));
 async function requestAction(name,payload={}){
   if(!state.token)throw Error('Console is reconnecting. Try again shortly.');
   const response=await fetch(`/api/actions/${name}`,{method:'POST',headers:{'Content-Type':'application/json','X-Vehicle-Token':state.token},body:JSON.stringify(payload)});
@@ -59,34 +60,29 @@ $('return').addEventListener('click',async()=>{
   try{await requestAction('projection');toast('LIVI projection selected. Close this browser window to return to it.');}catch(error){toast(error.message);}
 });
 const axisNames={1:'+X',2:'+Y',3:'+Z','-1':'−X','-2':'−Y','-3':'−Z'};
-['axes','settings-axes'].forEach(id=>{
+['settings-axes'].forEach(id=>{
   ['forward','left','up'].forEach((name,index)=>{const select=$(id).elements[name];Object.entries(axisNames).forEach(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option);});select.value=String(index+1);});
   $(id).addEventListener('submit',async event=>{event.preventDefault();try{await requestAction('axes',{axes:['forward','left','up'].map(name=>Number($(id).elements[name].value))});toast('Mounting saved. Calibrate while stationary.');}catch(error){toast(error.message);}});
 });
 function format(value,digits=0){return Number.isFinite(value)?value.toFixed(digits):'--';}
-function drawPlot(){
-  const canvas=$('gplot'),ctx=canvas.getContext('2d');if(!ctx)return;
+function drawPlot(){drawGPlot($('gplot'));if($('race-gplot'))drawGPlot($('race-gplot'));}
+function drawGPlot(canvas){
+  const ctx=canvas.getContext('2d');if(!ctx)return;
   const css=getComputedStyle(document.documentElement),ink=css.getPropertyValue('--ink').trim(),line=css.getPropertyValue('--line').trim();
   ctx.clearRect(0,0,canvas.width,canvas.height);const cx=250,cy=210,scale=165;
-  ctx.strokeStyle=line;ctx.lineWidth=1;[.5,1].forEach(g=>{ctx.beginPath();ctx.arc(cx,cy,g*scale,0,Math.PI*2);ctx.stroke();});ctx.beginPath();ctx.moveTo(cx-scale,cy);ctx.lineTo(cx+scale,cy);ctx.moveTo(cx,cy-scale);ctx.lineTo(cx,cy+scale);ctx.stroke();
-  ctx.fillStyle=ink;ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('FORWARD',cx,24);ctx.fillText('BRAKING',cx,409);ctx.fillText('LEFT',28,cy);ctx.fillText('RIGHT',472,cy);
+  ctx.strokeStyle=line;ctx.lineWidth=1;
+  if(state.theme==='renaultsport'){
+    ctx.fillStyle=line;for(let x=-10;x<=10;x++)for(let y=-10;y<=10;y++)ctx.fillRect(cx+x*scale/10-1,cy+y*scale/10-1,2,2);
+    ctx.strokeRect(cx-scale,cy-scale,scale*2,scale*2);
+  }else [.5,1].forEach(g=>{ctx.beginPath();ctx.arc(cx,cy,g*scale,0,Math.PI*2);ctx.stroke();});ctx.beginPath();ctx.moveTo(cx-scale,cy);ctx.lineTo(cx+scale,cy);ctx.moveTo(cx,cy-scale);ctx.lineTo(cx,cy+scale);ctx.stroke();
+  ctx.fillStyle=ink;ctx.font=state.theme==='renaultsport'?'20px \"Vehicle LCD Matrix\"':'16px monospace';ctx.textAlign='center';ctx.fillText('FORWARD',cx,24);ctx.fillText('BRAKING',cx,409);ctx.fillText('LEFT',28,cy);ctx.fillText('RIGHT',472,cy);
   const motion=state.data?.motion;if(!motion?.fresh)return;
   const trace=motion.trace||[];ctx.strokeStyle=ink;ctx.globalAlpha=.45;ctx.lineWidth=2;ctx.beginPath();trace.forEach((p,i)=>{const x=cx-Math.max(-1.1,Math.min(1.1,p.left))*scale,y=cy-Math.max(-1.1,Math.min(1.1,p.forward))*scale;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.globalAlpha=1;
-  if(motion.relative_g){ctx.beginPath();ctx.arc(cx-Math.max(-1.1,Math.min(1.1,motion.relative_g[1]))*scale,cy-Math.max(-1.1,Math.min(1.1,motion.relative_g[0]))*scale,7,0,Math.PI*2);ctx.fill();}
+  const g=motion.relative_g||motion.mapped_raw_g;
+  if(g){const x=cx-Math.max(-1.1,Math.min(1.1,g[1]))*scale,y=cy-Math.max(-1.1,Math.min(1.1,g[0]))*scale;if(state.theme==='renaultsport'){ctx.fillRect(x-7,y-7,14,14);}else{ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();}}
 }
 function replaceChildren(element,children){element.replaceChildren(...children);}
-function renderDiagnostics(diagnostic){
-  const report=diagnostic.report;$('scan-status').textContent=report?`Last scan: ${new Date(report.scanned_at*1000).toLocaleString()} · ${diagnostic.status}`:{idle:'No diagnostic scan yet',requested:'Scan requested…',running:'Reading fault codes…',unavailable:'OBD adapter unavailable',error:'Scan failed; check adapter and ignition'}[diagnostic.status]||'Unavailable';
-  const readiness=report?.readiness;$('mil').textContent=readiness?(readiness.mil?'ON':'OFF'):'--';$('code-count').textContent=readiness?String(readiness.reported_code_count):'--';
-  ['stored','pending','permanent'].forEach(kind=>{const result=report?.codes?.[kind];const codes=result?.status==='ok'?result.values:null;const rows=[];if(codes?.length){codes.forEach(code=>{const li=document.createElement('li');li.textContent=code;const small=document.createElement('small');small.textContent=descriptions[code]||'Description unavailable; consult vehicle documentation';li.append(small);rows.push(li);});}else{const li=document.createElement('li');li.textContent=codes?'No codes reported':report?'Not supported / no valid reply':'Not scanned';rows.push(li);}replaceChildren($(`codes-${kind}`),rows);});
-  const monitors=(readiness?.monitors||[]).filter(m=>m.supported).map(m=>{const div=document.createElement('div');div.className='monitor';const name=document.createElement('span');name.textContent=m.name;const status=document.createElement('span');status.textContent=m.ready?'READY':'NOT READY';div.append(name,status);return div;});if(!monitors.length){const p=document.createElement('p');p.className='note';p.textContent=report?'Readiness unavailable':'Not scanned';monitors.push(p);}replaceChildren($('readiness'),monitors);
-  $('scan').disabled=['requested','running'].includes(diagnostic.status)||!!state.data?.sources?.host;
-}
-let renderedRuns='',savedAxesKey='';
-function renderRuns(runs){
-  const key=JSON.stringify(runs);if(key===renderedRuns)return;renderedRuns=key;
-  const rows=runs.map(run=>{const div=document.createElement('div');div.className='run';const p=document.createElement('p');p.textContent=`${new Date(run.started*1000).toLocaleString()} · ${run.count} samples · peak ${format(run.peak_g,2)} g`;const small=document.createElement('small');small.textContent=run.ended?`Ended: ${run.reason}`:'Recording now';p.append(small);const link=document.createElement('a');link.href=`/api/recordings/${encodeURIComponent(run.id)}.csv`;link.textContent='Export CSV';link.download='';div.append(p,link);return div;});if(!rows.length){const p=document.createElement('p');p.className='note';p.textContent='No recordings yet. Connect and calibrate the motion sensor to begin.';rows.push(p);}replaceChildren($('runs'),rows);
-}
+let savedAxesKey='';
 function render(data){
   state.data=data;state.online=true;
   if(!state.themeOverride&&!themeSaving){
@@ -96,23 +92,26 @@ function render(data){
     else if(!themeInitialized&&consoleTheme(previousTheme)){selectTheme(previousTheme);}
   }
   themeInitialized=true;
-  $('connection').textContent=data.sources.host||'Vehicle service connected · Values expire when their source stops';
+  $('connection').textContent=data.sources.host||'Vehicle service connected';
   document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=format(signal?.value,name==='batteryV'?1:0);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:'Unavailable';});
-  const m=data.motion;$('forward').textContent=format(m.relative_g?.[0],2);$('left').textContent=format(m.relative_g?.[1],2);$('motion-status').textContent=m.fresh?`Modulino Movement · ${format(m.rate_hz,1)} Hz · ${m.gaps} missing samples${m.clipped?' · SENSOR LIMIT':''}`:data.sources.motion||'Motion readings expired';
-  $('calibration-status').textContent=m.calibrating?'Calibrating… keep the vehicle and sensor stationary':m.calibration_error|| (m.calibration?'Stationary calibration saved for this sensor session':'Mount firmly, set axes and calibrate at rest');
+  const m=data.motion,g=m.relative_g||m.mapped_raw_g;
+  $('forward').textContent=format(g?.[0],2);$('left').textContent=format(g?.[1],2);$('up').textContent=format(g?.[2],2);
+  $('motion-mode').textContent=!m.fresh?'Waiting for fresh sensor readings':m.calibration?'CALIBRATED · gravity removed':'RAW · includes gravity · calibrate at rest';
+  $('motion-status').textContent=m.fresh?`Movement · ${format(m.rate_hz,1)} Hz · gaps ${m.gaps}${m.clipped?' · SENSOR LIMIT':''}`:data.sources.motion||'Motion readings expired';
+  $('calibration-status').textContent=m.calibrating?'Calibrating… keep the vehicle and sensor stationary':m.calibration_error|| (m.calibration?'Stationary calibration saved':'Calibrate at rest to remove gravity');
   document.querySelectorAll('[data-action="calibrate"]').forEach(button=>button.disabled=!m.fresh||!!data.recording.active||m.calibrating);
-  $('record').dataset.action=data.recording.active?'record_stop':'record_start';$('record').textContent=data.recording.active?'Stop recording':'Start recording';$('record').disabled=!data.recording.active&&(!m.fresh||!m.calibration||m.calibrating);
+  $('record').dataset.action=data.recording.active?'record_stop':'record_start';$('record').textContent=data.recording.active?'Stop recording':'Record motion';$('record').disabled=!data.recording.active&&(!m.fresh||!m.calibration||m.calibrating);
   document.querySelector('#recordings [data-action="record_stop"]').disabled=!data.recording.active;
   $('record-status').textContent=data.recording.active?`Recording · ${data.recording.count} samples · peak ${format(data.recording.peak_g,2)} g`:'No active recording';
   const axesKey=JSON.stringify(m.axes);
-  ['axes','settings-axes'].forEach(id=>{if(savedAxesKey!==axesKey)['forward','left','up'].forEach((name,index)=>{$(id).elements[name].value=String(m.axes[index]);});$(id).querySelector('button[type="submit"]').disabled=!state.online||!!data.recording.active;$(id).querySelectorAll('select').forEach(select=>select.disabled=!state.online||!!data.recording.active);});
+  ['settings-axes'].forEach(id=>{if(savedAxesKey!==axesKey)['forward','left','up'].forEach((name,index)=>{$(id).elements[name].value=String(m.axes[index]);});$(id).querySelector('button[type="submit"]').disabled=!state.online||!!data.recording.active;$(id).querySelectorAll('select').forEach(select=>select.disabled=!state.online||!!data.recording.active);});
   savedAxesKey=axesKey;
   $('footer-sources').textContent=`OBD ${Object.values(data.signals).some(s=>s.source==='bluetooth-obd')?'OK':'--'} / MCU ${m.fresh?'OK':'--'} / LIVI ${data.livi.available?'OK':'--'}`;
-  renderDiagnostics(data.diagnostics);renderRuns(data.runs);renderSettings(data);syncPickers();if(state.page==='motion')drawPlot();
+  renderDiagnostics(data.diagnostics);renderSaved();renderSettings(data);renderRace(data);syncPickers();if(state.page==='race')drawPlot();
 }
-function offline(){state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';if(state.data)state.data.motion.fresh=false;drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data)renderSettings(state.data);}
+function offline(){state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('up').textContent='--';$('motion-mode').textContent='Motion connection lost';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';if(state.data)state.data.motion.fresh=false;drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data){renderSettings(state.data);renderRace({...state.data,signals:{},race:{...state.data.race,speed_kph:null,rpm:null,shift:false}});}}
 async function poll(){try{if(!state.token){const session=await fetch('/api/session',{signal:AbortSignal.timeout(2000)});if(!session.ok)throw Error();state.token=(await session.json()).token;}const response=await fetch('/api/state',{signal:AbortSignal.timeout(2000)});if(!response.ok)throw Error();render(await response.json());}catch{offline();}finally{setTimeout(poll,state.online?200:1000);}}
-function updateClock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...(state.theme.startsWith('renault-')?{hour12:false}:{})});}
+function updateClock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...((state.theme.startsWith('renault-')||state.theme==='renaultsport')?{hour12:false}:{})});}
 setInterval(updateClock,1000);
 poll();
 
@@ -242,3 +241,4 @@ document.querySelectorAll('select').forEach(select=>{
 });
 $('option-cancel').addEventListener('click',closePicker);
 syncPickers();
+initRace();initViews();

@@ -11,6 +11,7 @@ All fonts/assets are local, so theme selection works without internet.
 
 | Preset | Appearance |
 | --- | --- |
+| **R.S. Monitor** | Original orange-red pixel lettering on black, outlined horizontal bars, inverse gear block and dotted G-force grid. |
 | **Renault LCD** | Orange LCD backlight, dark segmented numbers and matrix headings, inside a charcoal bezel. Default for a fresh app. |
 | **Renault Night** | Amber lettering on a dim LCD with the same bezel and typography. |
 | **Arduino** | Teal accents, clean system type and rounded controls. |
@@ -19,9 +20,12 @@ All fonts/assets are local, so theme selection works without internet.
 | **Classic Amber** | Original orange-on-dark console. |
 | **Classic Backlight** | Original flat orange console. |
 
-![Actual Vehicle Console theme comparison](screenshots/vehicle-console-themes.png)
+![Original orange R.S. Monitor theme on the UNO Q](screenshots/vehicle-console-rs-monitor.png)
 
-*Captures of the same app on the UNO Q, December 3, 2026. Absent car readings
+![Other Vehicle Console themes](screenshots/vehicle-console-themes.png)
+
+*Captures from the UNO Q, December 3, 2026. The seven-preset comparison
+shows the earlier navigation layout; R.S. Monitor above shows the current layout. Absent car readings
 remain blank; the themes do not supply demonstration values.*
 
 ![Appearance settings on the UNO Q](screenshots/vehicle-console-settings-appearance.png)
@@ -29,7 +33,18 @@ remain blank; the themes do not supply demonstration values.*
 The selected preset has a tick and outline. Appearance also saves the choice
 for future windows and other browsers connected to the same app.
 
-### Renault treatment
+### Original orange R.S. Monitor
+
+This preset follows the original orange monochrome monitor, using
+[Renault Clio Series’ R.S. Monitor reference](https://www.youtube.com/watch?v=GNyfWKBeVbo):
+orange-red matrix text on black, thin outlined horizontal bars, solid fill,
+a vertical gear division and an orange inverse gear block. The G display uses
+a dotted square grid and pixel marker. The local font is drawn for this app.
+The 1280×800 layout and large touch navigation adapt those visual features to
+this display; they are not a pixel-for-pixel reproduction of the OEM’s narrow
+screen. No torque or power values are invented to fill its original gauges.
+
+### Other Renault treatments
 
 The Renault presets go beyond the earlier colour swap: a continuous LCD area
 sits inside dark plastic-style controls, headings use original 5×7 matrix
@@ -57,7 +72,7 @@ python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --page vehicle --the
 ```
 
 `--theme` affects that window only and does not overwrite the saved appearance.
-Theme IDs are `renault-lcd`, `renault-night`, `arduino`, `rally`, `ice`, `dark`
+Theme IDs are `renaultsport`, `renault-lcd`, `renault-night`, `arduino`, `rally`, `ice`, `dark`
 and `light`. Close the existing console window before opening another.
 
 ## LIVI’s native colours

@@ -2,28 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="dark light">
-  <title>UNO Q · Vehicle Console</title>
+  <meta name="color-scheme" content="dark light"><title>UNO Q · Vehicle Console</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="themes.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="themes.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="app.js"></script>
 </head>
-<body>
+<body data-page="vehicle">
   <header>
-    <div><p class="eyebrow">UNO Q / VEHICLE CONSOLE</p><h1 id="page-title">Vehicle</h1></div>
-    <div class="header-right"><time id="clock">--:--</time><button id="theme" aria-label="Choose Vehicle Console theme" aria-haspopup="dialog">Theme ◐</button><button id="return">Return to LIVI ↗</button></div>
+    <div class="title-block"><p class="eyebrow">UNO Q / VEHICLE CONSOLE</p><h1 id="page-title">Vehicle</h1></div>
+    <div class="header-right"><time id="clock">--:--</time><button data-page="settings" id="settings-button">Settings</button><button id="theme" aria-label="Choose Vehicle Console theme" aria-haspopup="dialog">Theme</button><button id="return">LIVI ↗</button></div>
   </header>
-  <nav aria-label="Pages">
-    <button data-page="vehicle" aria-current="page">01 Vehicle</button>
-    <button data-page="motion">02 G forces</button>
-    <button data-page="diagnostics">03 Diagnostics</button>
-    <button data-page="recordings">04 Recordings</button>
-    <button data-page="settings">05 Settings</button>
-  </nav>
   <main>
-    <p id="connection" class="status" role="status">Connecting to the vehicle service…</p>
-    <section id="vehicle" aria-label="Vehicle readings">
-      <div class="metrics">
+    <p id="connection" class="status connection-status" role="status">Connecting to vehicle service…</p>
+    <section id="vehicle" class="screen" aria-label="Vehicle readings">
+      <div class="metrics vehicle-metrics">
         <article><h2>Speed</h2><p class="reading" data-signal="speedKph">--</p><span>km/h</span><small data-source="speedKph">Unavailable</small></article>
         <article><h2>Engine</h2><p class="reading" data-signal="rpm">--</p><span>rpm</span><small data-source="rpm">Unavailable</small></article>
         <article><h2>Coolant</h2><p class="reading" data-signal="coolantC">--</p><span>°C</span><small data-source="coolantC">Unavailable</small></article>
@@ -31,41 +22,68 @@
         <article><h2>Fuel</h2><p class="reading" data-signal="fuelPct">--</p><span>%</span><small data-source="fuelPct">Unavailable</small></article>
         <article><h2>Throttle</h2><p class="reading" data-signal="throttlePct">--</p><span>%</span><small data-source="throttlePct">Unavailable</small></article>
       </div>
-      <p class="note">Live values come from the vehicle. An unavailable reading stays blank.</p>
+      <p class="note screen-note">Fresh supported readings only.</p>
     </section>
-    <section id="motion" hidden aria-label="Acceleration">
-      <div class="motion-layout">
-        <div class="plot-panel"><canvas id="gplot" width="500" height="430" aria-label="Forward and lateral acceleration plot"></canvas><p class="note">Forward ↑ · Left ← · Rings: 0.5 g / 1 g</p></div>
-        <div>
-          <div class="motion-values"><article><h2>Forward / braking</h2><p id="forward" class="reading">--</p><span>g</span></article><article><h2>Left / right</h2><p id="left" class="reading">--</p><span>g</span></article></div>
-          <p id="motion-status" class="status">Modulino Movement not connected</p>
-          <div class="actions"><button data-action="calibrate">Calibrate while stationary</button><button id="record" data-action="record_start">Start recording</button></div>
-          <p id="calibration-status" class="note">Mount the sensor firmly and calibrate at rest.</p>
-          <details><summary>Sensor mounting axes</summary><p>Choose sensor axes pointing forward, left and up. Changing these requires recalibration.</p>
-            <form id="axes"><label>Forward<select name="forward"></select></label><label>Left<select name="left"></select></label><label>Up<select name="up"></select></label><button type="submit">Save mounting</button></form>
-          </details>
+    <section id="race" class="screen" hidden aria-label="Race Monitor">
+      <nav class="race-tabs tabs" aria-label="Race Monitor views"><button data-race-tab="monitor" aria-current="page">Instruments</button><button data-race-tab="motion">G forces</button><button data-race-tab="timing">Performance</button><button data-race-tab="laps">Laps</button></nav>
+      <div id="race-monitor" class="race-panel" data-race-panel="monitor">
+        <div id="shift-light" class="shift-light" role="status"><span id="shift-label">Set a shift RPM in Settings</span><div id="shift-segments" class="shift-segments" aria-hidden="true"></div></div>
+        <div class="race-instruments">
+          <div class="race-values">
+            <article class="speed-instrument"><div><h2>Speed</h2><p id="race-speed" class="reading">--</p><span>km/h</span><small id="race-speed-source">Waiting for speed</small></div><div class="gear-instrument"><h2>Gear</h2><p id="race-gear" class="reading">--</p></div></article>
+            <article class="bar-instrument"><h2>Engine</h2><div id="rpm-bar" class="instrument-bar" role="meter" aria-label="Engine speed" aria-valuemin="0" aria-valuemax="8000"><span></span></div><div><p id="race-rpm" class="reading">--</p><span>rpm</span></div></article>
+            <article class="bar-instrument"><h2>Throttle</h2><div id="throttle-bar" class="instrument-bar" role="meter" aria-label="Throttle percent" aria-valuemin="0" aria-valuemax="100"><span></span></div><div><p id="race-throttle" class="reading">--</p><span>%</span></div></article>
+            <article class="bar-instrument"><h2>Coolant</h2><div id="coolant-bar" class="instrument-bar" role="meter" aria-label="Coolant temperature" aria-valuemin="0" aria-valuemax="150"><span></span></div><div><p id="race-coolant" class="reading">--</p><span>°C</span></div></article>
+          </div>
+          <article class="race-motion"><h2>G forces</h2><canvas id="race-gplot" width="500" height="430" aria-label="Race Monitor G-force plot"></canvas><p id="race-g-values" class="note">Waiting for Movement</p><button id="open-gforces">Open G forces</button></article>
         </div>
       </div>
-      <p class="note">Acceleration relative to stationary calibration. Vehicle tilt affects the result. Motion recording does not measure GPS speed or Dragy-style run times.</p>
+      <div id="race-motion" class="race-panel" data-race-panel="motion" hidden>
+        <div class="motion-layout">
+          <article class="plot-panel"><h2>Acceleration</h2><canvas id="gplot" width="500" height="430" aria-label="Forward and lateral acceleration plot"></canvas><p class="note">Forward ↑ · Left ← · 0.5 / 1 g</p></article>
+          <div class="motion-controls">
+            <div class="motion-values"><article><h2>Forward</h2><p id="forward" class="reading">--</p><span>g</span></article><article><h2>Lateral</h2><p id="left" class="reading">--</p><span>g</span></article><article><h2>Vertical</h2><p id="up" class="reading">--</p><span>g</span></article></div>
+            <p id="motion-mode" class="note">Waiting for motion samples.</p><p id="motion-status" class="status">Modulino Movement not connected</p>
+            <p id="calibration-status" class="note">Calibrate at rest to remove gravity.</p>
+            <div class="actions"><button data-action="calibrate">Calibrate at rest</button><button id="record" data-action="record_start">Record motion</button></div>
+            <p class="note screen-note">Set mounting in Settings. Tilt affects relative G.</p>
+          </div>
+        </div>
+      </div>
+      <div id="race-timing" class="race-panel" data-race-panel="timing" hidden>
+        <p id="launch-status" class="status">Connect speed data to use the launch timer.</p>
+        <div class="race-timers"><article><h2>0–100 km/h</h2><p id="time-100" class="reading">--</p><span>seconds · estimate</span><small id="quality-100">Waiting for a run</small></article><article><h2>0–60 mph</h2><p id="time-60" class="reading">--</p><span>seconds · estimate</span><small id="quality-60">96.56 km/h target</small></article><article><h2 id="distance-title">400 m</h2><p id="time-distance" class="reading">--</p><span>seconds · estimate</span><small id="quality-distance">Speed-integrated distance</small></article></div>
+        <div class="race-timers race-progress"><article><h2>Elapsed</h2><div class="progress-reading"><p id="launch-elapsed" class="reading">--</p><span>seconds</span></div></article><article><h2>Distance</h2><div class="progress-reading"><p id="launch-distance" class="reading">--</p><span>metres · estimate</span></div></article><article><h2>Peak G</h2><div class="progress-reading"><p id="launch-peak" class="reading">--</p><span>horizontal G</span></div></article></div>
+        <div class="actions"><button id="launch-arm" data-race-action="race_arm">Arm at standstill</button><button id="launch-cancel" data-race-action="race_cancel">Cancel run</button><button id="open-race-setup">Race setup</button></div>
+        <p class="note screen-note">Closed course · two-second standstill · sampling limits apply</p>
+      </div>
+      <div id="race-laps" class="race-panel" data-race-panel="laps" hidden>
+        <p id="lap-status" class="status">Start the timer and mark each lap.</p>
+        <div class="race-timers lap-timers"><article class="lap-main"><h2>Current lap</h2><p id="lap-current" class="reading">--</p><span>minutes : seconds</span></article><article><h2>Last lap</h2><p id="lap-last" class="reading">--</p><span id="lap-count">No completed laps</span></article><article><h2>Best lap</h2><p id="lap-best" class="reading">--</p><span id="lap-distance">Distance unavailable</span></article></div>
+        <div class="actions lap-actions"><button id="lap-start" data-race-action="race_laps_start" data-mode="manual">Start laps</button><button id="lap-mark" data-race-action="race_lap">Mark lap</button><button id="lap-stop" data-race-action="race_laps_stop">Stop laps</button></div>
+        <p class="note screen-note">Manual timing includes reaction / button delay. History in Recordings.</p>
+      </div>
     </section>
-    <section id="diagnostics" hidden aria-label="Fault diagnostics">
-      <div class="section-head"><div><h2>Engine / emissions</h2><p class="note">Standard OBD fault codes and readiness. Module-specific Renault diagnostics are not included.</p></div><button data-action="scan" id="scan">Read fault codes</button></div>
-      <p id="scan-status" class="status">No diagnostic scan yet</p>
-      <div class="metrics diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" class="reading compact">--</p></article></div>
-      <div class="codes"><article><h2>Stored</h2><ul id="codes-stored"><li>Not scanned</li></ul></article><article><h2>Pending</h2><ul id="codes-pending"><li>Not scanned</li></ul></article><article><h2>Permanent</h2><ul id="codes-permanent"><li>Not scanned</li></ul></article></div>
-      <h2>Emissions readiness</h2><div id="readiness" class="readiness"><p class="note">Not scanned</p></div>
+    <section id="diagnostics" class="screen" hidden aria-label="Fault diagnostics">
+      <div class="section-head"><div><h2>Engine / emissions</h2><p id="scan-status" class="note">No diagnostic scan yet</p></div><button data-action="scan" id="scan">Read fault codes</button></div>
+      <div class="diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" class="reading compact">--</p></article></div>
+      <nav class="tabs" aria-label="Diagnostics views"><button data-diagnostic-tab="codes" aria-current="page">Fault codes</button><button data-diagnostic-tab="readiness">Emissions readiness</button></nav>
+      <div id="diagnostic-codes" class="diagnostic-panel codes"><article><h2>Stored</h2><ul id="codes-stored"><li>Not scanned</li></ul></article><article><h2>Pending</h2><ul id="codes-pending"><li>Not scanned</li></ul></article><article><h2>Permanent</h2><ul id="codes-permanent"><li>Not scanned</li></ul></article></div>
+      <div id="diagnostic-readiness" class="diagnostic-panel readiness" hidden></div>
+      <div class="pager"><button id="diagnostic-prev">← Previous</button><span id="diagnostic-page">1 / 1</span><button id="diagnostic-next">Next →</button></div>
     </section>
-    <section id="recordings" hidden aria-label="Motion recordings">
-      <div class="section-head"><div><h2>Recorded sessions</h2><p class="note">Raw accelerometer, gyro and calibrated G forces. Up to 20 sessions, 2 minutes each.</p></div><button data-action="record_stop">Stop recording</button></div>
-      <p id="record-status" class="status">No active recording</p>
-      <div id="runs"><p class="note">No recordings yet. Connect and calibrate the motion sensor to begin.</p></div>
+    <section id="recordings" class="screen" hidden aria-label="Saved recordings and results">
+      <nav class="tabs" aria-label="Recording types"><button data-recordings-tab="motion" aria-current="page">Motion logs</button><button data-recordings-tab="race">Race results</button></nav>
+      <div class="section-head"><p id="record-status" class="note">No active recording</p><button data-action="record_stop">Stop recording</button></div>
+      <div id="runs" class="saved-list"><p class="note">No recordings yet.</p></div><div id="race-results" class="saved-list" hidden></div>
+      <div class="pager"><button id="recordings-prev">← Previous</button><span id="recordings-page">1 / 1</span><button id="recordings-next">Next →</button></div>
     </section>
     <section id="settings" hidden aria-label="Device settings">
       <nav class="settings-tabs" aria-label="Settings categories">
         <button data-setting="obd" aria-current="page">OBD adapter</button>
         <button data-setting="audio">Audio output</button>
         <button data-setting="sensor">Modulino</button>
-        <button data-setting="appearance">Appearance</button>
+        <button data-setting="appearance">Appearance</button><button data-setting="race">Race setup</button>
       </nav>
       <p id="device-job" class="status" role="status">Choose a category to set up your devices.</p>
       <div id="pairing-confirm" class="pairing-prompt" hidden>
@@ -104,7 +122,7 @@
         <div class="settings-grid">
           <article><h2>Modulino Movement</h2><p id="sensor-status" class="status">Checking MCU…</p><p id="sensor-detail" class="note"></p>
             <p class="note">Connect to the Modulino/Qwiic connector. The MCU sketch detects the module automatically and streams timestamped acceleration and gyro data through RouterBridge.</p>
-            <p>Mount firmly. Choose the axes pointing forward, left and up.</p>
+            <p>Mount firmly. Use a different X, Y or Z axis for Forward, Left and Up. Flip + / − independently to correct direction.</p>
             <form id="settings-axes"><label>Forward<select name="forward"></select></label><label>Left<select name="left"></select></label><label>Up<select name="up"></select></label><button type="submit">Save mounting</button></form>
             <div class="actions"><button data-action="calibrate">Calibrate while stationary</button></div><p id="sensor-calibration" class="note"></p>
           </article>
@@ -118,11 +136,17 @@
         <div class="section-head"><div><h2>Console appearance</h2><p id="theme-current" class="note">Choose a theme for this app.</p></div></div>
         <div id="theme-options" class="theme-grid"></div>
         <p id="theme-save-status" class="note" role="status"></p>
-        <p class="note">Themes apply to Vehicle Console. The Renault treatments use original matrix lettering and segmented numbers. LIVI and the phone’s projected interface keep their own appearance.</p>
+        <p class="note">R.S. Monitor uses orange pixel lettering and bars on black. Renault LCD / Night use matrix headings and segmented numbers. Themes apply to Vehicle Console; LIVI and phone projection keep their own appearance.</p>
+      </div>
+      <div id="settings-race" data-setting-panel="race" hidden>
+        <article><h2>Performance setup</h2><p class="note">Choose a distance target and a shift RPM appropriate for your engine. Stop active timing before changing these.</p>
+        <form id="race-config"><label>Distance target<select name="distance"><option value="100">100 m</option><option value="200">200 m</option><option value="400" selected>400 m</option><option value="402.336">¼ mile · 402.336 m</option><option value="1000">1,000 m</option></select></label><label>Shift indicator<select name="shift"><option value="0">Off · choose for your engine</option></select></label><button type="submit">Save race setup</button></form>
+        <p class="note">The RPM cue is a visual indicator. No ECU command is sent. Generic OBD has no reliable gear signal; gear is shown only when a future decoded CAN source supplies it.</p></article>
       </div>
     </section>
   </main>
-  <footer><span id="footer-sources">OBD -- / MCU --</span><span>LOCAL DATA / OFFLINE READY</span></footer>
+  <footer><span id="footer-sources">OBD -- / MCU --</span><span id="footer-mode">LOCAL DATA</span></footer>
+  <nav class="main-nav" aria-label="Main screens"><button data-page="vehicle" aria-current="page">Vehicle</button><button data-page="race">Race Monitor</button><button data-page="diagnostics">Diagnostics</button><button data-page="recordings">Recordings</button></nav>
   <div id="toast" role="alert" hidden></div>
   <div id="pin-pad" class="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-title" hidden>
     <article><h2 id="pin-title">Enter device PIN</h2><output id="pin-value" class="reading compact">--</output><div id="pin-keys" class="pin-keys"></div><div class="actions"><button id="pin-save">Use PIN</button><button id="pin-cancel">Cancel</button></div><p class="note">The PIN is used for pairing and is not saved.</p></article>

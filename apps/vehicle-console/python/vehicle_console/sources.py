@@ -44,7 +44,33 @@ def ingest_obd(signals, snapshot, now=None, wall=None):
     for name in UNITS:
         age = ages.get(name)
         if finite(age) and 0 <= age + elapsed <= 15:
-            signals.update(name, values.get(name), "bluetooth-obd", now - age - elapsed, 15)
+            # Host and container share the kernel monotonic clock. Preserve the
+            # original sample time rather than retimestamping repeated snapshots.
+            observed = snapshot.get("field_observed", {}).get(name)
+            if not finite(observed) or not 0 <= now - observed <= 15:
+                observed = now - age - elapsed
+            signals.update(name, values.get(name), "bluetooth-obd", observed, 15)
+
+
+def gps_fix(snapshot, now=None, wall=None):
+    """Explicit external GPS producer; projection is not a phone location API."""
+    now = time.monotonic() if now is None else now
+    wall = time.time() if wall is None else wall
+    gps = (snapshot or {}).get('telemetry', {}).get('gps')
+    if not isinstance(gps, dict):
+        return None
+    lat, lng, ts = (gps.get(key) for key in ('lat', 'lng', 'fixTs'))
+    if not all(finite(x) for x in (lat, lng, ts)) or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+        return None
+    age = wall - ts / 1000
+    if not 0 <= age <= 2:
+        return None
+    result = {'lat':lat, 'lng':lng, 'observed':now-age, 'fixTs':ts, 'source':'external-gps'}
+    for key, low, high in [('speedMs',0,150), ('accuracyM',0,10000), ('heading',0,360)]:
+        value=gps.get(key)
+        if finite(value) and low <= value <= high:
+            result[key]=value
+    return result
 
 
 def ingest_can(signals, batch, now=None):

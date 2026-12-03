@@ -8,8 +8,9 @@ import time
 from .motion import Motion
 from .recording import Recorder
 from .signals import Signals
-from .sources import HostClient, ingest_obd, ingest_can
+from .sources import HostClient, ingest_obd, ingest_can, gps_fix
 from .appearance import THEMES, DEFAULT_THEME, validate_theme
+from .race import RaceMonitor, validate_config
 
 
 class Console:
@@ -23,6 +24,8 @@ class Console:
         self.motion = Motion(settings.get("axes", [1, 2, 3]))
         self.signals = Signals()
         self.recorder = Recorder(self.directory)
+        self.race = RaceMonitor(self.directory, settings.get('race'), settings.get('race_gate'))
+        self.gps = None
         self.host = HostClient(host_socket or self.directory / "host/vehicle.sock")
         self.lock = threading.RLock()
         self.errors = {"host": "Waiting for vehicle service", "motion": "Waiting for MCU motion sketch"}
@@ -45,6 +48,7 @@ class Console:
                     "settings": copy.deepcopy(self.device_settings),
                     "appearance": {"theme": self.settings.get("theme") if self.settings.get("theme") in THEMES else DEFAULT_THEME,
                                    "saved": self.settings.get("theme") in THEMES},
+                    "race": self.race.snapshot(self.signals.snapshot(), motion, self.gps),
                     "recording": {"active": self.recorder.active, "count": self.recorder.count,
                                   "peak_g": self.recorder.peak}, "runs": self.recorder.runs()}
 
@@ -61,17 +65,46 @@ class Console:
             return result
         with self.lock:
             fresh = self.motion.snapshot()["fresh"]
-            if name == "appearance":
+            if name.startswith('race_'):
+                if name == 'race_view':
+                    if set(payload) != {'active'} or type(payload['active']) is not bool:
+                        raise ValueError('Invalid race view request')
+                    self.race.view_until = time.monotonic()+15 if payload['active'] else 0
+                elif name == 'race_config':
+                    if self.race.launch_status in ('armed','running') or self.race.lap:
+                        raise ValueError('Stop race timing before changing its configuration')
+                    self.race.config = validate_config(payload)
+                    self.settings['race'] = self.race.config.copy()
+                    self._save_settings()
+                elif payload and name != 'race_laps_start':
+                    raise ValueError('Invalid race request')
+                elif name == 'race_arm': self.race.arm()
+                elif name == 'race_cancel': self.race.cancel()
+                elif name == 'race_laps_start':
+                    if set(payload) != {'mode'}: raise ValueError('Choose a lap timing mode')
+                    self.race.start_laps(payload['mode'])
+                elif name == 'race_lap': self.race.mark_lap()
+                elif name == 'race_laps_stop': self.race.stop_laps()
+                elif name == 'race_gate':
+                    self.settings['race_gate'] = self.race.set_gate(self.gps)
+                    self._save_settings()
+                else: raise ValueError('Unknown race action')
+                return {'ok':True}
+            elif name == "appearance":
                 self.settings["theme"] = validate_theme(payload)
                 self._save_settings()
                 return {"theme": self.settings["theme"]}
             elif name == "calibrate":
+                if self.race.launch_status in ('armed','running'):
+                    raise ValueError('Stop the launch timer before calibrating')
                 if self.recorder.active:
                     raise ValueError("Stop recording before calibrating")
                 if not fresh:
                     raise ValueError("Connect the motion sensor first")
                 self.motion.request_calibration()
             elif name == "axes":
+                if self.race.launch_status in ('armed','running'):
+                    raise ValueError('Stop the launch timer before changing mounting')
                 if self.recorder.active:
                     raise ValueError("Stop recording before changing the sensor axes")
                 self.motion.set_axes(payload.get("axes"))
@@ -98,8 +131,14 @@ class Console:
             return self.recorder.export(identifier)
 
     def _host_loop(self):
+        next_livi, next_lease = 0., 0.
         while not self.stop_event.is_set():
+            with self.lock:
+                performance = (time.monotonic() < self.race.view_until or self.race.launch_status in ('armed','running') or self.race.lap is not None)
             try:
+                if performance and time.monotonic() >= next_lease:
+                    self.host.request('performance_poll')
+                    next_lease = time.monotonic()+5
                 data = self.host.request("snapshot")
                 if self.stop_event.is_set():
                     return
@@ -109,6 +148,7 @@ class Console:
                         self.signals.values = {k: v for k, v in self.signals.values.items() if k[1] != "bluetooth-obd"}
                         self.obd_identity = identity
                     ingest_obd(self.signals, data.get("snapshot"))
+                    self.gps = gps_fix(data.get('snapshot'))
                     self.diagnostics = data.get("diagnostics", {"status": "unavailable", "report": None})
                     self.errors["host"] = None
                     self.device_settings = data.get("settings", {"available": False})
@@ -116,16 +156,15 @@ class Console:
                 with self.lock:
                     self.errors["host"] = "Vehicle service unavailable; readings expire automatically"
                     self.device_settings = {"available": False}
-            try:
-                livi = self.host.request("livi_status")
-                if self.stop_event.is_set():
-                    return
-                with self.lock:
-                    self.livi = livi
-            except (OSError, ValueError, KeyError, TypeError):
-                with self.lock:
-                    self.livi["available"] = False
-            self.stop_event.wait(1)
+            if time.monotonic() >= next_livi:
+                try:
+                    livi = self.host.request("livi_status")
+                    if self.stop_event.is_set(): return
+                    with self.lock: self.livi = livi
+                except (OSError, ValueError, KeyError, TypeError):
+                    with self.lock: self.livi["available"] = False
+                next_livi = time.monotonic()+1
+            self.stop_event.wait(.1 if performance else 1)
 
     def _motion_loop(self, bridge):
         while not self.stop_event.is_set():
@@ -139,6 +178,7 @@ class Console:
                 batch = json.loads(raw) if isinstance(raw, str) else raw
                 with self.lock:
                     samples = self.motion.ingest(batch)
+                    self.race.motion(samples)
                     self.recorder.add(samples)
                     self.errors["motion"] = None if batch["available"] else "Modulino Movement not detected"
                     if self.recorder.active and not self.motion.snapshot()["fresh"]:
@@ -176,7 +216,7 @@ class Console:
             self.stop_event.wait(delay)
 
     def start(self, bridge=None, can_enabled=False):
-        workers = [("vehicle-host", self._host_loop, ())]
+        workers = [("vehicle-host", self._host_loop, ()), ('vehicle-race', self._race_loop, ())]
         if bridge is not None:
             workers.append(("vehicle-motion", self._motion_loop, (bridge,)))
             if can_enabled or self.can_enabled:
@@ -186,9 +226,22 @@ class Console:
             thread.start()
             self.threads.append(thread)
 
+    def _race_loop(self):
+        while not self.stop_event.wait(.05):
+            with self.lock:
+                try:
+                    self.race.tick(self.signals.snapshot(), self.gps)
+                except (ValueError, OSError):
+                    self.race.launch = None
+                    self.race.launch_status = 'invalid'
+                    self.race.launch_message = 'Race measurement/save failed; reconnect and re-arm.'
+                    self.race.stop_laps()
+
     def close(self):
         self.stop_event.set()
         for thread in self.threads:
             thread.join(timeout=2)
         with self.lock:
+            if self.race.launch_status in ('armed','running'): self.race.cancel()
+            self.race.stop_laps()
             self.recorder.close()

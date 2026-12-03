@@ -11,8 +11,8 @@ python3 -m unittest discover -s tests -v
 Run socket/HTTP tests on the UNO Q if your host sandbox disallows listening sockets.
 
 Tests cover OBD decoding and ownership, source expiry, motion calibration and
-recording, host device settings, endpoint recovery, Cloud freshness, native
-theme rollback, console appearance persistence and data-preserving app updates.
+recording, estimated race timing, source-loss invalidation, manual laps, host
+device settings, endpoint recovery, Cloud freshness, native theme rollback, console appearance persistence and data-preserving app updates.
 They do not certify projection, vehicle communication or audio.
 
 Physical acceptance: pair a phone, establish wireless Android Auto, verify reconnect after power cycling and touch alignment, play media and test calls, pair/read the real ELM327 with ignition on, test all Bluetooth roles concurrently, verify actual internet routing, and finally verify fresh Cloud properties with valid credentials/location. Driver AP capability alone is not a successful projection test.
@@ -27,6 +27,7 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Native console launcher | `systemctl --user status unoq-vehicle-launcher` |
 | Imported app | `arduino-app-cli app ps` / the path returned by import |
 | Console settings / recordings | `APP_DIR/data/settings.json` / `APP_DIR/data/motion.sqlite` |
+| Race Monitor history | `APP_DIR/data/race-results.json` (20 results; active timers do not resume) |
 | App update code backups | `~/.local/state/unoq-car-computer/app-updates/` |
 | Cloud service | `systemctl --user status unoq-car-cloud.service` (disabled until provisioned) |
 | LIVI settings | `~/.config/LIVI/config.json` |
@@ -53,9 +54,20 @@ journalctl --user -u unoq-vehicle-console -n 40 --no-pager
 ```
 
 The native window checks the real endpoint before opening and provides recovery
-controls when it fails. A missing sensor should show blank readings, not stop
-the HTTP app. For dependency/brick changes, re-import and prepare the matching
+controls when it fails or its WebKit renderer terminates. A missing sensor
+should show blank readings, not stop the HTTP app. For dependency/brick changes, re-import and prepare the matching
 ZIP before configuring its new path; retain the old import’s `data/`.
+
+For a live navigation check on the board, close the existing console first:
+
+```sh
+python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --check-stability --check-return --page race
+```
+
+This switches Race Monitor views for 30 seconds while live samples refresh.
+`--check-ui --check-return` also checks all themes, pagination, large values and
+minimum touch sizes using temporary browser state; fixture data never enters
+telemetry or saved recordings.
 
 ## Stop services and return to the desktop
 

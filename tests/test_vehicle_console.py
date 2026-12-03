@@ -69,9 +69,11 @@ class MotionTests(unittest.TestCase):
             with self.assertRaises(ValueError):motion.ingest(bad)
             self.assertIsNone(motion.last)
 
-    def test_mounting_is_a_right_handed_axis_permutation(self):
+    def test_mounting_allows_independent_signs_but_requires_distinct_axes(self):
         self.assertEqual(validate_axes([2,-1,3]),[2,-1,3])
-        for axes in ([1,1,3],[1,2,-3],[0,2,3],[True,2,3]):
+        self.assertEqual(validate_axes([1,-2,3]),[1,-2,3])
+        self.assertEqual(validate_axes([1,2,-3]),[1,2,-3])
+        for axes in ([1,1,3],[1,-1,3],[0,2,3],[True,2,3]):
             with self.assertRaises(ValueError):validate_axes(axes)
 
     def test_rate_uses_mcu_time_despite_bridge_latency_and_axes_cancel_calibration(self):

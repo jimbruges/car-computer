@@ -33,7 +33,12 @@ def read_gps(path, stale_seconds, now=None):
             return None
         if not (-90 <= lat <= 90 and -180 <= lng <= 180 and 0 <= now - ts <= stale_seconds):
             return None
-        return {"lat": lat, "lng": lng, "fixTs": int(ts * 1000)}
+        result = {"lat": lat, "lng": lng, "fixTs": int(ts * 1000)}
+        for field, low, high in (("speedMs", 0, 150), ("accuracyM", 0, 10000), ("heading", 0, 360)):
+            value = data.get(field)
+            if type(value) in (int, float) and math.isfinite(value) and low <= value <= high:
+                result[field] = value
+        return result
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -71,6 +76,7 @@ class State:
         telemetry["ts"] = int(timestamp * 1000)
         return {"updated_at": timestamp, "obd_connected": connected,
                 "field_ages": {field: now - observed for field, (_, observed) in self.values.items()},
+                "field_observed": {field: observed for field, (_, observed) in self.values.items()},
                 "obd_fresh": connected and any(telemetry[k] is not None for k in FIELDS),
                 "gps_fresh": gps is not None, "telemetry": telemetry}
 

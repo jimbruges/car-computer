@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import socketserver
 import threading
+import time
 
 from .diagnostics import scan
 
@@ -17,6 +18,7 @@ class ConsoleHost:
         self.pending = False
         self.diagnostics = {"status": "idle", "report": None}
         self.devices = None
+        self.performance_until = 0
         if config_path is not None:
             from .device_settings import DeviceSettings
             self.devices = DeviceSettings(config_path)
@@ -50,6 +52,10 @@ class ConsoleHost:
             return self.devices.action(request["op"], request["payload"])
         if set(request) != {"op"}:
             raise ValueError("Invalid host request")
+        if request['op'] == 'performance_poll':
+            with self.lock:
+                self.performance_until = time.monotonic()+10
+            return {'lease_seconds':10}
         if request["op"] == "snapshot":
             with self.lock:
                 result = {"snapshot": copy.deepcopy(self.latest), "diagnostics": copy.deepcopy(self.diagnostics)}
@@ -64,6 +70,10 @@ class ConsoleHost:
         if request["op"] in ("projection", "settings", "livi_status"):
             return self.livi(request["op"])
         raise ValueError("Unknown host operation")
+
+    def performance_active(self):
+        with self.lock:
+            return time.monotonic() < self.performance_until
 
     @staticmethod
     def livi(operation):

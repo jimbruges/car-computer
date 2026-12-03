@@ -7,7 +7,7 @@ LIVI. Python provides the WebUI and processing; the UNO Q’s MCU reads Modulino
 Movement and sends timestamped batches through RouterBridge. A host service
 owns Bluetooth OBD and audio/device management.
 
-![Renault LCD Vehicle Console on the UNO Q](screenshots/vehicle-console-theme-renault-lcd.png)
+![R.S. Monitor on the UNO Q](screenshots/vehicle-console-rs-monitor.png)
 
 ## Open and use the app
 
@@ -19,12 +19,20 @@ and selects projection. App Lab’s browser WebUI on port 7000 also works.
 | Page | Function |
 | --- | --- |
 | Vehicle | Fresh speed, RPM, temperatures and other supported OBD values. |
-| G forces | Live forward/lateral acceleration, calibration and recording. |
+| Race Monitor | Instruments, G forces, Performance and manual Laps; calibration/recording included. |
 | Diagnostics | Standard engine/emissions fault codes and readiness. |
-| Recordings | Local session list and CSV export. |
-| Settings | OBD, audio, Modulino mounting and appearance. |
+| Recordings | Motion logs with CSV export, and race results; paginated lists. |
+| Header Settings | OBD, audio, Modulino mounting, appearance and race setup; beside Theme. |
+
+Four large buttons along the bottom switch main screens and remain visible
+while using Settings. All main screens and Race Monitor views fit without
+scrolling at 1280×800; diagnostic/recording lists use Previous/Next pages.
+Settings may scroll.
 
 Missing readings stay blank; loss of a source never creates simulated values.
+Before calibration, G forces displays live raw readings explicitly labelled as
+including gravity. A failed calibration leaves that raw view available.
+[Race Monitor](race-monitor.md) explains timers and sampling limits. There are no phone-GPS controls.
 The app’s native window checks `/api/state` before opening and while running.
 If the backend fails, a native recovery view provides **Return to LIVI** without
 requiring the app server. Escape also exits; the web view reloads when the
@@ -83,10 +91,13 @@ Tap an axis to use its in-page picker, then **Save mounting** and calibrate at
 rest. Choices remain intact while readings refresh. The same pickers serve
 PIN presets, serial channels and audio outputs.
 
-**Theme**, in the header, and **Settings → Appearance** offer the same seven
+**Theme**, in the header, and **Settings → Appearance** offer the same eight
 presets. Appearance is saved in `data/settings.json`; previous browser-local
 amber preferences migrate on first connection. Themes change only this app.
 See [theme screenshots and details](themes.md).
+
+**Settings → Race setup** holds the distance target and shift RPM. Configure
+these before starting timing; the default shift cue is off.
 
 ## Movement firmware
 
@@ -115,10 +126,12 @@ a different offset and should not be substituted.
 
 1. Mount the module firmly relative to the car.
 2. Set axes pointing **Forward, Left and Up** in Settings. A valid mapping is a
-   right-handed signed permutation: `[2, -1, 3]` means +Y, −X, +Z.
+   signed permutation with three different sensor axes: `[2, -1, 3]` means
+   +Y, −X, +Z. Each sign can be flipped independently; gyro CSV values stay
+   in raw sensor axes.
 3. Keep the vehicle/sensor still and press **Calibrate while stationary**.
    The app gathers two seconds of fresh samples and rejects movement.
-4. Open G forces and start recording. It stops manually, after two minutes /
+4. Open **Race Monitor → G forces** and start recording. It stops manually, after two minutes /
    15,000 samples, or when fresh sensor data/calibration is lost.
 5. Export from Recordings. Up to 20 sessions are retained. The native window
    saves to `~/Downloads/VehicleConsole/`; App Lab’s browser uses its downloads.
@@ -130,8 +143,9 @@ approximately 89–92 Hz. Live rate is measured from MCU timestamps.
 
 Calibration subtracts the stationary acceleration vector. It does not fuse
 orientation, compensate changing road slope or determine speed by integration.
-Tilt affects relative G readings. GPS speed, run timing, distance and
-Dragy-equivalent accuracy are not implemented.
+Tilt affects relative G readings. Dragy-equivalent accuracy is not implemented.
+Race Monitor separately derives
+speed/distance estimates from timestamped OBD/CAN speed; it does not integrate acceleration into a speed estimate.
 
 CSV retains raw acceleration/gyro, relative G, boot ID, sequence, MCU uptime,
 host observation time and clipping. Queue overflow and sequence gaps are
@@ -225,6 +239,7 @@ also requires extending the host publisher; motion CSV upload is not implemented
 ## Data, updates and validation
 
 The imported app’s `data/` holds `settings.json`, `motion.sqlite` and `host/`.
+Race Monitor also keeps its bounded history in `race-results.json`.
 It is excluded from packages. The repository and imported app are separate:
 use [the updater](setup.md#update-an-existing-board) to copy new code/assets
 without losing local data or reflashing the MCU.

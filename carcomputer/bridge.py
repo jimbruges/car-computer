@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 from .elm import ELM
 from .state import State, load_config, read_gps
 from .console_host import ConsoleHost
+from .polling import PollSchedule
 
 
 def push(url, telemetry):
@@ -39,6 +40,7 @@ def main():
     retry_at = 0
     last_error_log = -60
     selection_revision = 0
+    schedule = PollSchedule()
     try:
         while running:
             address, channel, revision = console.devices.selection()
@@ -63,9 +65,10 @@ def main():
                     retry_at = time.monotonic() + 10
                 else:
                     console.devices.obd_status(True)
+            performance = console.performance_active()
             if elm:
                 try:
-                    for pid in elm.pids:
+                    for pid in schedule.plan(elm.pids, performance):
                         if not running:
                             break
                         reading = elm.read(pid)
@@ -92,7 +95,7 @@ def main():
             console.perform_scan(elm)
             if args.once:
                 break
-            deadline = time.monotonic() + config["poll_seconds"]
+            deadline = time.monotonic() + (min(.1, config['poll_seconds']) if performance else config['poll_seconds'])
             while running and time.monotonic() < deadline:
                 time.sleep(min(0.2, max(0, deadline - time.monotonic())))
     finally:

@@ -17,13 +17,9 @@ def validate_axes(axes):
     if not isinstance(axes, list) or len(axes) != 3 or any(type(x) is not int for x in axes):
         raise ValueError("Axes must be three signed axis numbers")
     if {abs(x) for x in axes} != {1, 2, 3}:
-        raise ValueError("Axes must be a permutation of ±1, ±2, ±3")
-    # Vehicle axes are forward, left, up: require a right-handed transform.
-    permutation = [abs(x) - 1 for x in axes]
-    inversions = sum(permutation[i] > permutation[j] for i in range(3) for j in range(i + 1, 3))
-    sign = (-1 if inversions % 2 else 1) * math.prod(1 if x > 0 else -1 for x in axes)
-    if sign != 1:
-        raise ValueError("Axis mapping must be right-handed")
+        raise ValueError("Forward, Left and Up must each use a different sensor axis (X, Y, Z)")
+    # These are independent acceleration display channels. Allow sign inversion
+    # without imposing an orientation frame; gyro values remain in raw MCU axes.
     return axes
 
 
@@ -149,8 +145,11 @@ class Motion:
             self.calibration_error = "No fresh motion samples. Check the sensor."
         return {"fresh": fresh, "available": self.available, "rate_hz": round(rate, 1) if rate else None,
                 "raw_g": self.last["raw_g"] if fresh else None,
+                "mapped_raw_g": [self.last["raw_g"][abs(axis)-1] * (1 if axis > 0 else -1)
+                                 for axis in self.axes] if fresh else None,
                 "gyro_dps": self.last["gyro_dps"] if fresh else None,
-                "relative_g": self.last["relative_g"] if fresh else None,
+                "relative_g": [(self.last['raw_g'][abs(axis)-1]-self.calibration['offset_g'][abs(axis)-1]) * (1 if axis>0 else -1)
+                               for axis in self.axes] if fresh and self.calibration else None,
                 "clipped": self.last["clipped"] if fresh else False,
                 "calibration": self.calibration, "calibrating": self.calibrating,
                 "calibration_error": self.calibration_error, "axes": self.axes,

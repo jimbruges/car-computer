@@ -153,6 +153,8 @@ screen, native recovery/exit controls remain available if the backend fails.
 
 OBD and car Bluetooth audio still need real vehicle acceptance testing.
 [Device setup](vehicle-console.md#device-settings) explains status and retries.
+Settings opens from the header beside Theme. **Settings → Race setup** holds
+shift RPM and distance targets; [the timing guide](race-monitor.md) explains its sources.
 
 ## 7. Optional: add Modulino Movement
 

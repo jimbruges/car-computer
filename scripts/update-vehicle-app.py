@@ -61,6 +61,9 @@ def main():
             state = json.load(response)
         if state.get('recording', {}).get('active'):
             raise SystemExit('Stop recording in Vehicle Console before updating')
+        race = state.get('race', {})
+        if race.get('launch', {}).get('status') in ('armed','running') or race.get('laps', {}).get('active'):
+            raise SystemExit('Stop race timing in Vehicle Console before updating')
     except (OSError, ValueError):
         pass
     environment = {**os.environ, 'XDG_RUNTIME_DIR': f'/run/user/{os.getuid()}',

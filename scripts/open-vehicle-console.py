@@ -15,12 +15,14 @@ from livi_ipc import open_page
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
-parser.add_argument("--page", choices=("vehicle", "motion", "diagnostics", "recordings", "settings"), default="vehicle")
-parser.add_argument("--setting", choices=("obd", "audio", "sensor", "appearance"), default="obd", help="settings category to capture")
+parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "settings"), default="vehicle")
+parser.add_argument('--race-tab', choices=('monitor','motion','timing','laps'), default='monitor')
+parser.add_argument("--setting", choices=("obd", "audio", "sensor", "appearance", "race"), default="obd", help="settings category to capture")
+parser.add_argument("--check-stability", action="store_true", help="exercise real navigation clicks across asynchronous renders for 30 seconds")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
 parser.add_argument("--check-return", action="store_true", help="also verify the Return to LIVI button closes this window")
 parser.add_argument("--check-recovery", action="store_true", help="verify native recovery/exit after an externally induced backend outage")
-parser.add_argument("--theme", choices=("renault-lcd", "renault-night", "arduino", "rally", "ice", "dark", "light"), help="select colours for this window without changing the saved preference")
+parser.add_argument("--theme", choices=("renaultsport", "renault-lcd", "renault-night", "arduino", "rally", "ice", "dark", "light"), help="select colours for this window without changing the saved preference")
 parser.add_argument("--check-download", action="store_true", help="verify the first recorded session downloads as CSV")
 args = parser.parse_args()
 
@@ -58,6 +60,8 @@ result_code = 0
 returned_to_livi = False
 manager = WebKit2.UserContentManager()
 manager.register_script_message_handler("vehicleWindow")
+manager.register_script_message_handler("vehicleError")
+manager.add_script(WebKit2.UserScript.new("window.addEventListener('error',()=>window.webkit.messageHandlers.vehicleError.postMessage('JavaScript error'));", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 def return_to_livi(*_):
     global returned_to_livi
     returned_to_livi = True
@@ -100,6 +104,17 @@ def web_failure(*_):
     stack.set_visible_child_name("recovery")
     return True  # Suppress WebKit's error page, which has no exit control.
 view.connect("load-failed", web_failure)
+def renderer_failed(webview, reason):
+    print(f"Vehicle Console renderer terminated: {reason.value_nick}", flush=True)
+    web_failure()
+def javascript_error(*_):
+    global result_code
+    print("Vehicle Console JavaScript error", flush=True)
+    if args.check_ui or args.check_stability:
+        result_code = 1
+    web_failure()
+manager.connect("script-message-received::vehicleError", javascript_error)
+view.connect("web-process-terminated", renderer_failed)
 def health_changed(ready):
     global web_failed
     if health_stop.is_set():
@@ -167,7 +182,7 @@ def finish_check():
     else:
         window.destroy()
 
-if args.snapshot or args.check_ui or args.check_return or args.check_recovery or args.check_download or args.page != "vehicle" or args.theme:
+if args.snapshot or args.check_ui or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
     def ready():
         if args.check_recovery:
             global result_code
@@ -202,23 +217,52 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
                     window.destroy()
                     return False
                 GLib.timeout_add_seconds(10, not_downloaded)
+            elif args.check_stability:
+                step = 0
+                def exercise_navigation():
+                    nonlocal step
+                    step += 1
+                    source = """(() => {
+                      document.querySelector('.main-nav button[data-page="race"]').click();
+                      document.querySelectorAll('[data-race-tab]')[__STEP__ % 4].click();
+                      return JSON.stringify({online:state.online,page:state.page,view:raceTab,visible:!document.getElementById(`race-${raceTab}`).hidden});
+                    })()""".replace('__STEP__',str(step))
+                    def examined(webview,result,*_):
+                        global result_code
+                        try:
+                            value=json.loads(webview.evaluate_javascript_finish(result).to_string())
+                            if not value['online'] or value['page']!='race' or not value['visible']: result_code=1
+                        except Exception as error:
+                            result_code=1
+                            print(f"Navigation stability failed: {error}",flush=True)
+                        if step>=30:
+                            print(f"30 live Race Monitor navigation/render cycles: {'passed' if not result_code else 'failed'}",flush=True)
+                            finish_check()
+                    view.evaluate_javascript(source,-1,None,None,None,examined,None)
+                    return step<30
+                GLib.timeout_add_seconds(1,exercise_navigation)
             elif args.snapshot:
                 GLib.timeout_add(300, capture)
             elif args.check_ui or args.check_return:
                 finish_check()
         source = """(() => {
           const checks = {online: state.online, liveState: state.data?.schema === 1};
-          for (const page of ['vehicle','motion','diagnostics','recordings','settings']) {
-            document.querySelector(`[data-page="${page}"]`).click();
+          for (const page of ['vehicle','race','diagnostics','recordings','settings']) {
+            document.querySelector(`button[data-page="${page}"]`).click();
             checks[page] = !document.getElementById(page).hidden && state.page === page;
           }
+          checks.gforcesMerged=document.getElementById('gplot').closest('#race-motion')!==null && document.querySelectorAll('.main-nav [data-page]').length===4;
+          checks.noGpsControls=!document.getElementById('lap-gate')&&!document.getElementById('lap-auto');
           const before = state.theme;
           document.getElementById('theme').click();
           checks.themePicker = !document.getElementById('theme-dialog').hidden && document.querySelectorAll('#theme-dialog [data-theme-option]').length === CONSOLE_THEMES.length;
           document.getElementById('theme-close').click();
           checks.theme = state.theme === before && document.getElementById('theme-dialog').hidden;
+          checks.settingsInHeader=document.getElementById('settings-button').closest('header')!==null;
+          for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);checks[`race_${tab}`]=!document.getElementById(`race-${tab}`).hidden;}
+          checks.motionValues=state.data.motion.fresh ? document.getElementById('forward').textContent!=='--' && document.getElementById('left').textContent!=='--' : true;
           checks.stopControl = document.querySelector('#recordings [data-action="record_stop"]').disabled === !state.data?.recording.active;
-          for (const category of ['obd','audio','sensor','appearance']) {
+          for (const category of ['obd','audio','sensor','appearance','race']) {
             document.querySelector(`[data-setting="${category}"]`).click();
             checks[`settings_${category}`] = !document.getElementById(`settings-${category}`).hidden && state.setting === category;
           }
@@ -245,26 +289,62 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           ['forward','left','up'].forEach((name,index)=>{axes.elements[name].value=originals[index];});syncPickers();
           const originalOverride = state.themeOverride;
           state.themeOverride = true;
+          const liveData=state.data;
+          // Browser-only stress state; never send fixture values to the backend.
+          const fixture=JSON.parse(JSON.stringify(liveData));
+          for(const [name,value] of Object.entries({speedKph:350,rpm:8000,coolantC:150,batteryV:99.9,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
+          fixture.motion.mapped_raw_g=[-3.99,-3.99,-3.99];fixture.motion.relative_g=null;fixture.motion.calibration=null;
+          fixture.motion.calibration_error='Keep the vehicle and mounted sensor stationary, then retry calibration.';
+          const codes=Array.from({length:20},()=> 'P0300');
+          fixture.diagnostics={status:'complete',report:{scanned_at:1796313600,codes:Object.fromEntries(['stored','pending','permanent'].map(name=>[name,{status:'ok',values:codes}])),readiness:{mil:true,reported_code_count:20,monitors:Array.from({length:11},(_,i)=>({name:'Oxygen sensor heater',supported:true,ready:i%2===0}))}}};
+          fixture.runs=Array.from({length:20},(_,i)=>({id:String(i),started:1796313600,count:15000,peak_g:3.99,ended:true,reason:'sensor-calibration-lost'}));
+          fixture.race.rpm=8000;fixture.race.speed_kph=350;fixture.race.speed_source='bluetooth-obd';
+          fixture.race.launch={status:'running',can_arm:false,elapsed_s:119.9,distance_m:999.9,peak_g:3.99,message:'Measuring from timestamped speed samples.',times:Object.fromEntries(['0_100_kph','0_60_mph','distance'].map(key=>[key,{seconds:119.9,sampling_window_s:3.9}]))};
+          fixture.race.laps={active:true,mode:'manual',elapsed_s:7199.9,distance_m:999999,distance_complete:true,completed:[{seconds:7199.9}]};
+          fixture.race.results=Array.from({length:20},()=>({kind:'launch',status:'invalid',reason:'Speed source changed, jumped or missed samples; run invalid.'}));
+          render(fixture);
           for (const theme of CONSOLE_THEMES) {
             state.theme=theme.id;showTheme();
             const css=getComputedStyle(document.documentElement);
             const colour=css.getPropertyValue('--ink').trim();
-            let fits=true;
-            for (const page of ['vehicle','motion','diagnostics','recordings','settings']) {
+            let fits=true,touch=true;
+            function screenFits(){
+              const main=document.querySelector('main');
+              const visible=[...main.querySelectorAll('*')].filter(el=>el.getClientRects().length>0);
+              const bounds=main.getBoundingClientRect();
+              const fitting=main.scrollHeight<=main.clientHeight+1 && main.scrollWidth<=main.clientWidth+1 && visible.every(el=>{const r=el.getBoundingClientRect();const panel=el.closest('article');const p=panel?.getBoundingClientRect();return r.bottom<=bounds.bottom+1&&r.right<=bounds.right+1&&el.scrollWidth<=el.clientWidth+1&&(!p||el===panel||r.top>=p.top+8&&r.bottom<=p.bottom-8);});
+              if(!fitting){checks[`overflow_${theme.id}_${state.page}_${raceTab}`]=visible.filter(el=>{const r=el.getBoundingClientRect(),panel=el.closest('article'),p=panel?.getBoundingClientRect();return r.bottom>bounds.bottom+1||r.right>bounds.right+1||el.scrollWidth>el.clientWidth+1||p&&el!==panel&&(r.top<p.top+8||r.bottom>p.bottom-8);}).map(el=>el.id||el.className||el.tagName).join(',');}
+              return fitting;
+            }
+            function touchFits(){return [...document.querySelectorAll('button,a')].filter(el=>el.getClientRects().length>0).every(el=>el.getBoundingClientRect().height>=58);}
+            for (const page of ['vehicle','race','diagnostics','recordings']) {
               setPage(page);
-              fits = fits && document.documentElement.scrollWidth <= window.innerWidth;
+              fits=screenFits()&&fits;touch=touchFits()&&touch;
+              if(page==='race'){for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);fits=screenFits()&&fits;touch=touchFits()&&touch;}}
+              if(page==='diagnostics'){for(const tab of ['codes','readiness']){setDiagnosticTab(tab);document.getElementById('diagnostic-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.diagnosticPaging=document.getElementById('diagnostic-page').textContent.startsWith('2 /');}}
+              if(page==='recordings'){for(const tab of ['motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
             }
             checks[`palette_${theme.id}`]=!!colour && document.documentElement.dataset.theme===theme.id;
             checks[`layout_${theme.id}`]=fits;
+            checks[`touch_${theme.id}`]=touch;
           }
-          state.theme=before;state.themeOverride=originalOverride;showTheme();
+          render(liveData);state.theme=before;state.themeOverride=originalOverride;showTheme();
           checks.matrixFont=document.fonts.check('21px "Vehicle LCD Matrix"');
           checks.segmentFont=document.fonts.check('68px "Vehicle LCD Segments"');
+          setRecordingsTab('motion');setDiagnosticTab('codes');
           setSetting(__CATEGORY__);
+          setRaceTab(__RACE_TAB__);
           if (__THEME__) {state.themeOverride = true;state.theme = __THEME__;showTheme();document.getElementById('theme-save-status').textContent='Preview for this window · saved theme unchanged.';}
           setPage(__PAGE__);
+          document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);
+          checks.mainNavigation=document.querySelector('.main-nav [aria-current="page"]').dataset.page===state.page || state.page==='settings';
           return JSON.stringify(checks);
-        })()""".replace("__PAGE__", json.dumps(args.page)).replace("__THEME__", json.dumps(args.theme)).replace("__CATEGORY__", json.dumps(args.setting))
+        })()""".replace("__PAGE__", json.dumps(args.page)).replace("__THEME__", json.dumps(args.theme)).replace("__CATEGORY__", json.dumps(args.setting)).replace('__RACE_TAB__',json.dumps(args.race_tab))
+        if not args.check_ui:
+            source = "setPage("+json.dumps(args.page)+");setRaceTab("+json.dumps(args.race_tab)+");setSetting("+json.dumps(args.setting)+");"
+            if args.theme:
+                source += "state.themeOverride=true;state.theme="+json.dumps(args.theme)+";showTheme();"
+            source += "JSON.stringify({online:state.online});"
         view.evaluate_javascript(source, -1, None, None, None, inspected, None)
         return False
     def capture():
@@ -279,7 +359,9 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
                 result_code = 1
             if args.check_ui or args.check_return:
                 finish_check()
-        view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, saved, None)
+        def positioned(webview,result,*_):
+            view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, saved, None)
+        view.evaluate_javascript("setPage("+json.dumps(args.page)+");setRaceTab("+json.dumps(args.race_tab)+");setSetting("+json.dumps(args.setting)+");document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);",-1,None,None,None,positioned,None)
         return False
     GLib.timeout_add_seconds(5, ready)
 view.load_uri("http://127.0.0.1:7000")

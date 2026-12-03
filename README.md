@@ -3,17 +3,17 @@
 A wireless Android Auto head unit for the **Arduino UNO Q + Waveshare 10.1-inch
 DSI touchscreen**, with display-speaker audio and a separate Arduino App Lab
 **Vehicle Console** for OBD diagnostics, Bluetooth device setup and Modulino
-Movement recording.
+Movement recording and Race Monitor.
 
 LIVI runs projection; Vehicle Console runs alongside it. This repository pins
 the software and supplies the board configuration, installer and app packages.
 **Based on LIVI by Lasse Heitgres.**
 
 [Install](docs/setup.md) · [Vehicle Console](docs/vehicle-console.md) ·
-[Themes](docs/themes.md) · [OBD / internet / Cloud](docs/integrations.md) ·
+[Themes](docs/themes.md) · [Race Monitor](docs/race-monitor.md) · [OBD / internet / Cloud](docs/integrations.md) ·
 [Troubleshooting](docs/use-and-troubleshooting.md) · [Update / recovery](docs/maintenance.md)
 
-![Vehicle Console with its Renault LCD theme on the UNO Q](docs/screenshots/vehicle-console-theme-renault-lcd.png)
+![R.S. Monitor theme in Vehicle Console on the UNO Q](docs/screenshots/vehicle-console-rs-monitor.png)
 
 *Actual app screenshot from the UNO Q. Car readings remain blank until an OBD
 adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
@@ -25,11 +25,12 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | Landscape display and touch | Verified at 1280×800. |
 | Wireless Android Auto | Verified with a Pixel 7a; animation remains jerky. |
 | Display-speaker audio | Music verified with the included 16-bit PipeWire workaround. |
-| Vehicle Console | Five pages; opens from LIVI’s camera icon and returns to projection. |
+| Vehicle Console | Four fixed main screens plus header Settings; opens from LIVI’s camera icon and returns to projection. |
 | OBD setup and diagnostics | Guided pairing and standard fault-code/readiness support; real ELM327/car test pending. |
 | Bluetooth audio | Receiver pairing and output controls implemented; live wired routing checked, car A2DP test pending. |
 | Modulino Movement | Real MCU → RouterBridge samples, stationary calibration and CSV recording verified on the bench. |
-| Console themes | Renault LCD/Night, Arduino, Rally, Ice and two classic amber treatments. |
+| Race Monitor | Merged G forces, shift cue, estimated 0–100 / 0–60 / distance runs and manual laps; real car acceptance pending. |
+| Console themes | Eight presets, including original orange-on-black R.S. Monitor, Renault LCD/Night, Arduino, Rally and Ice. |
 | Phone internet | Bluetooth tethering verified alongside wireless projection. |
 | Arduino Cloud / GPS | Publisher prepared; credentials and a fresh location source still needed. |
 | Direct MCU CAN | Extension boundary prepared; hardware driver and vehicle map still needed. |
@@ -93,10 +94,10 @@ shows native recovery controls with an exit button.
 | Console page | Purpose |
 | --- | --- |
 | Vehicle | Fresh, vehicle-supported OBD values. |
-| G forces | Live motion, stationary calibration and recording. |
+| Race Monitor | Instruments, G forces with calibration/recording, Performance and manual Laps. |
 | Diagnostics | Standard stored/pending/permanent engine codes and readiness. |
-| Recordings | Export local motion sessions as CSV. |
-| Settings | OBD pairing, Bluetooth/wired audio, Modulino mounting and appearance. |
+| Recordings | Motion CSV exports and recent race results, with Previous/Next pages. |
+| Header Settings | OBD pairing, audio, Modulino mounting, appearance and race setup. |
 
 For OBD, plug the ELM327 into the car, turn ignition on and close competing
 phone apps. Open **Settings → OBD adapter → Search for devices**, choose the
@@ -107,9 +108,19 @@ For audio, open **Settings → Audio output**. Choose **Lineout playback** for t
 display speakers, **Headphones playback** for aux, or pair/connect an A2DP
 receiver and select its output. Start at a low volume.
 
-For colours, tap **Theme** or open **Settings → Appearance**. The Renault
-options use local matrix/segment fonts and an LCD/bezel treatment. Themes are
+The four large bottom buttons remain visible on every screen. Main screens
+fit the display without scrolling; longer lists use pages. Settings may scroll.
+
+For colours, tap **Theme** or open **Settings → Appearance**. The
+R.S. Monitor option uses orange-red matrix lettering, outlined bars, an inverse
+gear block and a dotted G-force grid on black. The other Renault options use
+local matrix/segment fonts and an LCD/bezel treatment. Themes are
 saved in the app; LIVI and Android Auto keep their own styling.
+
+Movement shows raw readings including gravity until stationary calibration
+succeeds. Race Monitor adds estimated 0–100 km/h / 0–60 mph and distance times;
+manual laps work without vehicle data. Phone GPS is not exposed by LIVI, so
+location and automatic-lap controls are absent. [Timing limits](docs/race-monitor.md).
 
 ## Project and maintenance
 

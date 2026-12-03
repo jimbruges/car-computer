@@ -1,6 +1,7 @@
 /* Appearance stays local to Vehicle Console; no LIVI or phone styling changes. */
 'use strict';
 const CONSOLE_THEMES = [
+  {id:'renaultsport',name:'R.S. Monitor',detail:'Orange pixel lettering · outlined bars · black display',swatch:['#090604','#ff651a','#ff651a']},
   {id:'renault-lcd',name:'Renault LCD',detail:'Orange backlight · dark segments · charcoal bezel',swatch:['#ec982d','#291b09','#222321']},
   {id:'renault-night',name:'Renault Night',detail:'Amber matrix · dim LCD · charcoal bezel',swatch:['#151309','#ed9c36','#222321']},
   {id:'arduino',name:'Arduino',detail:'Teal instruments · clean type · soft controls',swatch:['#09252c','#6de3df','#173941']},

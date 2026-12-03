@@ -1,7 +1,11 @@
 # Vehicle Console · Arduino App Lab
 
 Vehicle readings, standard OBD diagnostics, Modulino Movement recording,
-Bluetooth/audio setup and seven local themes alongside unmodified LIVI.
+Bluetooth/audio setup and eight local themes alongside unmodified LIVI.
+Race Monitor combines engine/G instruments with estimated speed/distance runs,
+an RPM shift cue and manual laps. G forces is inside Race Monitor. Four large
+main navigation buttons stay visible; main screens do not scroll. Settings
+can scroll and opens beside Theme in the header.
 The WebUI runs in Python; Movement sampling runs on the MCU via RouterBridge.
 
 Follow `docs/setup.md` in the repository for the complete base + App Lab
@@ -14,7 +18,7 @@ python3 ~/unoq-car-computer/scripts/configure-vehicle-app.py APP_DIR --autostart
 
 Tap LIVI’s camera icon to open it. Return to LIVI also works from native
 recovery controls if the backend fails. Settings includes OBD pairing, audio,
-Modulino mounting/calibration and appearance; hardware operations stay behind
+Modulino mounting/calibration, appearance and race setup; hardware operations stay behind
 the host’s private socket.
 
 The default package does not flash the MCU. The optional `--with-mcu` ZIP
@@ -25,3 +29,4 @@ Update an existing prepared Python-only import with
 `scripts/update-vehicle-app.py APP_DIR`. It preserves `data/` (recordings,
 mounting and theme); never include that directory in a shared app package.
 `docs/vehicle-console.md` documents device setup, firmware and extension contracts.
+See `docs/race-monitor.md` for timing limits and why there are no phone GPS controls.

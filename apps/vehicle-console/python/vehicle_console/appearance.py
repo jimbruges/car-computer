@@ -1,5 +1,5 @@
 """Allowlisted app appearances. IDs match the offline UI catalog in themes.js."""
-THEMES = frozenset({'renault-lcd', 'renault-night', 'arduino', 'rally', 'ice', 'dark', 'light'})
+THEMES = frozenset({'renaultsport', 'renault-lcd', 'renault-night', 'arduino', 'rally', 'ice', 'dark', 'light'})
 DEFAULT_THEME = 'renault-lcd'
 
 

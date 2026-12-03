@@ -3,7 +3,7 @@ import math
 import time
 
 UNITS = {"speedKph": "km/h", "rpm": "rpm", "coolantC": "°C", "iatC": "°C",
-         "ambientC": "°C", "throttlePct": "%", "fuelPct": "%", "batteryV": "V"}
+         "ambientC": "°C", "throttlePct": "%", "fuelPct": "%", "batteryV": "V", "gear": ""}
 PRIORITIES = {"mcu-can": 20, "bluetooth-obd": 10}
 
 
@@ -36,7 +36,7 @@ class Signals:
             if candidates:
                 _, source, value, observed = max(candidates)
                 result[name] = {"value": value, "unit": unit, "source": source,
-                                "age_ms": round((now - observed) * 1000), "fresh": True}
+                                "age_ms": round((now - observed) * 1000), "observed": observed, "fresh": True}
             else:
                 result[name] = {"value": None, "unit": unit, "source": None,
                                 "age_ms": None, "fresh": False}

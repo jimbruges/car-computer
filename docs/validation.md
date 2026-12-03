@@ -101,3 +101,61 @@ readings were supplied for the screenshots. Both portable App Lab ZIPs were
 rebuilt and checked for the theme catalog/fonts, valid ZIP contents and
 exclusion of local data/cache; only the optional variant includes MCU code.
 Python syntax, whitespace and local documentation links/anchors were checked.
+
+
+## Race Monitor, fixed screens and axis signs · December 3, 2026
+
+The live Modulino delivered roughly 88–90 Hz with no malformed batches; blank
+G values were caused by missing stationary calibration. The app now exposes
+mapped raw acceleration with an explicit gravity label before calibration.
+A fresh two-second calibration succeeded on the connected module and returned
+near-zero relative G. A newly completed calibration applies immediately to
+current samples. Independent axis sign inversions are accepted, while duplicate
+X/Y/Z assignments remain rejected; changing mounting clears calibration.
+
+Race Monitor combines Instruments, G forces, Performance and manual Laps.
+Timestamped speed supplies interpolated 0–100 km/h / 0–60 mph crossings and
+speed-integrated distance; calibrated acceleration supplies onset and peak G.
+Short-distance runs omit speed targets reached after the distance finish.
+Source loss, gaps, source changes and implausible jumps invalidate launches.
+Shift RPM defaults off and gear is displayed only for a decoded CAN signal.
+The existing ELM owner has a bounded fast-poll lease; no second connection is
+opened. The car/ELM327 is still absent, so accuracy and achievable sample rate
+have not been accepted on a vehicle.
+
+Four persistent large main buttons replace the earlier page row. Main views
+never scroll at 1280×800; Settings may. Diagnostics and recordings paginate.
+Actual WebKit checks exercised all eight themes, all main views and Race
+Monitor tabs, long lists, maximum displayed values and touch controls at least
+58 pixels high. The checks verify both viewport bounds and eight-pixel panel
+interior padding. This caught and corrected text crossing the Performance
+progress and lap-summary borders. Fixtures are confined to browser memory and
+never sent to the backend or included in screenshots.
+
+Thirty real Race Monitor navigation/render cycles passed with live samples.
+The user reported navigation working again after the update. The initial
+reported crash was not independently reproduced. A deliberate termination of
+the owned WebKit renderer showed native recovery with an enabled exit while
+the HTTP endpoint remained healthy. One screenshot process emitted
+`free(): corrupted unsorted chunks` during shutdown but exited successfully;
+the allocator warning's cause remains unconfirmed. Renderer errors now reach
+the launcher log and the native window can recover without the web process.
+
+Actual Start/Mark/Stop lap buttons saved a lap and showed last/best times;
+original race-history bytes were restored after this test. The updater
+preserved settings/recordings and refused active timing. Neither Linux nor
+MCU firmware was reflashed or rebooted. The phone GPS direction was verified
+in the pinned LIVI adapters: receiver-to-phone only. No GPS status/automatic
+lap controls remain in the console UI.
+
+The original R.S. Monitor reference informed orange-red pixel text on black,
+outlined bars, an inverse gear block and a dotted G plot. Touch layout is an
+adaptation to this larger screen, not an exact OEM pixel reproduction.
+Screenshots show the actual app and real Modulino values without car fixtures.
+
+The final full board suite ran 95 tests: 94 passed and the optional Cloud SDK
+test was skipped. Eighteen race/motion/polling contracts also passed on the Mac.
+Both Python-only and optional-MCU App Lab ZIPs were rebuilt and checked for
+race code, all eight themes, fonts and exclusion of data/cache. Documentation
+file links, Python syntax and whitespace passed. The normal backend, telemetry
+and native launcher were restored with the user's settings intact.
