@@ -11,27 +11,32 @@ const clickBuffers=new Map();
 function feedbackName(){return BUTTON_SOUNDS.find(sound=>sound.id===feedback.sound)?.name||'Off';}
 function clickBuffer(context,name){
   if(clickBuffers.has(name))return clickBuffers.get(name);
-  const rate=context.sampleRate,duration={soft:.028,lcd:.060,chime:.125}[name];
+  const rate=context.sampleRate,duration={soft:.065,lcd:.100,chime:.190}[name];
   if(!duration)return null;
   const buffer=context.createBuffer(1,Math.ceil(rate*duration),rate),data=buffer.getChannelData(0);
-  let seed=731;
+  let seed=731,peak=0;
   for(let i=0;i<data.length;i++){
     const t=i/rate;
     let value=0;
     if(name==='soft'){
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       const noise=seed/4294967296*2-1;
-      value=(.55*Math.sin(2*Math.PI*1100*t)+.45*noise)*Math.exp(-t*180);
+      // A rounded, tonal click survives the small display speakers; the old
+      // mostly-noise transient decayed before it became clearly audible.
+      value=(.9*Math.sin(2*Math.PI*1350*t)+.1*noise)*Math.exp(-t*24);
     }else if(name==='lcd'){
-      value=(Math.sin(2*Math.PI*1600*t)+.12*Math.sin(2*Math.PI*4800*t))*Math.exp(-t*35);
+      value=Math.sin(2*Math.PI*1600*t)+.12*Math.sin(2*Math.PI*4800*t);
     }else{
-      const local=t<.055?t:t-.070;
-      if(local>=0&&local<.055)value=Math.sin(2*Math.PI*(t<.055?1050:1400)*local)*Math.sin(Math.PI*local/.055);
+      const local=t<.080?t:t-.110;
+      if(local>=0&&local<.080)value=Math.sin(2*Math.PI*(t<.080?1050:1400)*local)*Math.min(1,local/.004,(.080-local)/.008);
     }
     // Rounded attack/release avoids an electrical pop at either endpoint.
     const envelope=Math.min(1,t/.002,(duration-t)/.004);
-    data[i]=value*envelope*.24;
+    data[i]=value*envelope;peak=Math.max(peak,Math.abs(data[i]));
   }
+  // Use the slider's full range: 100% approaches full digital level without
+  // clipping. No hidden per-sound attenuation or gain above full scale.
+  if(peak>0)for(let i=0;i<data.length;i++)data[i]*=.92/peak;
   clickBuffers.set(name,buffer);
   return buffer;
 }
@@ -43,7 +48,7 @@ async function playButtonSound(name=feedback.sound,volume=feedback.volume){
   try{
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)throw Error('Audio unavailable');
-    if(!clickAudio||clickAudio.state==='closed'){clickAudio=new Audio();clickBuffers.clear();}
+    if(!clickAudio||clickAudio.state==='closed'){clickAudio=new Audio({latencyHint:'interactive'});clickBuffers.clear();}
     const buffer=clickBuffer(clickAudio,name);if(!buffer)return false;
     if(clickAudio.state==='suspended')await clickAudio.resume();
     // Never queue old clicks after a delayed audio-device wake-up.
@@ -95,7 +100,7 @@ function initFeedback(){
     });container.append(button);
   });
   const slider=document.getElementById('sound-volume');
-  slider.addEventListener('input',()=>{feedbackEditing=true;document.getElementById('sound-volume-value').textContent=`${slider.value}%`;document.getElementById('sound-preview').disabled=feedback.sound==='off'||Number(slider.value)===0;});
+  slider.addEventListener('input',()=>{feedbackEditing=true;feedback.volume=Number(slider.value);document.getElementById('sound-volume-value').textContent=`${slider.value}%`;document.getElementById('sound-preview').disabled=feedback.sound==='off'||Number(slider.value)===0;});
   slider.addEventListener('change',()=>{feedbackEditing=false;playButtonSound(feedback.sound,Number(slider.value));saveFeedback({sound:feedback.sound,volume:Number(slider.value)});});
   document.getElementById('sound-preview').addEventListener('click',async()=>{
     const played=await playButtonSound(feedback.sound,Number(slider.value));

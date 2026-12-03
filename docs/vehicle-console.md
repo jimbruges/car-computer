@@ -135,6 +135,9 @@ Under **Appearance → Button sounds**, choose **Soft click**, **LCD beep** or
 separate **Button volume** slider and **Preview sound** button let you adjust
 it without changing music volume. Choices are saved on the board and survive
 app restarts and theme changes. Soft click at 25% is the initial setting.
+The three waveforms use the full button-volume range; 100% is near full
+digital level. Soft click is a rounded short pulse suited to the display's
+small speakers.
 
 Touch and keyboard button activation sound once, including dynamically added
 option pickers and PIN keys. Screen refreshes and disabled buttons stay silent.

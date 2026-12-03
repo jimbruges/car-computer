@@ -280,6 +280,10 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           soundSlider.value='45';soundSlider.dispatchEvent(new Event('input',{bubbles:true}));render(state.data);
           checks.soundDraftPersists=soundSlider.value==='45';feedbackEditing=false;render(state.data);
           checks.soundDraftRestored=soundSlider.value===savedSoundVolume;
+          const cachedBuffers=new Map(clickBuffers);clickBuffers.clear();
+          const soundContext={sampleRate:48000,createBuffer:(channels,length,rate)=>{const samples=new Float32Array(length);return {duration:length/rate,getChannelData:()=>samples};}};
+          checks.soundLevels=['soft','lcd','chime'].every(name=>{const buffer=clickBuffer(soundContext,name),samples=buffer.getChannelData(0);let peak=0,power=0;for(const sample of samples){if(!Number.isFinite(sample))return false;peak=Math.max(peak,Math.abs(sample));power+=sample*sample;}return peak>.91&&peak<.93&&Math.sqrt(power/samples.length)>.3&&buffer.duration<=.2&&samples[0]===0;});
+          clickBuffers.clear();cachedBuffers.forEach((buffer,name)=>clickBuffers.set(name,buffer));
           const pin = document.getElementById('obd-options').elements.pin;
           const originalPin = pin.value;
           pin.value = 'custom';pin.dispatchEvent(new Event('change'));

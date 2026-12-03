@@ -244,3 +244,27 @@ packages, Python/Bash syntax and documentation links were checked, and the
 normal native console/telemetry services were restored.
 PipeWire inspection during the final native preview confirmed the WebKit
 playback stream attached to the real Lineout sink, rather than Dummy Output.
+
+### Button loudness adjustment · December 3, 2026
+
+The user found the initial soft click inaudible and the beeps too quiet.
+The updated waveforms are normalized to a 0.92 peak instead of a hidden 0.24
+multiplier. Soft click now uses a 65 ms rounded tonal/noise pulse; LCD beep
+lasts 100 ms with sustained amplitude, and Twin chime uses two 80 ms notes
+within 190 ms. Rounded endpoints and one active source avoid clipping and
+overlapping gain. The button slider remains independent of speaker volume;
+its live value is also used when switching sound presets.
+
+Actual JavaScriptCore waveform checks at 44.1/48 kHz confirmed finite samples,
+0.92 peaks, zero start samples and RMS above 0.3 for all three. Relative RMS
+level increased approximately 12× for Soft click, 9× for LCD beep and 5× for
+Twin chime. These are waveform measurements, not perceived loudness claims.
+Live UNO Q WebKit checks confirmed previews, mute, preference persistence and
+one trusted button sound. PipeWire showed the browser stream at 100%, unmuted,
+on the real Lineout sink. All three revised sounds were played at full button
+volume for listening; the active trip ID was preserved during deployment.
+
+After the user's reboot, the onboard soundcard registered normally and the
+recovery service correctly skipped its DSP reset. Lineout retained 100% output
+volume. The revised UI helper checks minimum RMS and peak bounds so a future
+waveform edit cannot silently reintroduce the original low output level.
