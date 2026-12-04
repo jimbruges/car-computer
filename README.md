@@ -26,8 +26,9 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | Wireless Android Auto | Verified with a Pixel 7a; animation remains jerky. |
 | Display-speaker audio | Music verified with the included 16-bit PipeWire workaround. |
 | Vehicle Console | Four fixed main screens plus header Settings; opens from LIVI’s camera icon and returns to projection. |
-| OBD setup and diagnostics | Guided pairing and standard fault-code/readiness support; real ELM327/car test pending. |
-| Bluetooth audio | Receiver pairing and output controls implemented; live wired routing checked, car A2DP test pending. |
+| OBD setup and diagnostics | ELM327 connection and a diagnostic scan confirmed in the car. Five readings recovered from its log; automatic/custom instruments, offline code descriptions and guarded code clearing added. |
+| Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Recordings; timestamped CSV with gaps and source labels. |
+| Bluetooth audio | Car pairing confirmed; media connection failed. Reconnect handling improved, with real-output verification; another car test is needed. |
 | Modulino Movement | Real MCU → RouterBridge samples, stationary calibration and CSV recording verified on the bench. |
 | Race Monitor | Merged G forces, shift cue, estimated 0–100 / 0–60 / distance runs and manual laps; real car acceptance pending. |
 | Console themes | Eight presets, including original orange-on-black R.S. Monitor, Renault LCD/Night, Arduino, Rally and Ice. |
@@ -39,7 +40,7 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 coprocessor or LIVI Link; CarPlay is disabled under this project’s
 no-additional-hardware constraint.
 
-Checks were made on December 2–3, 2026, using a 4 GB UNO Q, Debian 13.2 and
+Checks were made on December 2–4, 2026, using a 4 GB UNO Q, Debian 13.2 and
 LIVI 10.6.0. [Validation](docs/validation.md) distinguishes board tests from
 features still awaiting the car or Cloud provisioning.
 

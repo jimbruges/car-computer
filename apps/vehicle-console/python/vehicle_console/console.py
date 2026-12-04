@@ -13,6 +13,8 @@ from .appearance import THEMES, DEFAULT_THEME, validate_theme
 from .race import RaceMonitor, validate_config
 from .trip import Trip
 from .feedback import saved_feedback, validate_feedback
+from .vehicle import layout, validate_layout
+from .vehicle_recording import VehicleRecorder
 
 
 class Console:
@@ -26,6 +28,10 @@ class Console:
         self.motion = Motion(settings.get("axes", [1, 2, 3]))
         self.signals = Signals()
         self.recorder = Recorder(self.directory)
+        self.vehicle_recorder = VehicleRecorder(self.directory)
+        self.obd_profile = None
+        self.obd_connected = False
+        self.vehicle_seen = set()
         self.race = RaceMonitor(self.directory, settings.get('race'), settings.get('race_gate'))
         self.trip = Trip()
         self.gps = None
@@ -42,6 +48,7 @@ class Console:
     def snapshot(self):
         with self.lock:
             self.recorder.tick()
+            self.vehicle_recorder.tick()
             motion = self.motion.snapshot()
             self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
             if self.recorder.active and not motion["fresh"]:
@@ -55,11 +62,25 @@ class Console:
                     "feedback": saved_feedback(self.settings),
                     "race": self.race.snapshot(self.signals.snapshot(), motion, self.gps),
                     "trip": self.trip.snapshot(),
+                    'vehicle': layout(self.settings, self.signals.snapshot(), self.obd_profile,
+                                      self.obd_connected, self.vehicle_seen),
+                    'vehicle_recording': {'active': self.vehicle_recorder.active,
+                                          'count': self.vehicle_recorder.count},
+                    'vehicle_runs': self.vehicle_recorder.runs(),
                     "recording": {"active": self.recorder.active, "count": self.recorder.count,
                                   "peak_g": self.recorder.peak}, "runs": self.recorder.runs()}
 
     def action(self, name, payload=None):
         payload = payload or {}
+        if name == 'code_description':
+            return self.host.request(name, payload)
+        if name in ('clear_prepare', 'clear_codes'):
+            if name == 'clear_prepare' and payload:
+                raise ValueError('Invalid clear-code request')
+            with self.lock:
+                if self.race.launch_status in ('armed','running') or self.race.lap:
+                    raise ValueError('Stop race timing before clearing fault codes')
+            return self.host.request(name, payload if name == 'clear_codes' else None)
         if name in ("device_scan", "device_pair", "device_confirm", "device_cancel", "obd_select",
                     "obd_reconnect", "audio_select", "audio_volume", "audio_test"):
             return self.host.request(name, payload)
@@ -76,6 +97,16 @@ class Console:
                     raise ValueError('Invalid trip reset request')
                 self.trip.reset()
                 return {'ok': True, 'trip_id': self.trip.id}
+            elif name == 'vehicle_layout':
+                self.settings['vehicle'] = validate_layout(payload)
+                self._save_settings()
+            elif name in ('vehicle_record_start','vehicle_record_stop'):
+                if payload:
+                    raise ValueError('Invalid vehicle recording request')
+                if name == 'vehicle_record_start':
+                    self.vehicle_recorder.start(self.signals.snapshot())
+                else:
+                    self.vehicle_recorder.stop()
             elif name.startswith('race_'):
                 if name == 'race_view':
                     if set(payload) != {'active'} or type(payload['active']) is not bool:
@@ -146,6 +177,10 @@ class Console:
         with self.lock:
             return self.recorder.export(identifier)
 
+    def export_vehicle(self, identifier):
+        with self.lock:
+            return self.vehicle_recorder.export(identifier)
+
     def _host_loop(self):
         next_livi, next_lease = 0., 0.
         while not self.stop_event.is_set():
@@ -163,7 +198,10 @@ class Console:
                     if identity != self.obd_identity:
                         self.signals.values = {k: v for k, v in self.signals.values.items() if k[1] != "bluetooth-obd"}
                         self.obd_identity = identity
+                        self.vehicle_seen.clear()
                     ingest_obd(self.signals, data.get("snapshot"))
+                    self.obd_profile = (data.get('snapshot') or {}).get('obd_profile')
+                    self.obd_connected = (data.get('snapshot') or {}).get('obd_connected') is True
                     self.gps = gps_fix(data.get('snapshot'))
                     self.diagnostics = data.get("diagnostics", {"status": "unavailable", "report": None})
                     self.errors["host"] = None
@@ -171,6 +209,7 @@ class Console:
             except (OSError, ValueError, KeyError, TypeError):
                 with self.lock:
                     self.errors["host"] = "Vehicle service unavailable; readings expire automatically"
+                    self.obd_connected = False
                     self.device_settings = {"available": False}
             if time.monotonic() >= next_livi:
                 try:
@@ -249,6 +288,8 @@ class Console:
             with self.lock:
                 try:
                     signals = self.signals.snapshot()
+                    self.vehicle_seen.update(name for name, s in signals.items() if s.get('fresh') and s.get('source') == 'mcu-can')
+                    self.vehicle_recorder.add(signals)
                     self.trip.signals(signals)
                     self.race.tick(signals, self.gps)
                 except (ValueError, OSError):
@@ -265,3 +306,4 @@ class Console:
             if self.race.launch_status in ('armed','running'): self.race.cancel()
             self.race.stop_laps()
             self.recorder.close()
+            self.vehicle_recorder.close()

@@ -410,3 +410,37 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 #sound-preview{align-self:flex-start;min-width:230px}
 :root[data-theme="renaultsport"] .sound-options button,:root[data-theme="renaultsport"] #sound-preview{font-size:25px}
 @media(max-width:900px){.sound-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Vehicle discovery and controls keep the six instruments within one screen. */
+.vehicle-head>div{flex:1;min-width:0}.vehicle-head button{min-width:174px;font-size:19px}
+.vehicle-head .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.vehicle-metrics[data-count="1"],.vehicle-metrics[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.vehicle-metrics[data-count="3"]{grid-template-rows:minmax(0,1fr)}
+.vehicle-metrics .empty-state{grid-column:1/-1}
+.vehicle-slots{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%;margin:18px 0}
+#vehicle-layout{flex-direction:column}.vehicle-modes button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.capability-row{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:16px}
+.capability-row strong{font-size:15px;text-align:right;color:var(--muted)}
+.code-choice{width:100%;height:100%;min-height:64px;text-align:left;padding:0;border:0;background:transparent;color:var(--ink);font-size:24px;line-height:1.1}
+.code-choice small{color:var(--muted)}.code-choice:active{background:var(--ink);color:var(--bg)}
+.code-reference{display:flex;flex-direction:column;gap:12px;padding:16px 20px;overflow:hidden}
+.code-reference .section-head{flex:0 0 auto;align-items:flex-start;gap:12px}.code-reference h2{font-size:20px;line-height:1.2;margin:0;flex:1;min-width:0}
+.code-reference .section-head button{flex-shrink:0;min-width:180px;font-size:18px}
+#code-detail-text{flex:1;min-height:0;margin:0;font-size:22px;line-height:1.35}
+.code-reference small{font-size:14px;line-height:1.2;margin:0}
+#diagnostics .section-head>div{flex:1;min-width:0}#diagnostics>.section-head button{min-width:170px;font-size:18px}
+#scan-status{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme="renaultsport"] .vehicle-head h2{font-size:23px}
+:root[data-theme="renaultsport"] .vehicle-head .note{font-size:18px;line-height:1.1}
+:root[data-theme="renaultsport"] .vehicle-head button{font-size:24px}
+:root[data-theme="renaultsport"] .code-choice{font-size:28px}
+:root[data-theme="renaultsport"] #code-detail-text{font-size:25px;line-height:1.25}
+:root[data-theme="renaultsport"] .code-reference h2{font-size:23px}
+:root[data-theme="renaultsport"] .code-reference small{font-size:18px}
+:root[data-theme="renaultsport"] #diagnostics>.section-head button{font-size:24px}
+:root[data-theme="renaultsport"] #scan-status{font-size:18px}
+.vehicle-metrics article{gap:2px;padding:10px 16px}
+.vehicle-metrics .reading{font-size:56px!important}
+:root[data-theme="renaultsport"] .vehicle-metrics .reading{font-size:58px!important}
+:root[data-theme="renaultsport"] .vehicle-metrics h2{font-size:21px}
+:root[data-theme="renaultsport"] .vehicle-metrics .trip-summary{font-size:16px}

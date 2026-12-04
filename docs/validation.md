@@ -268,3 +268,51 @@ After the user's reboot, the onboard soundcard registered normally and the
 recovery service correctly skipped its DSP reset. Lineout retained 100% output
 volume. The revised UI helper checks minimum RMS and peak bounds so a future
 waveform edit cannot silently reintroduce the original low output level.
+
+## Car capabilities, vehicle logs and diagnostics · December 4, 2026
+
+The user confirmed an ELM327 connection and working diagnostic scan in the car.
+The retained host SQLite history contains 363 connected snapshots from
+08:42:18 to 08:50:40 UTC. Five fields have successful observations: speed
+(0 km/h throughout the retained segment), RPM (676–1335), coolant (84–99 °C),
+intake air (48–63 °C) and throttle (11.37–11.76%). Fuel level, ECU voltage and
+ambient temperature have none. The old service reported five implemented
+supported telemetry PIDs but did not retain the full ECU support masks or
+diagnostic code values. Absence of a value is not classified as unsupported.
+These records do not validate driving-speed or race-timing accuracy.
+
+The new host migrated actual observation evidence without introducing live
+values, and persists future support masks, response status and completed scans.
+Vehicle now chooses automatic/custom instruments; OBD/CAN sessions have
+deduplicated CSV observations, gap rows, retention/time limits and restart
+markers. Diagnostics use a pinned, bundled CC0 OBDex database. Reference lookup
+for P0300 completed through the real WebUI action and private host socket while
+the car was disconnected. The old rebooted scan cannot be recovered; new scans
+are persisted. Code-clear tests used a fake ELM only. Nothing was cleared on
+the actual vehicle.
+
+The complete board suite ran 129 tests: 128 passed, one optional Cloud SDK
+test skipped. New contracts cover capability migration/support changes,
+instrument validation and persistence, decoded CSV freshness/limits/recovery,
+saved scans, one-use clear confirmation, parked/engine-off checks, malformed
+acknowledgements and target-scoped Bluetooth media setup. Local JavaScriptCore
+accepted all seven asset scripts. Live WebKit passed 91 checks across all eight
+themes after correcting compact Renault instrument spacing; main screens and
+paged code descriptions fit, visible touch controls meet the 58 px minimum,
+layout edits survive refresh, discard restores saved choices and Return to
+LIVI works. The actual five-field dashboard and settings screenshots were
+refreshed without fabricated values. The updater preserved settings, recordings
+and host history; no MCU firmware, display or audio DSP was reset.
+
+The user also confirmed car Bluetooth pairing but failed media connection.
+My_Radiosat advertises A2DP, and both PipeWire/BlueZ audio roles and codecs are
+installed. The Bluetooth journal records service discovery I/O failure, AVDTP
+connection failure (`Function not implemented`) and a busy A2DP profile. This
+does not establish one definitive root cause. The app now keeps its scoped
+agent active through reconnect/profile negotiation, retries a busy media
+profile once, requires a real output before success, selects that output and
+retries a saved offline receiver every 30 seconds. No default phone agent is
+replaced. The stereo is not nearby, so successful car media playback and
+concurrent projection/OBD/A2DP remain pending. Real Mode 04 clearing also needs
+explicit user confirmation in the car; readiness/permanent-code behavior was
+not exercised on the vehicle.

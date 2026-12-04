@@ -6,10 +6,11 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from .elm import ELM
+from .elm import ELM, PIDS
 from .state import State, load_config, read_gps
 from .console_host import ConsoleHost
 from .polling import PollSchedule
+from .capabilities import Capabilities
 
 
 def push(url, telemetry):
@@ -27,6 +28,8 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = load_config(args.config)
     state = State(config["state_dir"], config["history_rows"])
+    capabilities = Capabilities(state.directory, state.db)
+    capabilities.select(config['obd_address'])
     console = ConsoleHost(args.config)
     if config.get("console_socket"):
         console.start(config["console_socket"])
@@ -49,16 +52,21 @@ def main():
                     elm.close()
                     elm = None
                 config.update(obd_address=address, obd_channel=channel)
+                capabilities.select(address)
                 state.values.clear()
                 with console.lock:
                     console.pending = False
-                    console.diagnostics = {"status": "idle", "report": None}
+                    console.clear_confirmation = None
                     console.latest = None
                 retry_at, selection_revision = 0, revision
             if config["obd_address"] and elm is None and time.monotonic() >= retry_at:
                 try:
                     elm = ELM(config["obd_address"], config["obd_channel"], config["obd_timeout_seconds"])
-                    logging.info("ELM327 connected; %d supported telemetry PIDs", len(elm.pids))
+                    state.values.clear()
+                    capabilities.connected(elm.supported_pids)
+                    logging.info("ELM327 connected; telemetry=%s; supported Mode 01 PIDs=%s",
+                                 ','.join(PIDS[pid][0] for pid in elm.pids),
+                                 ','.join(f'{pid:02X}' for pid in sorted(elm.supported_pids)))
                 except (OSError, ValueError, AttributeError) as error:
                     logging.warning("ELM327 connection failed: %s", error)
                     console.devices.obd_status(False, "Adapter connection failed; check ignition, range, PIN and RFCOMM channel. Retrying automatically.")
@@ -72,6 +80,7 @@ def main():
                         if not running:
                             break
                         reading = elm.read(pid)
+                        capabilities.reading(pid, bool(reading))
                         if reading:
                             state.update(*reading)
                 except (OSError, ValueError) as error:
@@ -83,6 +92,7 @@ def main():
             gps = read_gps(config["gps_file"], config["stale_seconds"])
             snapshot = state.snapshot(config["stale_seconds"], elm is not None, gps)
             snapshot["obd_address"] = config["obd_address"]
+            snapshot['obd_profile'] = capabilities.snapshot()
             console.publish(snapshot)
             state.save(snapshot)
             try:
@@ -103,6 +113,7 @@ def main():
         if elm:
             elm.close()
         state.close()
+        capabilities.save()
 
 
 if __name__ == "__main__":

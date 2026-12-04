@@ -1,6 +1,7 @@
 # Vehicle Console · Arduino App Lab
 
-Vehicle readings, standard OBD diagnostics, Modulino Movement recording,
+Automatic/custom vehicle readings, saved OBD diagnostics with an offline code
+reference and confirmed code clearing, OBD/CAN CSV logs, Modulino Movement recording,
 Bluetooth/audio setup and eight local themes alongside unmodified LIVI.
 Race Monitor combines engine/G instruments with estimated speed/distance runs,
 an RPM shift cue and manual laps. G forces is inside Race Monitor. Four large

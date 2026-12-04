@@ -1,6 +1,7 @@
-"""Bluetooth Classic ELM327, restricted to current data and read-only diagnostics.
+"""Bluetooth Classic ELM327, restricted to current data and standard diagnostics.
 
-No DTC clearing, ECU coding, actuator control, or raw CAN transmission API.
+Code clearing has a separate guarded entry point in the single polling owner.
+No ECU coding, actuator control, or raw CAN transmission API.
 ATH0/ATS0 make expected responses headerless; reject malformed or conflicting
 ECU replies instead of inventing a reading.
 """
@@ -67,6 +68,7 @@ class ELM:
                     break
                 available |= supported(self.command(f"01{base:02X}"), base)
             self.pids = sorted(set(PIDS) & available)
+            self.supported_pids = available
             if not self.pids:
                 raise ValueError("Vehicle exposes none of the configured Mode 01 PIDs")
         except BaseException:
@@ -77,6 +79,13 @@ class ELM:
         if not (cmd in ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATDPN", "03", "07", "0A")
                 or re.fullmatch(r"01[0-9A-F]{2}", cmd)):
             raise ValueError("Only ELM initialization, current data and read-only diagnostics are allowed")
+        return self._exchange(cmd)
+
+    def clear_codes(self):
+        """Only called after the polling owner validates a one-use confirmation."""
+        return self._exchange('04')
+
+    def _exchange(self, cmd):
         self.sock.sendall((cmd + "\r").encode("ascii"))
         reply = bytearray()
         deadline = time.monotonic() + self.timeout

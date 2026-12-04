@@ -68,6 +68,18 @@ web.expose_api("GET", "/api/session", session)
 web.expose_api("GET", "/api/state", console.snapshot)
 web.expose_api("POST", "/api/actions/{name}", do_action)
 web.expose_api("GET", "/api/recordings/{identifier}.csv", download)
+
+
+def download_vehicle(identifier: str):
+    try:
+        content = console.export_vehicle(identifier)
+    except ValueError as error:
+        return JSONResponse({'error': str(error)}, status_code=404)
+    return Response(content, media_type='text/csv', headers={
+        'Content-Disposition': f'attachment; filename="vehicle-{identifier}.csv"'})
+
+
+web.expose_api('GET', '/api/vehicle-recordings/{identifier}.csv', download_vehicle)
 console.start(Bridge, can_enabled=os.environ.get("VEHICLE_CAN_ENABLED") == "1")
 atexit.register(console.close)
 print("Vehicle Console ready on port 7000. Missing sensors display as unavailable.")

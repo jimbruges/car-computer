@@ -1,8 +1,9 @@
-"""Read-only standard OBD diagnostics. No clear-code or ECU write operations."""
+"""Standard OBD scans and an explicitly guarded Mode 04 acknowledgement."""
 import re
 import time
 
 from .elm import payloads
+from .dtc import describe
 
 KINDS = {"stored": "03", "pending": "07", "permanent": "0A"}
 
@@ -71,6 +72,8 @@ def decode_codes(reply, mode, can):
             pair = payload[offset:offset + 2]
             if pair != b"\0\0":
                 codes.add(dtc_code(pair))
+    if len(codes) > 128:
+        raise ValueError('Diagnostic response exceeds the supported code count')
     return sorted(codes)
 
 
@@ -110,4 +113,14 @@ def scan(elm):
             result["codes"][name] = {"status": "ok", "values": decode_codes(elm.command(mode), mode, can)}
         except ValueError:
             result["codes"][name] = {"status": "unavailable", "values": None}
+    # Keep detailed reference text out of the frequently-polled socket snapshot.
+    result['descriptions'] = {code: describe(code)['title'] for codes in result['codes'].values()
+                              for code in (codes.get('values') or [])}
     return result
+
+
+def clear(elm):
+    replies = messages(elm.clear_codes(), 0x44)
+    if any(any(data[1:]) for data in replies):
+        raise ValueError('Invalid clear-code acknowledgement; rescan to check the outcome')
+    return {'acknowledged_at': time.time()}

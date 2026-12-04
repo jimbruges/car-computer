@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark light"><title>UNO Q · Vehicle Console</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="app.js"></script>
+  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="vehicle.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="app.js"></script>
 </head>
 <body data-page="vehicle">
   <header>
@@ -14,14 +14,8 @@
   <main>
     <p id="connection" class="status connection-status" role="status">Connecting to vehicle service…</p>
     <section id="vehicle" class="screen" aria-label="Vehicle readings">
-      <div class="metrics vehicle-metrics">
-        <article><h2>Speed</h2><p class="reading" data-signal="speedKph">--</p><span>km/h</span><small data-source="speedKph">Unavailable</small><div class="trip-graph" data-trip-graph="speedKph" aria-label="Trip summary"><span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><small class="trip-summary" data-trip-summary="speedKph">No trip samples</small></article>
-        <article><h2>Engine</h2><p class="reading" data-signal="rpm">--</p><span>rpm</span><small data-source="rpm">Unavailable</small><div class="trip-graph" data-trip-graph="rpm" aria-label="Trip summary"><span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><small class="trip-summary" data-trip-summary="rpm">No trip samples</small></article>
-        <article><h2>Coolant</h2><p class="reading" data-signal="coolantC">--</p><span>°C</span><small data-source="coolantC">Unavailable</small><div class="trip-graph" data-trip-graph="coolantC" aria-label="Trip summary"><span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><small class="trip-summary" data-trip-summary="coolantC">No trip samples</small></article>
-        <article><h2>Battery</h2><p class="reading" data-signal="batteryV">--</p><span>V</span><small data-source="batteryV">Unavailable</small><div class="trip-graph" data-trip-graph="batteryV" aria-label="Trip summary"><span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><small class="trip-summary" data-trip-summary="batteryV">No trip samples</small></article>
-        <article><h2>Fuel</h2><p class="reading" data-signal="fuelPct">--</p><span>%</span><small data-source="fuelPct">Unavailable</small><div class="trip-graph" data-trip-graph="fuelPct" aria-label="Trip summary"><span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><small class="trip-summary" data-trip-summary="fuelPct">No trip samples</small></article>
-        <article><h2>Throttle</h2><p class="reading" data-signal="throttlePct">--</p><span>%</span><small data-source="throttlePct">Unavailable</small><div class="trip-graph" data-trip-graph="throttlePct" aria-label="Trip summary"><span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><small class="trip-summary" data-trip-summary="throttlePct">No trip samples</small></article>
-      </div>
+      <div class="section-head vehicle-head"><div><h2 id="vehicle-layout-status">Vehicle instruments</h2><p id="vehicle-data-status" class="note">Waiting for car capabilities…</p></div><button id="vehicle-configure">Choose readings</button><button id="vehicle-record" data-action="vehicle_record_start">Record vehicle</button></div>
+      <div id="vehicle-cards" class="metrics vehicle-metrics"><p class="empty-state">Connect the car to discover its readings.</p></div>
       <p class="note screen-note">Trip: dotted = average · solid marker = peak / minimum</p>
     </section>
     <section id="race" class="screen" hidden aria-label="Race Monitor">
@@ -65,17 +59,19 @@
       </div>
     </section>
     <section id="diagnostics" class="screen" hidden aria-label="Fault diagnostics">
-      <div class="section-head"><div><h2>Engine / emissions</h2><p id="scan-status" class="note">No diagnostic scan yet</p></div><button data-action="scan" id="scan">Read fault codes</button></div>
+      <div class="section-head"><div><h2>Engine / emissions</h2><p id="scan-status" class="note">No diagnostic scan yet</p></div><button data-action="scan" id="scan">Read fault codes</button><button id="clear-open">Clear codes…</button></div>
       <div class="diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" class="reading compact">--</p></article></div>
       <nav class="tabs" aria-label="Diagnostics views"><button data-diagnostic-tab="codes" aria-current="page">Fault codes</button><button data-diagnostic-tab="readiness">Emissions readiness</button></nav>
       <div id="diagnostic-codes" class="diagnostic-panel codes"><article><h2>Stored</h2><ul id="codes-stored"><li>Not scanned</li></ul></article><article><h2>Pending</h2><ul id="codes-pending"><li>Not scanned</li></ul></article><article><h2>Permanent</h2><ul id="codes-permanent"><li>Not scanned</li></ul></article></div>
       <div id="diagnostic-readiness" class="diagnostic-panel readiness" hidden></div>
+      <article id="diagnostic-detail" class="diagnostic-panel code-reference" hidden><div class="section-head"><h2 id="code-detail-title">Code details</h2><button id="code-detail-back">Back to codes</button></div><p id="code-detail-text"></p><small id="code-detail-source"></small><small class="note">Reference meaning, not a diagnosis of the failed part.</small></article>
       <div class="pager"><button id="diagnostic-prev">← Previous</button><span id="diagnostic-page">1 / 1</span><button id="diagnostic-next">Next →</button></div>
     </section>
     <section id="recordings" class="screen" hidden aria-label="Saved recordings and results">
-      <nav class="tabs" aria-label="Recording types"><button data-recordings-tab="motion" aria-current="page">Motion logs</button><button data-recordings-tab="race">Race results</button></nav>
-      <div class="section-head"><p id="record-status" class="note">No active recording</p><button data-action="record_stop">Stop recording</button></div>
-      <div id="runs" class="saved-list"><p class="note">No recordings yet.</p></div><div id="race-results" class="saved-list" hidden></div>
+      <nav class="tabs" aria-label="Recording types"><button data-recordings-tab="vehicle" aria-current="page">Vehicle / OBD</button><button data-recordings-tab="motion">Motion logs</button><button data-recordings-tab="race">Race results</button></nav>
+      <div id="motion-log-controls" class="section-head" hidden><p id="record-status" class="note">No active recording</p><button data-action="record_stop">Stop recording</button></div>
+      <div id="vehicle-log-controls" class="section-head"><p id="vehicle-record-status" class="note">No active vehicle recording</p><button id="vehicle-record-saved" data-action="vehicle_record_start">Record vehicle</button></div>
+      <div id="vehicle-runs" class="saved-list"><p class="note">No vehicle logs yet.</p></div><div id="runs" class="saved-list" hidden><p class="note">No recordings yet.</p></div><div id="race-results" class="saved-list" hidden></div>
       <div class="pager"><button id="recordings-prev">← Previous</button><span id="recordings-page">1 / 1</span><button id="recordings-next">Next →</button></div>
     </section>
     <section id="settings" hidden aria-label="Device settings">
@@ -83,7 +79,7 @@
         <button data-setting="obd" aria-current="page">OBD adapter</button>
         <button data-setting="audio">Audio output</button>
         <button data-setting="sensor">Modulino</button>
-        <button data-setting="appearance">Appearance</button><button data-setting="race">Race setup</button>
+        <button data-setting="vehicle">Vehicle readings</button><button data-setting="appearance">Appearance</button><button data-setting="race">Race setup</button>
       </nav>
       <p id="device-job" class="status" role="status">Choose a category to set up your devices.</p>
       <div id="pairing-confirm" class="pairing-prompt" hidden>
@@ -102,6 +98,16 @@
           <article><h2>Nearby / paired devices</h2><p class="note bluetooth-status">Checking Bluetooth…</p><div id="obd-devices" class="device-list"><p class="note">Search to find your adapter.</p></div></article>
         </div>
       </div>
+      <div id="settings-vehicle" data-setting-panel="vehicle" hidden>
+        <div class="settings-grid">
+          <article><h2>Vehicle instruments</h2><p class="note">Automatic uses readings advertised or previously observed on the last vehicle connected to this adapter. Custom lets you choose up to six instruments and their order.</p>
+            <form id="vehicle-layout"><div class="actions vehicle-modes"><button type="button" data-vehicle-mode="auto" aria-pressed="true">Automatic</button><button type="button" data-vehicle-mode="custom" aria-pressed="false">Custom</button></div>
+              <div class="vehicle-slots"><label>Slot 1<select name="slot1"></select></label><label>Slot 2<select name="slot2"></select></label><label>Slot 3<select name="slot3"></select></label><label>Slot 4<select name="slot4"></select></label><label>Slot 5<select name="slot5"></select></label><label>Slot 6<select name="slot6"></select></label></div>
+              <div class="actions"><button type="submit">Save layout</button><button type="button" id="vehicle-layout-cancel">Discard edits</button></div></form><p id="vehicle-layout-note" class="note">Saved on this board.</p>
+          </article>
+          <article><h2>What the car provides</h2><p id="vehicle-capability-status" class="note">No car history yet.</p><div id="vehicle-capabilities" class="capability-list"></div><p class="note">The adapter can move between cars. This list describes its last vehicle; support is checked again on connection. Unobserved does not mean unsupported.</p></article>
+        </div>
+      </div>
       <div id="settings-audio" data-setting-panel="audio" hidden>
         <div class="settings-grid">
           <article><h2>Where audio plays</h2><p id="audio-status" class="status">Checking audio outputs…</p>
@@ -109,9 +115,9 @@
             <p class="note">Lineout: display speakers. Headphones: stereo aux jack. A Bluetooth receiver must support A2DP media playback.</p>
             <label class="volume-control">Output volume <output id="audio-volume-value">--</output><input id="audio-volume" type="range" min="0" max="100" step="5" value="25"></label>
             <div class="actions"><button id="audio-test">Play test tone</button></div>
-            <p class="note">Output selection is saved in LIVI and takes effect immediately. If a saved Bluetooth output is offline, reconnect it below or select a wired output.</p>
+            <p class="note">Output selection is saved in LIVI and takes effect immediately. A saved Bluetooth output retries connection every 30 seconds while selected. Choose a wired output to stop those retries.</p>
           </article>
-          <article><h2>Bluetooth audio receiver</h2><p class="note">Put the car stereo or speaker in pairing mode, then search. Disconnect it from another phone if it is busy.</p>
+          <article><h2>Bluetooth audio receiver</h2><p class="note">Put the stereo in pairing mode and search. On the stereo, select the UNO Q as the Bluetooth music player and disconnect another phone. Pairing and media connection are separate steps.</p>
             <div class="actions"><button data-device-scan>Search for devices</button><button data-device-cancel hidden>Cancel</button></div>
             <label>Receiver PIN<select id="audio-pin"><option>0000</option><option>1234</option><option value="custom">Other PIN…</option></select></label>
             <p class="note bluetooth-status">Checking Bluetooth…</p><div id="audio-devices" class="device-list"><p class="note">Search to find an audio receiver.</p></div>
@@ -152,6 +158,7 @@
   </main>
   <footer><span id="footer-sources">OBD -- / MCU --</span><span id="footer-mode">LOCAL DATA</span></footer>
   <nav class="main-nav" aria-label="Main screens"><button data-page="vehicle" aria-current="page">Vehicle</button><button data-page="race">Race Monitor</button><button data-page="diagnostics">Diagnostics</button><button data-page="recordings">Recordings</button></nav>
+  <div id="clear-dialog" class="pin-modal trip-modal" hidden role="dialog" aria-modal="true" aria-labelledby="clear-title"><article><h2 id="clear-title">Clear engine / emissions codes?</h2><p>This also erases freeze-frame information and resets emissions readiness. It does not fix the fault. Permanent codes cannot be erased by this command.</p><p class="note">Park with ignition on and engine off. Read codes on this connection first. Confirmation expires after 30 seconds.</p><div class="actions"><button id="clear-confirm">Clear codes</button><button id="clear-cancel">Keep codes</button></div></article></div>
   <div id="toast" role="alert" hidden></div>
   <div id="trip-dialog" class="pin-modal trip-modal" role="dialog" aria-modal="true" aria-labelledby="trip-title" hidden>
     <article><h2 id="trip-title">Reset trip?</h2><p>Start a new average and peak session for Vehicle and G forces.</p><p class="note">Calibration, recordings and race timers keep running.</p><div class="actions"><button id="trip-confirm">Reset trip</button><button id="trip-cancel">Keep trip</button></div></article>

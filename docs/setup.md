@@ -148,10 +148,15 @@ screen, native recovery/exit controls remain available if the backend fails.
 | --- | --- |
 | OBD adapter | Power the ELM327 in the car with ignition on; search, pair and select. PIN `1234` or `0000` is common. |
 | Audio output | Select Lineout for speakers, Headphones for aux, or pair/connect an A2DP receiver. |
+| Vehicle readings | Automatic selects available instruments; Custom saves up to six readings in your chosen order. |
 | Modulino | Once firmware is installed, choose mounting axes, save and calibrate at rest. |
 | Appearance | Choose Renault LCD/Night, Arduino, Rally, Ice or the classic amber themes. |
 
-OBD and car Bluetooth audio still need real vehicle acceptance testing.
+An ELM327 connection and diagnostic scan were confirmed in the car. Bluetooth
+audio paired but failed media connection; the revised connection handling still
+needs another car test. Start exportable logs with **Vehicle → Record vehicle**,
+and tap a diagnostic code for its offline description. Code clearing is a
+separate confirmed operation while parked with engine off and ignition on.
 [Device setup](vehicle-console.md#device-settings) explains status and retries.
 Settings opens from the header beside Theme. **Settings → Race setup** holds
 shift RPM and distance targets; [the timing guide](race-monitor.md) explains its sources.

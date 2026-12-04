@@ -92,16 +92,50 @@ disables telemetry from it without removing its Bluetooth pairing.
 
 This driver supports Bluetooth Classic SPP/RFCOMM ELM327. BLE-only variants
 need a different transport. Projection phones stay managed by LIVI and are
-excluded from these lists. Adapter/ECU pairing is still awaiting a powered
-ELM327 in the car; discovery alone is not a vehicle-connection test.
+excluded from these lists. The user confirmed an actual ELM327 connection and
+diagnostic scan in the car on December 4, 2026.
+
+### Available readings and instrument layout
+
+![Actual car capability and layout settings](screenshots/vehicle-console-settings-vehicle.png)
+
+**Vehicle → Choose readings**, or **Settings → Vehicle readings**, opens the
+layout controls. **Automatic** chooses up to six readings from advertised PID
+support, confirmed car history and decoded CAN observations. **Custom** lets
+you choose/order one to six readings; an empty slot removes an instrument.
+Choose **Save layout** to apply edits. Instruments keep their positions during
+temporary dropouts; expired values show `--`, never cached values as live data.
+Intake and ambient temperatures participate in the same trip statistics as
+coolant. Gear can be selected when a future CAN source supplies it.
+
+The capability list distinguishes **Not supported**, **Not observed**,
+**No valid response**, previously observed and live readings. The older host
+logged successful values but not ECU support masks; those logs are migrated
+as observation evidence only. New connections persist the advertised masks
+and valid/failed response status. The profile describes the last vehicle on
+the selected adapter, which is not a VIN. A different advertised mask replaces
+the old evidence. Vehicles with identical masks cannot be distinguished.
+
+The retained December 4 car log contains speed, RPM, coolant, intake air and
+throttle. Fuel level, ECU voltage and ambient temperature have no successful
+observations in it. Absence in that older log does not prove an unsupported PID.
+Only these five confirmed readings populate the automatic layout until a new
+ECU support check or CAN source supplies further evidence.
+The bridge currently decodes eight Mode 01 metrics: speed, RPM, coolant, intake
+and ambient temperature, throttle, fuel level and ECU voltage. The saved full
+support mask can contain further PIDs; they need decoders before becoming
+instruments. Future decoded CAN can also supply gear.
 
 ### Audio output
 
 ![Actual audio settings view](screenshots/vehicle-console-settings-audio.png)
 
 Put the car stereo/speaker in pairing mode, search in **Settings → Audio
-output**, then **Pair** or **Connect**. Choose its live output and press **Use
-output**. A receiver must offer **A2DP media playback**; hands-free-only
+output**, then **Pair** or **Connect & use**. On the stereo, select the UNO Q as
+its Bluetooth music player and disconnect any other phone using media playback.
+Successful media connection is verified by a real PipeWire output, then selected
+for LIVI and the app. **Use output** also selects another live output manually.
+A receiver must offer **A2DP media playback**; hands-free-only
 receivers are insufficient.
 
 | Output | Route |
@@ -115,8 +149,14 @@ An explicit choice also sets the PipeWire default. Adjust volume and optionally
 play a two-second tone. The existing 16-bit speaker fix is preserved.
 
 Offline outputs are labelled; reconnect the receiver or choose a wired output.
-Bluetooth receiver reconnection is manual in this version. Real car audio,
-call/microphone routing and simultaneous projection/OBD/A2DP still need testing.
+A saved Bluetooth output retries every 30 seconds while selected; choosing a
+wired output stops those retries. Pairing remains saved after a media failure.
+The connection job keeps its scoped agent through profile negotiation and
+retries a busy A2DP profile once. Failures are logged with their BlueZ cause and
+shown separately from pairing success. The user's My_Radiosat paired in the
+car, but media negotiation failed on December 4. These changes still need a
+repeat car test. Call/microphone routing and simultaneous projection/OBD/A2DP
+also remain unverified.
 
 ### Modulino and appearance
 
@@ -212,9 +252,53 @@ pending and permanent standard codes, check-engine/MIL status and emissions
 readiness. Unsupported/malformed replies remain unavailable.
 
 Codes from headerless ECU replies are combined and do not identify individual
-modules. A small generic description list includes a fallback for unknown
-codes. Renault-specific ABS/airbag/UCH diagnostics, freeze frames, code clearing
-and ECU control are not implemented.
+modules. The last completed scan is saved in `diagnostics.json` in the host
+state directory and remains visible when disconnected or after restart. An
+unsuccessful scan retains the previous report and its original timestamp.
+Scans made before this release lived only in memory; a rebooted old scan cannot
+be recovered if its code values were never logged.
+
+Tap a code for a paged offline explanation. The bundled OBDex reference covers
+9,533 generic codes under CC0; its upstream revision, source hashes and data
+license are in `carcomputer/data/`. Unknown/manufacturer-specific codes explicitly
+require the model/ECU's service information. These descriptions explain the
+detected condition; they do not identify a failed part or prescribe a repair.
+No local LLM brick or network connection is required. Reference import is an
+optional developer operation using `scripts/import-dtc-database.py` and PyYAML;
+the installer uses the bundled data.
+
+**Clear codes…** is a separate engine/emissions Mode 04 operation. Read codes
+on the current connection first. Park with ignition on and engine off; fresh
+zero speed and RPM are required. Review the effects and confirm within 30
+seconds. The single ELM owner rechecks both readings before sending the command,
+saves the pre-clear report and rescans afterwards. Confirmation is one-use and
+expires on disconnect; an ambiguous acknowledgement never becomes success or
+an automatic retry. Clearing also erases freeze frames and resets emissions
+readiness. Permanent codes cannot be erased this way. This is not Renault
+ABS/airbag/UCH clearing, ECU coding or actuator control.
+
+### Vehicle / OBD recordings
+
+Tap **Record vehicle** on Vehicle or **Recordings → Vehicle / OBD**, then
+**Stop vehicle log** when finished. The app records all available decoded
+vehicle signals, independent of the chosen instruments. Returning to LIVI or
+changing pages does not stop a log. **Export CSV** downloads to
+`~/Downloads/VehicleConsole/vehicle-ID.csv` in the native window, or the browser's
+download location. Motion recordings remain separate.
+
+`data/vehicle.sqlite` retains the latest 20 sessions, each capped at 100,000
+rows or four hours, whichever comes first. CSV contains UTC sample time, elapsed
+seconds, field, value, unit, OBD/CAN source, host observation time and validity.
+Repeated snapshots and pre-start/stale samples are not recorded as new readings.
+Loss of a previously present signal creates one `unavailable` row with an empty
+value. These are decoded signal observations sampled by the app, not every raw
+ELM response or a CAN bus capture. Writes flush every half-second; interrupted
+sessions are marked after restart, and recent unflushed rows may be lost on power
+failure. The updater refuses to interrupt either recording type.
+
+The host also keeps its existing rolling `history.sqlite` log of at most 10,000
+snapshots. It is automatic, bounded and useful for troubleshooting; it is distinct
+from these user-controlled exportable sessions.
 
 ## LIVI integration and recovery
 
@@ -263,7 +347,8 @@ operations handle asynchronous search/pairing, confirmation, selection and
 audio. A target-scoped BlueZ agent never requests default-agent status or
 replaces LIVI’s phone agent. PINs are not saved. OBD changes preserve unrelated
 Cloud/GPS configuration and reach the single polling owner, which clears the
-previous adapter’s readings/diagnostics. No arbitrary shell or RPC is exposed.
+previous adapter’s live readings. The saved diagnostic report retains its adapter
+identity and timestamp. No arbitrary shell or RPC is exposed.
 
 MCU `vehicle.motion_batch` returns versioned JSON:
 
@@ -290,7 +375,7 @@ also requires extending the host publisher; motion CSV upload is not implemented
 
 ## Data, updates and validation
 
-The imported app’s `data/` holds `settings.json`, `motion.sqlite` and `host/`.
+The imported app’s `data/` holds `settings.json`, `motion.sqlite`, `vehicle.sqlite` and `host/`.
 Race Monitor also keeps its bounded history in `race-results.json`.
 It is excluded from packages. The repository and imported app are separate:
 use [the updater](setup.md#update-an-existing-board) to copy new code/assets

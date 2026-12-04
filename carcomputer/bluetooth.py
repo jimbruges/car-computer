@@ -5,6 +5,10 @@ import time
 
 SPP = "00001101-0000-1000-8000-00805f9b34fb"
 A2DP_SINK = "0000110b-0000-1000-8000-00805f9b34fb"
+AUDIO_SERVICES = {A2DP_SINK, '0000110a-0000-1000-8000-00805f9b34fb',
+                  '0000110c-0000-1000-8000-00805f9b34fb',
+                  '0000110e-0000-1000-8000-00805f9b34fb',
+                  '0000110f-0000-1000-8000-00805f9b34fb'}
 AGENT_PATH = "/org/unoq/VehicleConsole/PairingAgent"
 AGENT_XML = """<node><interface name="org.bluez.Agent1">
 <method name="Release"/>
@@ -31,6 +35,7 @@ def describe(path, props):
     return {"address": address(props["Address"]), "name": str(props.get("Alias", props.get("Name", props["Address"])))[:128],
             "paired": bool(props.get("Paired")), "connected": bool(props.get("Connected")),
             "trusted": bool(props.get("Trusted")), "serial": SPP in uuids,
+            'services_resolved': bool(props.get('ServicesResolved')),
             "audio": A2DP_SINK in uuids, "phone": props.get("Icon") == "phone" or (props.get("Class", 0) >> 8) & 0x1f == 2,
             "low_energy": props.get("AddressType") == "random",
             "named": bool(props.get("Name")),
@@ -129,8 +134,8 @@ class Bluetooth:
                 self.prompt({"kind": "display", "code": code})
                 invocation.return_value(None)
             elif method == "AuthorizeService":
-                allowed = SPP if self.purpose == "obd" else A2DP_SINK
-                if args[1].lower() == allowed:
+                allowed = {SPP} if self.purpose == "obd" else AUDIO_SERVICES
+                if args[1].lower() in allowed:
                     invocation.return_value(None)
                 else:
                     invocation.return_dbus_error("org.bluez.Error.Rejected", "Unsupported service")
@@ -162,46 +167,68 @@ class Bluetooth:
             raise ValueError("Pair the projection phone in LIVI. Choose an OBD adapter or audio receiver here.")
         if device["low_energy"]:
             raise ValueError("BLE-only devices need another driver. Use a Bluetooth Classic OBD adapter or A2DP receiver.")
-        if not device["paired"]:
-            self.bluez_owner = self.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+        # Keep our target-scoped agent for the entire pairing/profile handshake,
+        # including reconnecting an already paired receiver. LIVI's phone agent
+        # must not be asked to authorize this application's car-audio operation.
+        self.bluez_owner = self.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
                 "GetNameOwner", self.GLib.Variant("(s)", ("org.bluez",)), None,
                 self.Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
-            with self.lock:
-                self.target, self.pin, self.purpose = device["path"], pin, purpose
-            registered = False
-            try:
-                self.call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", "(os)", (AGENT_PATH, "KeyboardDisplay"))
-                registered = True
-                if stop is not None and stop.is_set():
-                    raise ValueError("Pairing cancelled")
+        with self.lock:
+            self.target, self.pin, self.purpose = device["path"], pin, purpose
+        registered = False
+        try:
+            self.call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", "(os)", (AGENT_PATH, "KeyboardDisplay"))
+            registered = True
+            if stop is not None and stop.is_set():
+                raise ValueError("Pairing cancelled")
+            if not device['paired']:
                 self.call(device["path"], "org.bluez.Device1", "Pair", timeout=60000)
-            finally:
-                # Pair may outlive its D-Bus timeout: cancel that target before removing the agent.
+            device = self.device(mac)
+            if purpose == "audio" and not device["audio"]:
+                raise ValueError("Paired, but this device does not offer A2DP audio playback. Use a media audio receiver.")
+            if purpose == "obd" and device["audio"] and not device["serial"]:
+                raise ValueError("This is an audio receiver, not a Bluetooth Classic serial OBD adapter.")
+            self.call(device["path"], "org.freedesktop.DBus.Properties", "Set", "(ssv)",
+                      ("org.bluez.Device1", "Trusted", self.GLib.Variant("b", True)))
+            if purpose == 'audio':
+                self.connect_audio(device, stop)
+            return self.device(mac)
+        finally:
+            # Pair may outlive its D-Bus timeout: cancel that target before removing the agent.
+            try:
+                if not self.device(mac)["paired"]:
+                    self.call(device["path"], "org.bluez.Device1", "CancelPairing")
+            except Exception:
+                pass
+            with self.lock:
+                self._reject_pending()
+                self.target, self.pin, self.purpose = None, None, None
+            if registered:
+                self.call("/org/bluez", "org.bluez.AgentManager1", "UnregisterAgent", "(o)", (AGENT_PATH,))
+
+    def connect_audio(self, device, stop=None):
+        for attempt in range(2):
+            if stop is not None and stop.is_set():
+                raise ValueError('Audio connection cancelled')
+            try:
+                self.call(device['path'], 'org.bluez.Device1', 'ConnectProfile', '(s)', (A2DP_SINK,), timeout=15000)
+                return
+            except Exception as error:
+                text = str(error)
+                if 'AlreadyConnected' in text:
+                    return
+                if attempt or not any(x in text for x in ('InProgress', 'busy', 'NotAvailable')):
+                    raise
+                # Reset only this requested media profile, never the phone or OBD.
                 try:
-                    if not self.device(mac)["paired"]:
-                        self.call(device["path"], "org.bluez.Device1", "CancelPairing")
+                    self.call(device['path'], 'org.bluez.Device1', 'DisconnectProfile', '(s)', (A2DP_SINK,))
                 except Exception:
                     pass
-                with self.lock:
-                    self._reject_pending()
-                    self.target, self.pin, self.purpose = None, None, None
-                if registered:
-                    self.call("/org/bluez", "org.bluez.AgentManager1", "UnregisterAgent", "(o)", (AGENT_PATH,))
-        device = self.device(mac)
-        if purpose == "audio" and not device["audio"]:
-            raise ValueError("Paired, but this device does not offer A2DP audio playback. Use a media audio receiver.")
-        if purpose == "obd" and device["audio"] and not device["serial"]:
-            raise ValueError("This is an audio receiver, not a Bluetooth Classic serial OBD adapter.")
-        self.call(device["path"], "org.freedesktop.DBus.Properties", "Set", "(ssv)",
-                  ("org.bluez.Device1", "Trusted", self.GLib.Variant("b", True)))
-        if purpose == "audio":
-            try:
-                self.call(device["path"], "org.bluez.Device1", "ConnectProfile", "(s)", (A2DP_SINK,), timeout=15000)
-            except Exception as error:
-                if "AlreadyConnected" not in str(error):
-                    raise
-        # OBD RFCOMM is opened by the existing telemetry owner, never here.
-        return device
+                if stop is not None:
+                    if stop.wait(.5):
+                        raise ValueError('Audio connection cancelled')
+                else:
+                    time.sleep(.5)
 
     def cancel(self):
         with self.lock:

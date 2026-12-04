@@ -34,9 +34,9 @@ systemctl --user restart unoq-car-telemetry
 journalctl --user -u unoq-car-telemetry -f
 ```
 
-The bridge discovers supported Mode 01 PIDs before polling. It can publish speed, RPM, coolant/intake/ambient temperature, throttle, fuel percentage, and ECU voltage to LIVI's dashboard. Availability depends on the car/ECU. No supported reading is replaced with fake data. Malformed, truncated or conflicting ECU replies are ignored. A disconnected adapter retries; readings expire individually after 15 seconds, and lost GPS fixes are cleared in LIVI. Values may remain visible until this timeout. Vehicle Console can also request standard stored/pending/permanent fault codes and emissions readiness through the same OBD owner. No ECU coding, actuator control or trouble-code clearing is exposed.
+The bridge discovers supported Mode 01 PIDs before polling. It can publish speed, RPM, coolant/intake/ambient temperature, throttle, fuel percentage, and ECU voltage to LIVI's dashboard. Availability depends on the car/ECU. No supported reading is replaced with fake data. Malformed, truncated or conflicting ECU replies are ignored. A disconnected adapter retries; readings expire individually after 15 seconds, and lost GPS fixes are cleared in LIVI. Values may remain visible until this timeout. Vehicle Console offers automatic/custom instruments, saved standard diagnostic scans, an offline code reference and a separately confirmed engine/emissions code-clear operation through this same owner. See [the diagnostics and recording controls](vehicle-console.md#diagnostics). No ECU coding or actuator control is exposed.
 
-Latest state: `~/.local/state/unoq-car-computer/latest.json`. SQLite history retains at most 10,000 snapshots in the same directory. This bounded local history continues through cloud outages. It is not an ignition-aware trip logger; mounting power and orderly shutdown remain deployment concerns.
+Latest state: `~/.local/state/unoq-car-computer/latest.json`. SQLite history retains at most 10,000 snapshots in the same directory. `obd-profiles.json` retains advertised support and observation evidence; `diagnostics.json` retains the last scan. These survive Cloud outages. Exportable user-controlled OBD/CAN sessions are in the app's `data/vehicle.sqlite`; start them with **Record vehicle**. Logging is not ignition-aware.
 
 ## Internet and location
 

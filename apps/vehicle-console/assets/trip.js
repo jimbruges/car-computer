@@ -1,5 +1,5 @@
 'use strict';
-const TRIP_SCALES={speedKph:[0,200],rpm:[0,8000],coolantC:[-40,150],batteryV:[0,18],fuelPct:[0,100],throttlePct:[0,100]};
+const TRIP_SCALES={speedKph:[0,200],rpm:[0,8000],coolantC:[-40,150],iatC:[-40,150],ambientC:[-40,60],batteryV:[0,18],fuelPct:[0,100],throttlePct:[0,100],gear:[0,8]};
 let tripResetBusy=false;
 function tripDuration(seconds){
   const minutes=Math.floor(Math.max(0,seconds||0)/60);
@@ -24,7 +24,7 @@ function renderTrip(data){
   for(const [name,scale] of Object.entries(TRIP_SCALES)){
     const stats=trip?.vehicle?.[name],digits=name==='batteryV'?1:0;
     const minimum=name==='batteryV'||name==='fuelPct',peak=stats?.[minimum?'min':'max'];
-    const caption=stats?.samples?`AVG ${format(stats.average,digits)} / ${minimum?'MIN':'MAX'} ${format(peak,digits)}`:'No trip samples';
+    const caption=name==='gear'?'Current gear · no trip average':stats?.samples?`AVG ${format(stats.average,digits)} / ${minimum?'MIN':'MAX'} ${format(peak,digits)}`:'No trip samples';
     document.querySelectorAll(`[data-trip-summary="${name}"]`).forEach(el=>el.textContent=caption);
     document.querySelectorAll(`[data-trip-graph="${name}"]`).forEach(graph=>{
       const dynamicMax=name==='rpm'&&graph.id?(data.race?.config?.shift_rpm||8000):scale[1];

@@ -3,13 +3,6 @@ const $ = id => document.getElementById(id);
 function savedTheme(){try{return localStorage.getItem('vehicle-theme');}catch{return null;}}
 const previousTheme=savedTheme();
 const state = {token:null, data:null, page:'vehicle', setting:'obd', theme:consoleTheme(previousTheme)?previousTheme:DEFAULT_CONSOLE_THEME, online:false, themeOverride:false};
-const descriptions = {
-  P0300:'Random / multiple-cylinder misfire detected',P0301:'Cylinder 1 misfire detected',P0302:'Cylinder 2 misfire detected',
-  P0303:'Cylinder 3 misfire detected',P0304:'Cylinder 4 misfire detected',P0420:'Catalyst efficiency below threshold (bank 1)',
-  P0171:'System too lean (bank 1)',P0172:'System too rich (bank 1)',P0100:'Mass air flow circuit',
-  P0115:'Engine coolant temperature sensor circuit',P0120:'Throttle / pedal position sensor circuit',
-  P0130:'Oxygen sensor circuit (bank 1, sensor 1)',P0440:'Evaporative emission system fault'
-};
 function showTheme(){
   if(!consoleTheme(state.theme))state.theme=DEFAULT_CONSOLE_THEME;
   document.documentElement.dataset.theme=state.theme;document.getElementById('page-title').textContent=pageTitle(state.page);document.getElementById('footer-mode').textContent=state.theme==='renaultsport'?'R.S. MONITOR':'LOCAL DATA';
@@ -108,7 +101,8 @@ function render(data){
   }
   themeInitialized=true;
   $('connection').textContent=data.sources.host||'Vehicle service connected';
-  document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=format(signal?.value,name==='batteryV'?1:0);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:'Unavailable';});
+  renderVehicle(data);
+  document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=format(signal?.value,name==='batteryV'?1:0);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:data.vehicle?.catalog?.find(i=>i.id===name)?.status||'Unavailable';});
   const m=data.motion,g=m.relative_g||m.mapped_raw_g;
   $('forward').textContent=format(g?.[0],2);$('left').textContent=format(g?.[1],2);$('up').textContent=format(g?.[2],2);
   $('motion-mode').textContent=!m.fresh?'Waiting for fresh sensor readings':m.calibration?'CALIBRATED · gravity removed':'RAW · includes gravity · calibrate at rest';
@@ -164,7 +158,7 @@ function renderDeviceList(kind,devices,selected,busy,available){
     const row=document.createElement('div');row.className='device-row';
     const label=document.createElement('p');label.textContent=device.name;
     const info=document.createElement('small');info.textContent=`${device.address} · ${device.connected?'Connected':device.paired?'Paired':'Not paired'}${device.address===selected?' · Selected':''}${device.serial?' · Serial':''}${device.audio?' · A2DP':''}${device.low_energy?' · BLE driver required':''}`;label.append(info);
-    const button=document.createElement('button');button.textContent=device.low_energy?'Unsupported':device.paired?(kind==='obd'?'Use for OBD':device.connected?'Reconnect':'Connect'):'Pair';button.disabled=busy||!available||device.low_energy||(kind==='obd'&&device.address===selected);
+    const button=document.createElement('button');button.textContent=device.low_energy?'Unsupported':device.paired?(kind==='obd'?'Use for OBD':'Connect & use'):'Pair';button.disabled=busy||!available||device.low_energy||(kind==='obd'&&device.address===selected);
     button.addEventListener('click',()=>{
       if(kind==='obd'&&device.paired){deviceAction('obd_select',{address:device.address,channel:1});}
       else{deviceAction('device_pair',{address:device.address,pin:kind==='obd'?$('obd-options').elements.pin.value:$('audio-pin').value,purpose:kind});}
@@ -256,4 +250,4 @@ document.querySelectorAll('select').forEach(select=>{
 });
 $('option-cancel').addEventListener('click',closePicker);
 syncPickers();
-initRace();initViews();initTrip();initFeedback();
+initRace();initViews();initTrip();initFeedback();initVehicle();

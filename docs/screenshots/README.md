@@ -6,6 +6,12 @@
 
 `vehicle-console-*.png` are **actual Vehicle Console WebKit captures from the connected UNO Q on December 3, 2026**. The settings captures show the real pairing/output/sensor controls, with OBD and car Bluetooth audio pairing still pending. The motion pages show real Modulino readings at rest after calibration; the vehicle/diagnostics pages show unavailable car data because the ELM327 was not connected. They capture this independent app's web view, not LIVI's full compositor. No simulated car data, phone notifications, credentials or location are included.
 
+`vehicle-console-vehicle.png` and `vehicle-console-settings-vehicle.png` were
+refreshed on **December 4, 2026**. They show the five actual fields recovered
+from the retained car log, their capability status and automatic/custom layout
+controls. The car was disconnected during capture, so live values are blank.
+These are real app captures; no historical reading is presented as live data.
+
 `vehicle-console-rs-monitor.png`, `vehicle-console-race-motion.png`,
 `vehicle-console-race-performance.png` and `vehicle-console-race-laps.png`
 show the current fixed-screen navigation and original orange-on-black theme.

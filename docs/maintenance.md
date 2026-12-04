@@ -28,6 +28,11 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Imported app | `arduino-app-cli app ps` / the path returned by import |
 | Console settings / recordings | `APP_DIR/data/settings.json` / `APP_DIR/data/motion.sqlite` |
 | Race Monitor history | `APP_DIR/data/race-results.json` (20 results; active timers do not resume) |
+| Vehicle / OBD recordings | `APP_DIR/data/vehicle.sqlite` (20 sessions; CSV from Recordings → Vehicle / OBD) |
+| Native CSV downloads | `~/Downloads/VehicleConsole/` |
+| Saved diagnostic scan | `~/.local/state/unoq-car-computer/diagnostics.json` |
+| Last pre-clear scan | `~/.local/state/unoq-car-computer/diagnostics-before-clear.json` |
+| Last car capabilities per adapter | `~/.local/state/unoq-car-computer/obd-profiles.json` |
 | App update code backups | `~/.local/state/unoq-car-computer/app-updates/` |
 | Cloud service | `systemctl --user status unoq-car-cloud.service` (disabled until provisioned) |
 | LIVI settings | `~/.config/LIVI/config.json` |

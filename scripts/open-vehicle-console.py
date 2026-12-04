@@ -17,7 +17,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
 parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "settings"), default="vehicle")
 parser.add_argument('--race-tab', choices=('monitor','motion','timing','laps'), default='monitor')
-parser.add_argument("--setting", choices=("obd", "audio", "sensor", "appearance", "race"), default="obd", help="settings category to capture")
+parser.add_argument("--setting", choices=("obd", "audio", "sensor", "vehicle", "appearance", "race"), default="obd", help="settings category to capture")
 parser.add_argument("--check-stability", action="store_true", help="exercise real navigation clicks across asynchronous renders for 30 seconds")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
 parser.add_argument("--check-return", action="store_true", help="also verify the Return to LIVI button closes this window")
@@ -144,11 +144,12 @@ def key_pressed(widget, event):
 window.connect("key-press-event", key_pressed)
 def download_started(context, download):
     uri = urlparse(download.get_request().get_uri())
-    match = re.fullmatch(r"/api/recordings/([0-9a-f]{32})\.csv", uri.path)
+    match = re.fullmatch(r"/api/(recordings|vehicle-recordings)/([0-9a-f]{32})\.csv", uri.path)
     if uri.hostname != "127.0.0.1" or uri.port != 7000 or not match:
         download.cancel()
         return
-    destination = Path.home() / "Downloads/VehicleConsole" / f"motion-{match[1]}.csv"
+    kind = 'vehicle' if match[1] == 'vehicle-recordings' else 'motion'
+    destination = Path.home() / "Downloads/VehicleConsole" / f"{kind}-{match[2]}.csv"
     destination.parent.mkdir(parents=True, exist_ok=True)
     def decide(item, suggested):
         item.set_allow_overwrite(True)
@@ -268,12 +269,24 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);checks[`race_${tab}`]=!document.getElementById(`race-${tab}`).hidden;}
           checks.motionValues=state.data.motion.fresh ? document.getElementById('forward').textContent!=='--' && document.getElementById('left').textContent!=='--' : true;
           checks.stopControl = document.querySelector('#recordings [data-action="record_stop"]').disabled === !state.data?.recording.active;
-          for (const category of ['obd','audio','sensor','appearance','race']) {
+          for (const category of ['obd','audio','sensor','vehicle','appearance','race']) {
             document.querySelector(`[data-setting="${category}"]`).click();
             checks[`settings_${category}`] = !document.getElementById(`settings-${category}`).hidden && state.setting === category;
           }
           checks.deviceSettings = state.data?.settings?.available === true;
           checks.bluetoothStatus = state.data?.settings?.bluetooth?.available === true;
+          checks.vehicleCapabilities=state.data.vehicle?.catalog?.length===9;
+          checks.vehicleCards=document.querySelectorAll('#vehicle-cards [data-signal]').length===state.data.vehicle.fields.length;
+          const vehicleForm=document.getElementById('vehicle-layout');
+          document.querySelector('[data-vehicle-mode="custom"]').click();
+          pickerButtons.get(vehicleForm.elements.slot1).click();
+          checks.vehiclePicker=!document.getElementById('option-picker').hidden;
+          document.querySelector('#option-list [data-value="iatC"]').click();
+          render(state.data);render(state.data);
+          checks.vehicleDraft=vehicleForm.elements.slot1.value==='iatC'&&vehicleDraft;
+          document.getElementById('vehicle-layout-cancel').click();
+          checks.vehicleDiscard=!vehicleDraft&&vehicleForm.elements.slot1.value===(state.data.vehicle.configured[0]||'');
+          setRecordingsTab('vehicle');checks.vehicleLogs=!document.getElementById('vehicle-runs').hidden;
           checks.audioOutputs = state.data?.settings?.audio?.outputs?.length > 0;
           checks.buttonSounds=document.querySelectorAll('[data-button-sound]').length===4&&BUTTON_SOUNDS.some(sound=>sound.id===state.data.feedback?.sound)&&!document.getElementById('sound-volume').disabled;
           const soundSlider=document.getElementById('sound-volume'),savedSoundVolume=soundSlider.value;
@@ -307,12 +320,15 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           const liveData=state.data;
           // Browser-only stress state; never send fixture values to the backend.
           const fixture=JSON.parse(JSON.stringify(liveData));
+          fixture.vehicle.fields=['speedKph','rpm','coolantC','batteryV','fuelPct','throttlePct'];
+          fixture.vehicle.connected=true;
           for(const [name,value] of Object.entries({speedKph:350,rpm:15000,coolantC:215,batteryV:40,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
           fixture.trip={id:'browser-fixture',elapsed_s:72000,vehicle:Object.fromEntries(Object.entries(fixture.signals).map(([name,s])=>[name,{average:s.value,max:s.value,min:s.value,samples:100}])),g:Object.fromEntries(['forward','left','up','horizontal'].map(name=>[name,{average:-3.99,average_abs:3.99,min:-3.99,max:3.99,peak_abs:3.99,samples:100}]))};
           fixture.motion.mapped_raw_g=[-3.99,-3.99,-3.99];fixture.motion.relative_g=null;fixture.motion.calibration=null;
           fixture.motion.calibration_error='Keep the vehicle and mounted sensor stationary, then retry calibration.';
           const codes=Array.from({length:20},()=> 'P0300');
-          fixture.diagnostics={status:'complete',report:{scanned_at:1796313600,codes:Object.fromEntries(['stored','pending','permanent'].map(name=>[name,{status:'ok',values:codes}])),readiness:{mil:true,reported_code_count:20,monitors:Array.from({length:11},(_,i)=>({name:'Oxygen sensor heater',supported:true,ready:i%2===0}))}}};
+          fixture.diagnostics={status:'complete',report:{scanned_at:1796313600,descriptions:{P0300:'Random/Multiple Cylinder Misfire Detected'},codes:Object.fromEntries(['stored','pending','permanent'].map(name=>[name,{status:'ok',values:codes}])),readiness:{mil:true,reported_code_count:20,monitors:Array.from({length:11},(_,i)=>({name:'Oxygen sensor heater',supported:true,ready:i%2===0}))}}};
+          fixture.vehicle_runs=Array.from({length:20},(_,i)=>({id:String(i),started:1796313600,count:100000,ended:true,reason:'time-limit'}));
           fixture.runs=Array.from({length:20},(_,i)=>({id:String(i),started:1796313600,count:15000,peak_g:3.99,ended:true,reason:'sensor-calibration-lost'}));
           fixture.race.rpm=15000;fixture.race.speed_kph=350;fixture.race.speed_source='bluetooth-obd';
           fixture.race.launch={status:'running',can_arm:false,elapsed_s:119.9,distance_m:999.9,peak_g:3.99,message:'Measuring from timestamped speed samples.',times:Object.fromEntries(['0_100_kph','0_60_mph','distance'].map(key=>[key,{seconds:119.9,sampling_window_s:3.9}]))};
@@ -337,8 +353,13 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
               setPage(page);
               fits=screenFits()&&fits;touch=touchFits()&&touch;
               if(page==='race'){for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);fits=screenFits()&&fits;touch=touchFits()&&touch;}}
-              if(page==='diagnostics'){for(const tab of ['codes','readiness']){setDiagnosticTab(tab);document.getElementById('diagnostic-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.diagnosticPaging=document.getElementById('diagnostic-page').textContent.startsWith('2 /');}}
-              if(page==='recordings'){for(const tab of ['motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
+              if(page==='diagnostics'){
+                for(const tab of ['codes','readiness']){setDiagnosticTab(tab);document.getElementById('diagnostic-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.diagnosticPaging=document.getElementById('diagnostic-page').textContent.startsWith('2 /');}
+                codeDetail={code:'P0300',title:'Random/Multiple Cylinder Misfire Detected',description:'A diagnostic code records the condition detected by the engine control module. '.repeat(15),reference:'OBDex · generic reference'};
+                setDiagnosticTab('detail');fits=screenFits()&&fits;touch=touchFits()&&touch;document.getElementById('diagnostic-next').click();checks.codeDetails=document.getElementById('diagnostic-page').textContent.startsWith('2 /');
+                document.getElementById('code-detail-back').click();
+              }
+              if(page==='recordings'){for(const tab of ['vehicle','motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
             }
             checks[`palette_${theme.id}`]=!!colour && document.documentElement.dataset.theme===theme.id;
             checks[`layout_${theme.id}`]=fits;

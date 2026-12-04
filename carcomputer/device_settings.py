@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import json
+import logging
 import math
 from pathlib import Path
 import re
@@ -39,6 +40,10 @@ def failure(error):
         return "Install python3-gi on the UNO Q to enable Bluetooth settings."
     text = str(error)
     for code, message in {
+        'Host is down': 'The receiver is unreachable. Power the stereo on, select Bluetooth media and check range.',
+        'Function not implemented': 'The stereo rejected media setup. Select the UNO Q as its Bluetooth music player and disconnect another phone; pairing can remain saved.',
+        'ConnectionAttemptFailed': 'Media connection failed. Select the UNO Q on the stereo, disconnect another phone and retry.',
+        'br-connection': 'Bluetooth media connection failed. Select the UNO Q as the stereo’s music player, disconnect another phone and retry.',
         "AuthenticationFailed": "Pairing failed. Check the PIN (try 1234 or 0000) and retry.",
         "AuthenticationRejected": "Pairing declined. Put the device in pairing mode and retry.",
         "AuthenticationCanceled": "Pairing cancelled.",
@@ -66,6 +71,7 @@ class DeviceSettings:
         self.stop = threading.Event()
         self.cancelled = threading.Event()
         self.revision = 0
+        self.next_audio_retry = 0
         self.bluetooth = None
         self.factory = bluetooth_factory
         self.obd_address = config.get("obd_address", "")
@@ -110,7 +116,27 @@ class DeviceSettings:
                         self.state["bluetooth"].update(available=False, error=failure(error))
             self.refresh_bluetooth()
             self.refresh_audio()
+            self._retry_saved_audio()
             self.stop.wait(2)
+
+    def _retry_saved_audio(self):
+        """Reconnect only the user's saved Bluetooth output, using the same job queue."""
+        if time.monotonic() < self.next_audio_retry or self.stop.is_set():
+            return
+        self.next_audio_retry = time.monotonic()+30
+        with self.lock:
+            audio = self.state['audio']
+            selected = audio.get('selected', '')
+            match = re.fullmatch(r'bluez_output\.((?:[0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2})\..+', selected)
+            if not match or audio.get('selected_available') or self.state['job']['status'] == 'running':
+                return
+            mac = match[1].replace('_', ':').upper()
+            device = next((d for d in self.state['bluetooth'].get('devices', []) if d['address'] == mac), None)
+        if device and device['paired'] and device['audio'] and not device['phone']:
+            try:
+                self.action('device_pair', {'address': mac, 'pin': '0000', 'purpose': 'audio'})
+            except ValueError:
+                pass # A user operation may have claimed the queue since the check.
 
     def refresh_bluetooth(self):
         if self.bluetooth is None:
@@ -138,6 +164,10 @@ class DeviceSettings:
             live = json.loads(command("pactl", "-f", "json", "list", "sinks"))
             default = command("pactl", "get-default-sink").strip()
             by_id = {s["name"]: s for s in live if s["name"] != 'auto_null'}
+            # PipeWire may publish the new receiver before LIVI's sink list updates.
+            known = {o['id'] for o in outputs}
+            outputs.extend({'id': s['name'], 'name': s.get('description', s['name']), 'offline': False}
+                           for s in by_id.values() if s['name'] not in known)
             for output in outputs:
                 output["offline"] = output["id"] not in by_id
             target = by_id.get(selected or default)
@@ -199,6 +229,16 @@ class DeviceSettings:
                     frames.extend(struct.pack("<hh", sample, sample))
                 wav.writeframes(frames)
             command("pw-play", "--target", sink["name"], str(path))
+
+    def _wait_audio_output(self, mac):
+        prefix = 'bluez_output.' + mac.replace(':', '_')
+        deadline = time.monotonic()+10
+        while time.monotonic() < deadline and not self.cancelled.is_set() and not self.stop.is_set():
+            for sink in json.loads(command('pactl', '-f', 'json', 'list', 'sinks')):
+                if sink['name'].startswith(prefix+'.'):
+                    return sink['name']
+            self.cancelled.wait(.25)
+        raise ValueError('Paired, but no media playback output appeared. Select the UNO Q as the stereo’s music player, disconnect another phone and retry Connect & use.')
 
     def action(self, operation, payload):
         if operation not in self.OPERATIONS or not isinstance(payload, dict):
@@ -275,7 +315,9 @@ class DeviceSettings:
                     self._save_obd(device["address"], 1)
                     message = "Paired and selected for OBD. Waiting for vehicle readings."
                 else:
-                    message = "Audio receiver connected. Select it under Audio output below."
+                    sink = self._wait_audio_output(payload['address'])
+                    self._audio_select(sink)
+                    message = "Bluetooth media connected and selected for LIVI and Vehicle Console"
                 self.refresh_bluetooth()
                 self.refresh_audio()
             elif operation == "obd_select":
@@ -306,6 +348,7 @@ class DeviceSettings:
                 message = "Test tone sent to the selected output"
             status = "cancelled" if self.cancelled.is_set() else "complete"
         except Exception as error:
+            logging.warning('Device operation %s failed: %s', operation, error)
             status, message = ("cancelled", "Operation cancelled") if self.cancelled.is_set() else ("error", failure(error))
         finally:
             with self.lock:

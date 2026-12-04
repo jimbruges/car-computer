@@ -59,7 +59,7 @@ def main():
     try:
         with urlopen('http://127.0.0.1:7000/api/state', timeout=2) as response:
             state = json.load(response)
-        if state.get('recording', {}).get('active'):
+        if state.get('recording', {}).get('active') or state.get('vehicle_recording', {}).get('active'):
             raise SystemExit('Stop recording in Vehicle Console before updating')
         race = state.get('race', {})
         if race.get('launch', {}).get('status') in ('armed','running') or race.get('laps', {}).get('active'):

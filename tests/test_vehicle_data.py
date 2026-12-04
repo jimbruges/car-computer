@@ -1,0 +1,112 @@
+"""Car capability evidence, saved instruments and observation-based CSV sessions."""
+import csv
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'apps/vehicle-console/python'))
+from carcomputer.capabilities import Capabilities
+from carcomputer.state import State
+from vehicle_console.vehicle import layout, validate_layout
+from vehicle_console.signals import Signals
+from vehicle_console.vehicle_recording import VehicleRecorder
+from vehicle_console.console import Console
+
+
+def reading(at, value=10, source='bluetooth-obd'):
+    return {'speedKph': {'value': value, 'observed': at, 'source': source, 'fresh': True}}
+
+
+class CapabilityTests(unittest.TestCase):
+    def test_old_history_is_evidence_of_readings_not_an_unsupported_mask(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = State(directory)
+            state.save({'obd_connected': True, 'obd_address': 'adapter', 'updated_at': 100,
+                        'telemetry': {'speedKph': 0, 'fuelPct': None, 'rpm': 700}})
+            caps = Capabilities(Path(directory), state.db);caps.select('adapter')
+            profile = caps.snapshot()
+            self.assertEqual(profile['fields']['speedKph']['last_seen'], 100)
+            self.assertIsNone(profile['fields']['fuelPct']['supported'])
+            self.assertFalse(profile['support_known'])
+            self.assertEqual(state.values, {})
+            state.close()
+
+    def test_support_changes_drop_previous_vehicle_evidence_and_survive_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = State(directory)
+            caps = Capabilities(Path(directory), state.db);caps.select('adapter')
+            caps.connected({5,12,13,15,17})
+            caps.reading(15, True);caps.reading(17, False)
+            self.assertEqual(caps.snapshot()['fields']['throttlePct']['status'], 'no-valid-response')
+            self.assertFalse(caps.snapshot()['fields']['fuelPct']['supported'])
+            caps.connected({13});caps.save()
+            restored = Capabilities(Path(directory), state.db);restored.select('adapter')
+            self.assertIsNone(restored.snapshot()['fields']['iatC']['last_seen'])
+            self.assertEqual(restored.snapshot()['supported_pids'], [13])
+            restored.select('other');self.assertIsNone(restored.snapshot())
+            state.close()
+
+    def test_automatic_vehicle_uses_five_actual_fields_and_is_stable_while_disconnected(self):
+        profile = Capabilities.empty()
+        for name in ('speedKph','rpm','coolantC','iatC','throttlePct'):
+            profile['fields'][name]['last_seen'] = 100
+        signals = Signals().snapshot()
+        auto = layout({}, signals, profile, False, set())
+        self.assertEqual(auto['fields'], ['speedKph','rpm','coolantC','iatC','throttlePct'])
+        self.assertEqual(signals['speedKph']['value'], None)
+        custom = layout({'vehicle': {'mode':'custom','fields':['iatC','batteryV']}}, signals, profile, False, set())
+        self.assertEqual(custom['fields'], ['iatC','batteryV'])
+        live = signals['gear'];live.update(value=3, fresh=True, source='mcu-can')
+        self.assertIn('gear', layout({}, signals, profile, True, set())['fields'])
+
+    def test_layout_validates_order_and_persists_without_losing_other_settings(self):
+        for bad in ({'mode':'auto','fields':[]},{'mode':'custom','fields':['rpm','rpm']},
+                    {'mode':'custom','fields':['bogus']},{'mode':'auto','fields':['rpm'],'extra':1}):
+            with self.assertRaises(ValueError):validate_layout(bad)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'settings.json';path.write_text(json.dumps({'theme':'renaultsport'}))
+            app=Console(directory)
+            app.action('vehicle_layout',{'mode':'custom','fields':['iatC','rpm']});app.close()
+            app=Console(directory)
+            self.assertEqual(app.snapshot()['vehicle']['fields'], ['iatC','rpm'])
+            self.assertEqual(app.settings['theme'], 'renaultsport');app.close()
+
+
+class VehicleLoggingTests(unittest.TestCase):
+    def test_log_has_no_buffered_repeated_or_stale_samples_and_marks_gaps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log=VehicleRecorder(Path(directory))
+            identifier=log.start(reading(9),now=10,wall=100)
+            log.add(reading(9),now=10,wall=100)
+            log.add(reading(11),now=11,wall=101)
+            log.add(reading(11),now=12,wall=102)
+            log.add({},now=13,wall=103);log.add({},now=14,wall=104)
+            log.add(reading(15,20,'mcu-can'),now=15,wall=105)
+            log.add(reading(100,99),now=16,wall=106) # Future data rejected.
+            rows=list(csv.DictReader(io.StringIO(log.export(identifier))))
+            self.assertEqual(len(rows),3)
+            self.assertEqual([r['status'] for r in rows], ['valid','unavailable','valid'])
+            self.assertEqual([r['source'] for r in rows], ['bluetooth-obd','bluetooth-obd','mcu-can'])
+            self.assertEqual(rows[0]['elapsed_s'],'1.0');self.assertEqual(rows[1]['value'],'')
+            log.close()
+
+    def test_limits_retention_restart_and_export_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log=VehicleRecorder(Path(directory),max_sessions=2,max_samples=2,max_seconds=10)
+            with self.assertRaises(ValueError):log.start({},now=0)
+            log.start(reading(0),now=0)
+            log.add(reading(1),now=1);log.add(reading(2),now=2)
+            self.assertIsNone(log.active);self.assertEqual(log.runs()[0]['reason'],'sample-limit')
+            log.start(reading(3),now=3);log.add(reading(14),now=14)
+            self.assertEqual(log.runs()[0]['reason'],'time-limit')
+            identifier=log.start(reading(15),now=15)
+            self.assertEqual(len(log.runs()),2)
+            log.db.close()
+            recovered=VehicleRecorder(Path(directory));self.assertEqual(recovered.runs()[0]['reason'],'app-restarted')
+            with self.assertRaises(ValueError):recovered.export('../config')
+            self.assertEqual(len(recovered.export(identifier).splitlines()),1)
+            recovered.close()

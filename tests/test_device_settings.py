@@ -161,6 +161,26 @@ class SettingsTests(unittest.TestCase):
         self.assertTrue(snapshot["settings"]["bluetooth"]["available"])
         self.assertNotIn("path", snapshot["settings"]["bluetooth"]["devices"][0])
 
+    def test_audio_pair_requires_a_real_output_before_reporting_success(self):
+        self.settings.bluetooth.devices[0].update(serial=False,audio=True)
+        with patch.object(self.settings, '_wait_audio_output', side_effect=ValueError('No media output')), patch.object(self.settings, '_audio_select') as select:
+            self.settings.action('device_pair', {'address':MAC,'purpose':'audio','pin':'0000'})
+            self.assertEqual(self.finish()['status'],'error');select.assert_not_called()
+        with patch.object(self.settings, '_wait_audio_output', return_value=SINK), patch.object(self.settings, '_audio_select') as select:
+            self.settings.action('device_pair', {'address':MAC,'purpose':'audio','pin':'0000'})
+            self.assertEqual(self.finish()['status'],'complete');select.assert_called_once_with(SINK)
+
+    def test_saved_bluetooth_reconnect_is_scoped_to_user_selection_and_job_queue(self):
+        self.settings.bluetooth.devices[0].update(paired=True,audio=True,serial=False)
+        self.settings.refresh_bluetooth()
+        self.settings.state['audio'].update(selected=SINK,selected_available=False)
+        with patch.object(self.settings, 'action') as action:
+            self.settings._retry_saved_audio()
+            action.assert_called_once_with('device_pair',{'address':MAC,'pin':'0000','purpose':'audio'})
+            self.settings._retry_saved_audio();self.assertEqual(action.call_count,1)
+            self.settings.next_audio_retry=0;self.settings.state['audio']['selected']='alsa_output.speakers'
+            self.settings._retry_saved_audio();self.assertEqual(action.call_count,1)
+
 
 class Invocation:
     def __init__(self):
@@ -225,6 +245,39 @@ class AgentTests(unittest.TestCase):
         self.assertTrue(describe("/receiver", {"Address": MAC, "UUIDs": [A2DP_SINK]})["audio"])
         with self.assertRaises(ValueError): address("AA:BB:CC:DD:EE:FF;id")
         self.assertNotIn("sensitive", failure(RuntimeError("sensitive details")))
+
+    def test_paired_audio_agent_stays_registered_through_profile_connect_and_never_becomes_default(self):
+        class Reply:
+            def unpack(self):return (':1.1',)
+        class Bus:
+            def call_sync(self,*args):return Reply()
+        class Gio:
+            class DBusCallFlags:NONE=0
+        self.agent.bus=Bus();self.agent.Gio=Gio
+        device={'path':'/receiver','paired':True,'phone':False,'low_energy':False,'audio':True,'serial':False}
+        self.agent.device=lambda mac:device.copy()
+        calls=[]
+        def call(path,interface,method,*args,**kwargs):
+            calls.append(method)
+            if method=='ConnectProfile':
+                self.assertEqual(self.agent.target,'/receiver')
+                self.assertEqual(self.agent.purpose,'audio')
+                self.assertNotIn('UnregisterAgent',calls)
+        self.agent.call=call
+        self.agent.pair(MAC,'0000','audio')
+        self.assertEqual(calls,['RegisterAgent','Set','ConnectProfile','UnregisterAgent'])
+        self.assertIsNone(self.agent.target)
+
+    def test_busy_media_retry_resets_only_the_requested_remote_profile(self):
+        calls=[]
+        def call(path,interface,method,*args,**kwargs):
+            calls.append((path,method,args))
+            if len(calls)==1:raise RuntimeError('org.bluez.Error.InProgress')
+        self.agent.call=call
+        with patch('carcomputer.bluetooth.time.sleep'):
+            self.agent.connect_audio({'path':'/receiver'})
+        self.assertEqual([x[1] for x in calls],['ConnectProfile','DisconnectProfile','ConnectProfile'])
+        self.assertTrue(all(x[0]=='/receiver' and x[2][-1]==(A2DP_SINK,) for x in calls))
 
 
 if __name__ == "__main__":
