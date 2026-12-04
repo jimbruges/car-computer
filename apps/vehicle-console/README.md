@@ -15,6 +15,12 @@ a new statistics session without stopping recordings or race timers.
 Statistics stay in memory and restart with the app; G summaries require
 calibration and restart when calibration or mounting changes.
 
+**Settings → Readings** configures Vehicle and Race Monitor independently.
+Hold any Vehicle or Race Monitor instrument for **three seconds** to open its
+replacement picker. Race Monitor has one main value and up to three bars.
+Both layouts support automatic capability selection or custom order;
+display choices do not change timing, shift or logging inputs.
+
 **Settings → Appearance → Button sounds** adds Soft click, LCD beep and Twin
 chime, plus Off, preview and a separate volume control. Feedback plays locally
 on the device showing the WebUI; preference changes persist on the board.

@@ -316,3 +316,34 @@ replaced. The stereo is not nearby, so successful car media playback and
 concurrent projection/OBD/A2DP remain pending. Real Mode 04 clearing also needs
 explicit user confirmation in the car; readiness/permanent-code behavior was
 not exercised on the vehicle.
+
+## Independent Race instruments and hold-to-edit · December 4, 2026
+
+Vehicle and Race Monitor now save separate automatic/custom display layouts.
+Race Monitor selects a main instrument and up to three bars from the same OBD/CAN
+capability catalog; timing, shift and logging inputs remain independent. The
+large reading-configuration button was removed. Full editors remain in
+Settings → Readings, and a three-second hold opens a per-instrument replacement
+popup. Existing readings swap positions, removal keeps at least one instrument,
+and Cancel/current selection preserve the saved layout.
+
+Eight focused capability/layout/recording tests passed locally. The preceding
+complete board run passed 130 tests with one optional Cloud SDK skip. Local
+JavaScriptCore accepted all seven asset scripts and Python syntax checks passed.
+Actual UNO Q WebKit passed 121 checks across all eight themes, including custom
+temperature/voltage/fuel/gear instruments, no main-screen overflow, 58 px touch
+minimums, opaque popup backgrounds, cancellation, keyboard access and draft
+preservation. A separate real-time integration run passed 11 checks: no popup
+at 2.8 seconds, popup after 3 seconds, real API saves/swaps/removal, independent
+layouts, stale-popup rejection and restoration of both original auto layouts.
+
+Visual review found and corrected the orange theme's transparent modal surface.
+One screenshot teardown emitted `free(): corrupted unsorted chunks` from a
+native child despite successful checks and parent exit. A subsequent complete
+reading-edit run and 30 live navigation/render cycles both passed with clean
+exit; the restored launcher reported its window open and no error. This does
+not establish the cause of that one native teardown warning.
+
+Screenshots and both App Lab packages were refreshed with real stationary
+Movement data and blank disconnected car readings. The updater preserved
+settings, recordings and host history. No MCU firmware was changed.

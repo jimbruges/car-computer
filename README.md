@@ -30,7 +30,7 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Recordings; timestamped CSV with gaps and source labels. |
 | Bluetooth audio | Car pairing confirmed; media connection failed. Reconnect handling improved, with real-output verification; another car test is needed. |
 | Modulino Movement | Real MCU → RouterBridge samples, stationary calibration and CSV recording verified on the bench. |
-| Race Monitor | Merged G forces, shift cue, estimated 0–100 / 0–60 / distance runs and manual laps; real car acceptance pending. |
+| Race Monitor | Independent automatic/custom OBD/CAN instruments, G forces, shift cue, estimated 0–100 / 0–60 / distance runs and manual laps; real car timing acceptance pending. |
 | Console themes | Eight presets, including original orange-on-black R.S. Monitor, Renault LCD/Night, Arduino, Rally and Ice. |
 | Phone internet | Bluetooth tethering verified alongside wireless projection. |
 | Arduino Cloud / GPS | Publisher prepared; credentials and a fresh location source still needed. |
@@ -98,7 +98,7 @@ shows native recovery controls with an exit button.
 | Race Monitor | Instruments, G forces with calibration/recording, Performance and manual Laps. |
 | Diagnostics | Standard stored/pending/permanent engine codes and readiness. |
 | Recordings | Motion CSV exports and recent race results, with Previous/Next pages. |
-| Header Settings | OBD pairing, audio, Modulino mounting, appearance and race setup. |
+| Header Settings | OBD pairing, audio, instrument choices, Modulino mounting, appearance and race setup. |
 
 For OBD, plug the ELM327 into the car, turn ignition on and close competing
 phone apps. Open **Settings → OBD adapter → Search for devices**, choose the
@@ -133,6 +133,11 @@ G plot uses a dashed peak envelope. **Reset trip** in the header clears these
 statistics after confirmation. They accumulate while other screens or LIVI
 are open. App restart begins a new trip; G averages require calibration.
 [How the averages work](docs/vehicle-console.md#trip-averages-and-peaks).
+
+Choose instruments independently in **Settings → Readings**, or hold a Vehicle
+or Race Monitor reading for **three seconds** to change it from a popup.
+Race Monitor uses one main value and up to three bars. Automatic mode follows
+the car’s available data; display choices leave timing and logging inputs intact.
 
 ## Project and maintenance
 

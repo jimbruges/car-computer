@@ -444,3 +444,21 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 :root[data-theme="renaultsport"] .vehicle-metrics .reading{font-size:58px!important}
 :root[data-theme="renaultsport"] .vehicle-metrics h2{font-size:21px}
 :root[data-theme="renaultsport"] .vehicle-metrics .trip-summary{font-size:16px}
+.instrument-targets{margin:16px 0;gap:12px}.instrument-targets button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.race-values .empty-state{font-size:22px}
+.bar-instrument h2{overflow-wrap:anywhere}
+:root[data-theme="renaultsport"] .bar-instrument h2{font-size:22px!important;line-height:1.05}
+.editable-reading{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.editable-reading:focus-visible{outline:2px solid var(--ink);outline-offset:-5px}
+.reading-held{outline:2px dotted var(--ink);outline-offset:-5px}
+.reading-modal article{width:min(920px,94vw);max-height:94vh;padding:20px;display:flex;flex-direction:column;gap:16px}
+.reading-modal .section-head{flex:0 0 auto;align-items:center;gap:12px}
+.reading-modal h2{margin:0;font-size:25px!important;flex:1}
+.reading-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:62vh;overflow:auto}
+.reading-options button{min-height:72px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:20px}
+.reading-options small{font-size:14px!important;line-height:1.15;margin:0}
+.reading-options button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.reading-options button[aria-pressed="true"] small{color:inherit}
+.reading-modal .note{font-size:16px!important;line-height:1.3;margin:0}
+:root[data-theme="renaultsport"] .reading-options button{font-size:24px}
+:root .pin-modal article{background:var(--panel)}

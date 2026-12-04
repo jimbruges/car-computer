@@ -15,11 +15,13 @@ from livi_ipc import open_page
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
+parser.add_argument('--reading-picker', action='store_true', help='show the first Vehicle/Race instrument replacement popup in a snapshot')
 parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "settings"), default="vehicle")
 parser.add_argument('--race-tab', choices=('monitor','motion','timing','laps'), default='monitor')
 parser.add_argument("--setting", choices=("obd", "audio", "sensor", "vehicle", "appearance", "race"), default="obd", help="settings category to capture")
 parser.add_argument("--check-stability", action="store_true", help="exercise real navigation clicks across asynchronous renders for 30 seconds")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
+parser.add_argument('--check-reading-edit', action='store_true', help='test three-second holds and real layout saves, then restore both saved layouts')
 parser.add_argument("--check-return", action="store_true", help="also verify the Return to LIVI button closes this window")
 parser.add_argument("--check-recovery", action="store_true", help="verify native recovery/exit after an externally induced backend outage")
 parser.add_argument("--theme", choices=("renaultsport", "renault-lcd", "renault-night", "arduino", "rally", "ice", "dark", "light"), help="select colours for this window without changing the saved preference")
@@ -61,6 +63,7 @@ returned_to_livi = False
 manager = WebKit2.UserContentManager()
 manager.register_script_message_handler("vehicleWindow")
 manager.register_script_message_handler("vehicleError")
+manager.register_script_message_handler('vehicleReadingCheck')
 manager.add_script(WebKit2.UserScript.new("window.addEventListener('error',()=>window.webkit.messageHandlers.vehicleError.postMessage('JavaScript error'));", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 def return_to_livi(*_):
     global returned_to_livi
@@ -183,7 +186,65 @@ def finish_check():
     else:
         window.destroy()
 
-if args.snapshot or args.check_ui or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
+def check_reading_edits():
+    def completed(manager, result):
+        global result_code
+        try:
+            checks = json.loads(result.get_js_value().to_string())
+            print(json.dumps(checks), flush=True)
+            if not all(checks.values()):
+                result_code = 1
+        except Exception as error:
+            print(f'Reading edit check failed: {error}', flush=True)
+            result_code = 1
+        finish_check()
+    manager.connect('script-message-received::vehicleReadingCheck', completed)
+    # This opt-in integration check edits real display settings only. It always
+    # restores each original layout; no vehicle measurements are injected.
+    source = """void (async () => {
+      const checks={},saved=Object.fromEntries(['vehicle','race_instruments'].map(target=>[target,{mode:state.data[target].mode,fields:state.data[target].configured.slice()}]));
+      const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const waitFor=async test=>{for(let i=0;i<100;i++){if(test())return;await pause(100);}throw Error('Reading save timed out');};
+      try{
+        setPage('vehicle');
+        const card=document.querySelector('#vehicle-cards .editable-reading');
+        card.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,pointerId:82,pointerType:'touch',button:0,clientX:100,clientY:200}));
+        await pause(2800);checks.realHoldBeforeThreeSeconds=document.getElementById('reading-dialog').hidden;
+        await pause(400);checks.realHoldAfterThreeSeconds=!document.getElementById('reading-dialog').hidden;
+        card.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,isPrimary:true,pointerId:82,pointerType:'touch',button:0}));
+        const before=state.data.vehicle.fields.slice(),second=before.indexOf('iatC');
+        const expected=before.slice();if(second>=0)[expected[0],expected[second]]=[expected[second],expected[0]];else expected[0]='iatC';
+        document.querySelector('[data-reading-option="iatC"]').click();await waitFor(()=>!readingSaving);
+        checks.vehicleSavedSwap=state.data.vehicle.mode==='custom'&&JSON.stringify(state.data.vehicle.fields)===JSON.stringify(expected)&&document.getElementById('reading-dialog').hidden;
+        checks.raceIndependent=JSON.stringify(state.data.race_instruments.configured)===JSON.stringify(saved.race_instruments.fields);
+        setPage('race');setRaceTab('monitor');
+        document.querySelector('#race-values .editable-reading').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+        document.querySelector('[data-reading-option="batteryV"]').click();await waitFor(()=>!readingSaving);
+        checks.raceSavedReplacement=state.data.race_instruments.mode==='custom'&&state.data.race_instruments.fields[0]==='batteryV';
+        checks.unavailableReadingBlank=document.querySelector('[data-race-reading="batteryV"]').textContent==='--';
+        checks.vehicleIndependent=JSON.stringify(state.data.vehicle.fields)===JSON.stringify(expected);
+        const persisted=await (await fetch('/api/state')).json();
+        checks.realApiPersistence=JSON.stringify(persisted.race_instruments.configured)===JSON.stringify(state.data.race_instruments.fields)&&JSON.stringify(persisted.vehicle.configured)===JSON.stringify(expected);
+        openReadingPicker('race_instruments',0,document.querySelector('#race-values .editable-reading'));
+        const remove=[...document.querySelectorAll('#reading-options button')].find(button=>button.textContent==='Remove reading');
+        if(remove){const count=state.data.race_instruments.fields.length;remove.click();await waitFor(()=>!readingSaving);checks.removeSaved=state.data.race_instruments.fields.length===count-1;}
+        openReadingPicker('race_instruments',0,document.querySelector('#race-values .editable-reading'));
+        const actual=readingChoice.fields.slice();readingChoice.fields=['rpm'];await replaceReading('iatC');
+        checks.stalePopupBlocked=document.getElementById('reading-status').textContent.startsWith('Layout changed')&&JSON.stringify(state.data.race_instruments.fields)===JSON.stringify(actual);closeReadingPicker();
+      }catch(error){checks.error=error.message;checks.passed=false;}
+      finally{
+        closeReadingPicker();
+        for(const [target,config] of Object.entries(saved)){
+          try{await requestAction(target==='vehicle'?'vehicle_layout':'race_layout',config);}catch(error){checks[`restore_${target}`]=false;}
+        }
+        await pollRaceState();
+        checks.originalLayoutsRestored=Object.entries(saved).every(([target,config])=>state.data[target].mode===config.mode&&JSON.stringify(state.data[target].configured)===JSON.stringify(config.fields));
+        window.webkit.messageHandlers.vehicleReadingCheck.postMessage(JSON.stringify(checks));
+      }
+    })();"""
+    view.evaluate_javascript(source, -1, None, None, None, None, None)
+
+if args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
     def ready():
         if args.check_recovery:
             global result_code
@@ -209,7 +270,9 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
             except Exception as error:
                 print(f"UI check failed: {error}")
                 result_code = 1
-            if args.check_download:
+            if args.check_reading_edit:
+                check_reading_edits()
+            elif args.check_download:
                 view.evaluate_javascript("document.querySelector('#runs a')?.click()", -1, None, None, None, None, None)
                 def not_downloaded():
                     global result_code
@@ -286,6 +349,42 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           checks.vehicleDraft=vehicleForm.elements.slot1.value==='iatC'&&vehicleDraft;
           document.getElementById('vehicle-layout-cancel').click();
           checks.vehicleDiscard=!vehicleDraft&&vehicleForm.elements.slot1.value===(state.data.vehicle.configured[0]||'');
+          setPage('settings');setSetting('vehicle');document.querySelector('[data-instrument-target="race_instruments"]').click();
+          checks.raceReadingEntry=state.page==='settings'&&state.setting==='vehicle'&&instrumentTarget==='race_instruments';
+          checks.raceSlotCount=[...vehicleForm.querySelectorAll('label')].filter(label=>!label.hidden).length===4;
+          document.querySelector('[data-vehicle-mode="custom"]').click();
+          pickerButtons.get(vehicleForm.elements.slot1).click();document.querySelector('#option-list [data-value="iatC"]').click();
+          render(state.data);render(state.data);
+          checks.raceDraft=vehicleMode==='custom'&&vehicleForm.elements.slot1.value==='iatC';
+          setInstrumentTarget('vehicle');setInstrumentTarget('race_instruments');
+          checks.raceDraftAcrossTargets=vehicleForm.elements.slot1.value==='iatC';
+          document.getElementById('vehicle-layout-cancel').click();setInstrumentTarget('vehicle');
+          checks.noDedicatedReadingButtons=!document.getElementById('race-readings')&&!document.getElementById('vehicle-configure');
+          setPage('vehicle');
+          const readingCard=document.querySelector('#vehicle-cards .editable-reading');
+          const layoutBefore=JSON.stringify(state.data.vehicle);
+          const originalTimeout=window.setTimeout,originalClearTimeout=window.clearTimeout;
+          const holds=new Map();let holdId=1000000;
+          window.setTimeout=(callback,delay,...args)=>{if(delay===3000){const id=holdId++;holds.set(id,()=>callback(...args));return id;}return originalTimeout(callback,delay,...args);};
+          window.clearTimeout=id=>{if(holds.has(id))holds.delete(id);else originalClearTimeout(id);};
+          const pointer=(name,x=100)=>readingCard.dispatchEvent(new PointerEvent(name,{bubbles:true,isPrimary:true,pointerId:81,pointerType:'touch',button:0,clientX:x,clientY:200}));
+          try{
+            pointer('pointerdown');checks.readingWaitsThreeSeconds=holds.size===1&&document.getElementById('reading-dialog').hidden;
+            pointer('pointerup');checks.readingShortTapCancels=holds.size===0&&document.getElementById('reading-dialog').hidden;
+            pointer('pointerdown');pointer('pointermove',125);checks.readingMoveCancels=holds.size===0;
+            pointer('pointerdown');pointer('pointercancel');checks.readingCancelCancels=holds.size===0;
+            pointer('pointerdown');pointer('lostpointercapture');checks.readingCaptureLossCancels=holds.size===0;
+            pointer('pointerdown');setPage('race');[...holds.values()].forEach(callback=>callback());checks.readingHiddenCardCancels=document.getElementById('reading-dialog').hidden;
+            setPage('vehicle');pointer('pointerdown');[...holds.values()].forEach(callback=>callback());
+            checks.readingHoldPicker=!document.getElementById('reading-dialog').hidden&&readingChoice.target==='vehicle';
+            checks.readingChoiceCatalog=document.querySelectorAll('[data-reading-option]').length===state.data.vehicle.catalog.length&&document.querySelector('#reading-options [aria-pressed="true"]').dataset.readingOption===state.data.vehicle.fields[0];
+            document.getElementById('reading-close').click();checks.readingCancelUnchanged=document.getElementById('reading-dialog').hidden&&JSON.stringify(state.data.vehicle)===layoutBefore;
+            readingCard.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));checks.readingKeyboardPicker=!document.getElementById('reading-dialog').hidden;
+            document.querySelector('#reading-options [aria-pressed="true"]').click();checks.readingCurrentUnchanged=document.getElementById('reading-dialog').hidden&&JSON.stringify(state.data.vehicle)===layoutBefore;
+            const wasOnline=state.online;state.online=false;pointer('pointerdown');checks.readingOfflineBlocked=holds.size===0;state.online=wasOnline;
+            setPage('race');setRaceTab('monitor');const raceCard=document.querySelector('#race-values .editable-reading');
+            raceCard.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));checks.raceReadingHoldPicker=!document.getElementById('reading-dialog').hidden&&readingChoice.target==='race_instruments';closeReadingPicker();
+          }finally{window.setTimeout=originalTimeout;window.clearTimeout=originalClearTimeout;closeReadingPicker();}
           setRecordingsTab('vehicle');checks.vehicleLogs=!document.getElementById('vehicle-runs').hidden;
           checks.audioOutputs = state.data?.settings?.audio?.outputs?.length > 0;
           checks.buttonSounds=document.querySelectorAll('[data-button-sound]').length===4&&BUTTON_SOUNDS.some(sound=>sound.id===state.data.feedback?.sound)&&!document.getElementById('sound-volume').disabled;
@@ -322,6 +421,7 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           const fixture=JSON.parse(JSON.stringify(liveData));
           fixture.vehicle.fields=['speedKph','rpm','coolantC','batteryV','fuelPct','throttlePct'];
           fixture.vehicle.connected=true;
+          fixture.race_instruments.fields=['speedKph','rpm','throttlePct','coolantC'];
           for(const [name,value] of Object.entries({speedKph:350,rpm:15000,coolantC:215,batteryV:40,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
           fixture.trip={id:'browser-fixture',elapsed_s:72000,vehicle:Object.fromEntries(Object.entries(fixture.signals).map(([name,s])=>[name,{average:s.value,max:s.value,min:s.value,samples:100}])),g:Object.fromEntries(['forward','left','up','horizontal'].map(name=>[name,{average:-3.99,average_abs:3.99,min:-3.99,max:3.99,peak_abs:3.99,samples:100}]))};
           fixture.motion.mapped_raw_g=[-3.99,-3.99,-3.99];fixture.motion.relative_g=null;fixture.motion.calibration=null;
@@ -335,6 +435,16 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
           fixture.race.laps={active:true,mode:'manual',elapsed_s:7199.9,distance_m:999999,distance_complete:true,completed:[{seconds:7199.9}]};
           fixture.race.results=Array.from({length:20},()=>({kind:'launch',status:'invalid',reason:'Speed source changed, jumped or missed samples; run invalid.'}));
           render(fixture);
+          const standardRaceFields=fixture.race_instruments.fields.slice();
+          fixture.race_instruments.fields=['iatC','batteryV','fuelPct','ambientC'];
+          fixture.signals.iatC={value:65,source:'bluetooth-obd',fresh:true,age_ms:0};
+          fixture.signals.ambientC={value:-10,source:'bluetooth-obd',fresh:true,age_ms:0};
+          render(fixture);
+          checks.customRaceMain=document.querySelector('[data-race-reading="iatC"]').textContent==='65';
+          checks.customRaceVoltage=document.querySelector('[data-race-reading="batteryV"]').textContent==='40.0';
+          checks.customRaceBars=[...document.querySelectorAll('[data-race-bar]')].map(bar=>bar.dataset.raceBar).join(',')==='batteryV,fuelPct,ambientC';
+          checks.noUnsupportedGear=!document.querySelector('[data-race-gear]');
+          fixture.race_instruments.fields=standardRaceFields;render(fixture);
           for (const theme of CONSOLE_THEMES) {
             state.theme=theme.id;showTheme();
             const css=getComputedStyle(document.documentElement);
@@ -352,7 +462,18 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
             for (const page of ['vehicle','race','diagnostics','recordings']) {
               setPage(page);
               fits=screenFits()&&fits;touch=touchFits()&&touch;
-              if(page==='race'){for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);fits=screenFits()&&fits;touch=touchFits()&&touch;}}
+              if(page==='race'){
+                for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);fits=screenFits()&&fits;touch=touchFits()&&touch;}
+                setRaceTab('monitor');
+                fixture.race_instruments.fields=['iatC','batteryV','fuelPct','ambientC'];render(fixture);fits=screenFits()&&fits;touch=touchFits()&&touch;
+                fixture.race_instruments.fields=['gear'];fixture.signals.gear={value:6,source:'mcu-can',fresh:true,age_ms:0};render(fixture);fits=screenFits()&&fits;touch=touchFits()&&touch;
+                fixture.race_instruments.fields=standardRaceFields;render(fixture);
+                const card=document.querySelector('#race-values .editable-reading');openReadingPicker('race_instruments',0,card);
+                const modal=document.querySelector('#reading-dialog article'),box=modal.getBoundingClientRect();
+                const popupBackground=getComputedStyle(modal).backgroundColor;
+                checks[`readingPopup_${theme.id}`]=popupBackground!=='transparent'&&popupBackground!=='rgba(0, 0, 0, 0)'&&box.top>=0&&box.bottom<=innerHeight&&modal.scrollHeight<=modal.clientHeight+1&&modal.scrollWidth<=modal.clientWidth+1&&[...modal.querySelectorAll('button')].every(button=>button.getBoundingClientRect().height>=58);
+                closeReadingPicker();
+              }
               if(page==='diagnostics'){
                 for(const tab of ['codes','readiness']){setDiagnosticTab(tab);document.getElementById('diagnostic-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.diagnosticPaging=document.getElementById('diagnostic-page').textContent.startsWith('2 /');}
                 codeDetail={code:'P0300',title:'Random/Multiple Cylinder Misfire Detected',description:'A diagnostic code records the condition detected by the engine control module. '.repeat(15),reference:'OBDex · generic reference'};
@@ -410,7 +531,12 @@ if args.snapshot or args.check_ui or args.check_return or args.check_recovery or
                 finish_check()
         def positioned(webview,result,*_):
             view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, saved, None)
-        view.evaluate_javascript("setPage("+json.dumps(args.page)+");setRaceTab("+json.dumps(args.race_tab)+");setSetting("+json.dumps(args.setting)+");document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);",-1,None,None,None,positioned,None)
+        position = "setPage("+json.dumps(args.page)+");setRaceTab("+json.dumps(args.race_tab)+");setSetting("+json.dumps(args.setting)+");document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);"
+        if args.reading_picker and args.page in ('vehicle', 'race'):
+            target = 'vehicle' if args.page == 'vehicle' else 'race_instruments'
+            container = 'vehicle-cards' if args.page == 'vehicle' else 'race-values'
+            position += "openReadingPicker("+json.dumps(target)+",0,document.querySelector('#"+container+" .editable-reading'));"
+        view.evaluate_javascript(position,-1,None,None,None,positioned,None)
         return False
     GLib.timeout_add_seconds(5, ready)
 view.load_uri("http://127.0.0.1:7000")

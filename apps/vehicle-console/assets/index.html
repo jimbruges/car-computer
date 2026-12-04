@@ -14,22 +14,17 @@
   <main>
     <p id="connection" class="status connection-status" role="status">Connecting to vehicle service…</p>
     <section id="vehicle" class="screen" aria-label="Vehicle readings">
-      <div class="section-head vehicle-head"><div><h2 id="vehicle-layout-status">Vehicle instruments</h2><p id="vehicle-data-status" class="note">Waiting for car capabilities…</p></div><button id="vehicle-configure">Choose readings</button><button id="vehicle-record" data-action="vehicle_record_start">Record vehicle</button></div>
+      <div class="section-head vehicle-head"><div><h2 id="vehicle-layout-status">Vehicle instruments</h2><p id="vehicle-data-status" class="note">Waiting for car capabilities…</p></div><button id="vehicle-record" data-action="vehicle_record_start">Record vehicle</button></div>
       <div id="vehicle-cards" class="metrics vehicle-metrics"><p class="empty-state">Connect the car to discover its readings.</p></div>
-      <p class="note screen-note">Trip: dotted = average · solid marker = peak / minimum</p>
+      <p class="note screen-note">Hold a reading 3 s to change · dotted average / solid peak</p>
     </section>
     <section id="race" class="screen" hidden aria-label="Race Monitor">
       <nav class="race-tabs tabs" aria-label="Race Monitor views"><button data-race-tab="monitor" aria-current="page">Instruments</button><button data-race-tab="motion">G forces</button><button data-race-tab="timing">Performance</button><button data-race-tab="laps">Laps</button></nav>
       <div id="race-monitor" class="race-panel" data-race-panel="monitor">
         <div id="shift-light" class="shift-light" role="status"><span id="shift-label">Set a shift RPM in Settings</span><div id="shift-segments" class="shift-segments" aria-hidden="true"></div></div>
         <div class="race-instruments">
-          <div class="race-values">
-            <article class="speed-instrument"><div><h2>Speed</h2><div class="speed-current"><p id="race-speed" class="reading">--</p><span>km/h</span></div><small id="race-speed-source">Waiting for speed</small><small class="trip-summary" data-trip-summary="speedKph">No trip samples</small></div><div class="gear-instrument"><h2>Gear</h2><p id="race-gear" class="reading">--</p></div></article>
-            <article class="bar-instrument"><h2>Engine</h2><div id="rpm-bar" class="instrument-bar" data-trip-graph="rpm" role="meter" aria-label="Engine speed" aria-valuemin="0" aria-valuemax="8000"><span></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><div><p id="race-rpm" class="reading">--</p><span>rpm</span></div></article>
-            <article class="bar-instrument"><h2>Throttle</h2><div id="throttle-bar" class="instrument-bar" data-trip-graph="throttlePct" role="meter" aria-label="Throttle percent" aria-valuemin="0" aria-valuemax="100"><span></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><div><p id="race-throttle" class="reading">--</p><span>%</span></div></article>
-            <article class="bar-instrument"><h2>Coolant</h2><div id="coolant-bar" class="instrument-bar" data-trip-graph="coolantC" role="meter" aria-label="Coolant temperature" aria-valuemin="-40" aria-valuemax="150"><span></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i></div><div><p id="race-coolant" class="reading">--</p><span>°C</span></div></article>
-          </div>
-          <article class="race-motion"><h2>G forces</h2><canvas id="race-gplot" width="500" height="430" aria-label="Race Monitor G-force plot"></canvas><p id="race-g-values" class="note">Waiting for Movement</p><p class="plot-key">Dotted avg · solid/dashed peaks</p><button id="open-gforces">Open G forces</button></article>
+          <div id="race-values" class="race-values"><p class="empty-state">Connect the car to discover its instruments, or configure them in Settings → Readings.</p></div>
+          <article class="race-motion"><h2>G forces</h2><canvas id="race-gplot" width="500" height="430" aria-label="Race Monitor G-force plot"></canvas><p id="race-g-values" class="note">Waiting for Movement</p><p class="plot-key">Hold an instrument 3 s to change</p><button id="open-gforces">Open G forces</button></article>
         </div>
       </div>
       <div id="race-motion" class="race-panel" data-race-panel="motion" hidden>
@@ -79,7 +74,7 @@
         <button data-setting="obd" aria-current="page">OBD adapter</button>
         <button data-setting="audio">Audio output</button>
         <button data-setting="sensor">Modulino</button>
-        <button data-setting="vehicle">Vehicle readings</button><button data-setting="appearance">Appearance</button><button data-setting="race">Race setup</button>
+        <button data-setting="vehicle">Readings</button><button data-setting="appearance">Appearance</button><button data-setting="race">Race setup</button>
       </nav>
       <p id="device-job" class="status" role="status">Choose a category to set up your devices.</p>
       <div id="pairing-confirm" class="pairing-prompt" hidden>
@@ -100,10 +95,11 @@
       </div>
       <div id="settings-vehicle" data-setting-panel="vehicle" hidden>
         <div class="settings-grid">
-          <article><h2>Vehicle instruments</h2><p class="note">Automatic uses readings advertised or previously observed on the last vehicle connected to this adapter. Custom lets you choose up to six instruments and their order.</p>
+          <article><h2 id="instrument-layout-title">Vehicle instruments</h2><div class="actions instrument-targets"><button type="button" data-instrument-target="vehicle" aria-pressed="true">Vehicle</button><button type="button" data-instrument-target="race_instruments" aria-pressed="false">Race Monitor</button></div><p id="instrument-layout-help" class="note">Automatic uses the car’s available readings. Custom lets you choose up to six instruments and their order.</p>
             <form id="vehicle-layout"><div class="actions vehicle-modes"><button type="button" data-vehicle-mode="auto" aria-pressed="true">Automatic</button><button type="button" data-vehicle-mode="custom" aria-pressed="false">Custom</button></div>
               <div class="vehicle-slots"><label>Slot 1<select name="slot1"></select></label><label>Slot 2<select name="slot2"></select></label><label>Slot 3<select name="slot3"></select></label><label>Slot 4<select name="slot4"></select></label><label>Slot 5<select name="slot5"></select></label><label>Slot 6<select name="slot6"></select></label></div>
               <div class="actions"><button type="submit">Save layout</button><button type="button" id="vehicle-layout-cancel">Discard edits</button></div></form><p id="vehicle-layout-note" class="note">Saved on this board.</p>
+            <p class="note">Display choices do not change the signals used for timing, distance, shift lights or logging. G forces uses the Modulino; Performance needs speed, and shift lights need RPM.</p>
           </article>
           <article><h2>What the car provides</h2><p id="vehicle-capability-status" class="note">No car history yet.</p><div id="vehicle-capabilities" class="capability-list"></div><p class="note">The adapter can move between cars. This list describes its last vehicle; support is checked again on connection. Unobserved does not mean unsupported.</p></article>
         </div>
@@ -158,6 +154,7 @@
   </main>
   <footer><span id="footer-sources">OBD -- / MCU --</span><span id="footer-mode">LOCAL DATA</span></footer>
   <nav class="main-nav" aria-label="Main screens"><button data-page="vehicle" aria-current="page">Vehicle</button><button data-page="race">Race Monitor</button><button data-page="diagnostics">Diagnostics</button><button data-page="recordings">Recordings</button></nav>
+  <div id="reading-dialog" class="pin-modal reading-modal" hidden role="dialog" aria-modal="true" aria-labelledby="reading-title"><article><div class="section-head"><h2 id="reading-title">Choose reading</h2><button id="reading-close" type="button">Cancel</button></div><p id="reading-help" class="note">Choose a replacement. This saves a custom layout.</p><div id="reading-options" class="reading-options"></div><p id="reading-status" class="note" role="status"></p></article></div>
   <div id="clear-dialog" class="pin-modal trip-modal" hidden role="dialog" aria-modal="true" aria-labelledby="clear-title"><article><h2 id="clear-title">Clear engine / emissions codes?</h2><p>This also erases freeze-frame information and resets emissions readiness. It does not fix the fault. Permanent codes cannot be erased by this command.</p><p class="note">Park with ignition on and engine off. Read codes on this connection first. Confirmation expires after 30 seconds.</p><div class="actions"><button id="clear-confirm">Clear codes</button><button id="clear-cancel">Keep codes</button></div></article></div>
   <div id="toast" role="alert" hidden></div>
   <div id="trip-dialog" class="pin-modal trip-modal" role="dialog" aria-modal="true" aria-labelledby="trip-title" hidden>

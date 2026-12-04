@@ -6,24 +6,27 @@ LABELS = {'speedKph': 'Speed', 'rpm': 'Engine', 'coolantC': 'Coolant',
           'fuelPct': 'Fuel level', 'ambientC': 'Ambient air', 'gear': 'Gear'}
 ORDER = tuple(LABELS)
 DEFAULT = {'mode': 'auto', 'fields': ['speedKph', 'rpm', 'coolantC', 'iatC', 'throttlePct']}
+RACE_DEFAULT = {'mode': 'auto', 'fields': ['speedKph', 'rpm', 'throttlePct', 'coolantC']}
+RACE_ORDER = ('speedKph', 'rpm', 'throttlePct', 'coolantC', 'iatC', 'batteryV', 'fuelPct', 'ambientC', 'gear')
 
 
-def validate_layout(payload):
+def validate_layout(payload, maximum=6):
     if not isinstance(payload, dict) or set(payload) != {'mode', 'fields'}:
-        raise ValueError('Choose automatic or custom Vehicle instruments')
+        raise ValueError('Choose automatic or custom instruments')
     fields = payload['fields']
-    if payload['mode'] not in ('auto', 'custom') or not isinstance(fields, list) or not 1 <= len(fields) <= 6:
-        raise ValueError('Choose between one and six instruments')
+    if payload['mode'] not in ('auto', 'custom') or not isinstance(fields, list) or not 1 <= len(fields) <= maximum:
+        raise ValueError(f'Choose between one and {maximum} instruments')
     if any(not isinstance(f, str) or f not in LABELS for f in fields) or len(set(fields)) != len(fields):
         raise ValueError('Choose each instrument only once')
     return {'mode': payload['mode'], 'fields': fields.copy()}
 
 
-def layout(settings, signals, profile, connected, seen):
+def layout(settings, signals, profile, connected, seen, target='vehicle'):
+    default, maximum, order = (RACE_DEFAULT, 4, RACE_ORDER) if target == 'race_instruments' else (DEFAULT, 6, ORDER)
     try:
-        config = validate_layout(settings.get('vehicle', DEFAULT))
+        config = validate_layout(settings.get(target, default), maximum)
     except ValueError:
-        config = validate_layout(DEFAULT)
+        config = validate_layout(default, maximum)
     items = []
     for field in ORDER:
         capability = (profile or {}).get('fields', {}).get(field, {})
@@ -41,8 +44,10 @@ def layout(settings, signals, profile, connected, seen):
                       'available': bool(available), 'supported': supported, 'observed': observed,
                       'last_seen': capability.get('last_seen'), 'status': status,
                       'pid': capability.get('pid')})
-    chosen = config['fields'] if config['mode'] == 'custom' else [i['id'] for i in items if i['available']][:6]
+    available = {item['id'] for item in items if item['available']}
+    chosen = config['fields'] if config['mode'] == 'custom' else [field for field in order if field in available][:maximum]
     return {'mode': config['mode'], 'configured': config['fields'], 'fields': chosen,
+            'maximum': maximum,
             'catalog': items, 'connected': connected,
             'support_known': bool((profile or {}).get('support_known')),
             'checked_at': (profile or {}).get('checked_at'), 'last_seen': (profile or {}).get('last_seen')}

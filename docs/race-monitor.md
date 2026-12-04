@@ -14,14 +14,38 @@ values are included.
 
 ## Instruments and shift indicator
 
-The instrument view combines speed, RPM, coolant, throttle and the Movement
-G plot. Open **Settings → Race setup**, choose a **Shift indicator** RPM appropriate
+The instrument view combines a main reading, up to three bars and the Movement
+G plot. Open **Settings → Readings → Race Monitor**, or hold an instrument
+for **three seconds** to choose a replacement from its popup.
+**Automatic** fills the instruments
+from the car's available signals, prioritising speed, RPM, throttle and coolant,
+then intake air and other readings. **Custom** lets you choose one to four
+readings: the first is the large main value, the rest are bars. Empty slots remove
+instruments. **Save layout** applies the choice independently of Vehicle's layout.
+Intake/ambient temperatures, ECU voltage, fuel and future CAN gear use the same
+catalog, availability status and trip summaries as Vehicle. A selected unavailable
+reading shows `--`; gear has no trip average.
+
+The hold picker saves a custom layout immediately, and choosing a reading
+already on screen swaps their positions. Cancel leaves the layout unchanged.
+Automatic/custom controls and the full layout editor stay in Settings.
+
+![Reading replacement popup on the UNO Q](screenshots/vehicle-console-reading-picker.png)
+
+These are display choices. Performance still uses timestamped speed; shift
+lights still use RPM; G forces uses Movement; logging still captures all
+available vehicle signals. Changing the display does not substitute another
+PID for those measurement inputs, stop a timer or change OBD polling.
+
+Open **Settings → Race setup**, choose a **Shift indicator** RPM appropriate
 for the engine and save the setup. It starts disabled, rather than guessing an engine's shift point.
 The segmented bar builds toward the selected RPM; **SHIFT** appears at the
 threshold. No throttle/ECU command is issued.
 
 Generic OBD does not provide a reliable gear number. The screen reports gear
-only if a future decoded CAN source supplies `gear` (1–10). It does not infer
+only if a future decoded CAN source supplies `gear` (1–10), or it is explicitly
+selected as an instrument. The extra gear box is hidden when unavailable or
+already selected elsewhere in the instrument layout. It does not infer
 gear from an unconfigured RPM/speed ratio. A stale RPM reading disables the cue.
 
 ## G forces

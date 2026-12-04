@@ -148,7 +148,7 @@ screen, native recovery/exit controls remain available if the backend fails.
 | --- | --- |
 | OBD adapter | Power the ELM327 in the car with ignition on; search, pair and select. PIN `1234` or `0000` is common. |
 | Audio output | Select Lineout for speakers, Headphones for aux, or pair/connect an A2DP receiver. |
-| Vehicle readings | Automatic selects available instruments; Custom saves up to six readings in your chosen order. |
+| Readings | Choose Vehicle (up to six instruments) or Race Monitor (main reading plus three bars); Automatic uses available signals, Custom saves your order. |
 | Modulino | Once firmware is installed, choose mounting axes, save and calibrate at rest. |
 | Appearance | Choose Renault LCD/Night, Arduino, Rally, Ice or the classic amber themes. |
 
@@ -158,7 +158,9 @@ needs another car test. Start exportable logs with **Vehicle → Record vehicle*
 and tap a diagnostic code for its offline description. Code clearing is a
 separate confirmed operation while parked with engine off and ignition on.
 [Device setup](vehicle-console.md#device-settings) explains status and retries.
-Settings opens from the header beside Theme. **Settings → Race setup** holds
+Settings opens from the header beside Theme. Hold a Vehicle or Race Monitor
+instrument for **three seconds** to change just that reading; full layouts and
+Automatic mode are in **Settings → Readings**. **Settings → Race setup** holds
 shift RPM and distance targets; [the timing guide](race-monitor.md) explains its sources.
 
 ## 7. Optional: add Modulino Movement

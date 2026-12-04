@@ -99,7 +99,7 @@ diagnostic scan in the car on December 4, 2026.
 
 ![Actual car capability and layout settings](screenshots/vehicle-console-settings-vehicle.png)
 
-**Vehicle → Choose readings**, or **Settings → Vehicle readings**, opens the
+**Settings → Readings → Vehicle** opens the
 layout controls. **Automatic** chooses up to six readings from advertised PID
 support, confirmed car history and decoded CAN observations. **Custom** lets
 you choose/order one to six readings; an empty slot removes an instrument.
@@ -107,6 +107,27 @@ Choose **Save layout** to apply edits. Instruments keep their positions during
 temporary dropouts; expired values show `--`, never cached values as live data.
 Intake and ambient temperatures participate in the same trip statistics as
 coolant. Gear can be selected when a future CAN source supplies it.
+
+Choose **Race Monitor** in those settings to edit its independent layout,
+with one main reading and up to three bars.
+Automatic prioritises speed/RPM/throttle/coolant, filling missing slots from
+other available metrics; Custom lets you choose their order. Vehicle and Race
+Monitor choices are saved separately. Draft edits survive switching between
+these two targets. Timing, distance, shift lights, G forces and logging continue
+to use their required sources regardless of the display choices.
+
+For a quick change, hold any Vehicle or Race Monitor instrument for **three
+seconds**. Its popup lists replacement readings with units and availability.
+Choosing an existing instrument swaps their positions; **Remove reading** is
+available when more than one instrument is shown. Selection saves a custom
+layout immediately; **Cancel** and choosing the current reading leave it
+unchanged. Short taps and moving your finger cancel the hold. Keyboard users
+can focus an instrument and press Enter. Restore **Automatic** in Settings.
+
+![Three-second reading picker on the UNO Q](screenshots/vehicle-console-reading-picker.png)
+
+*Actual app capture. Availability comes from the saved car history; disconnected
+readings remain blank.*
 
 The capability list distinguishes **Not supported**, **Not observed**,
 **No valid response**, previously observed and live readings. The older host

@@ -75,6 +75,42 @@ class CapabilityTests(unittest.TestCase):
             self.assertEqual(app.snapshot()['vehicle']['fields'], ['iatC','rpm'])
             self.assertEqual(app.settings['theme'], 'renaultsport');app.close()
 
+    def test_race_automatic_prioritises_instruments_and_replaces_missing_fields(self):
+        profile = Capabilities.empty()
+        for field in ('speedKph','rpm','iatC'):
+            profile['fields'][field]['last_seen'] = 100
+        signals = Signals().snapshot()
+        automatic = layout({}, signals, profile, False, set(), 'race_instruments')
+        self.assertEqual(automatic['fields'], ['speedKph','rpm','iatC'])
+        self.assertEqual(automatic['maximum'], 4)
+        profile['fields']['throttlePct']['supported'] = True
+        profile['fields']['coolantC']['supported'] = True
+        automatic = layout({}, signals, profile, True, set(), 'race_instruments')
+        self.assertEqual(automatic['fields'], ['speedKph','rpm','throttlePct','coolantC'])
+        profile['fields']['coolantC']['supported'] = False
+        self.assertEqual(layout({}, signals, profile, False, set(), 'race_instruments')['fields'],
+                         ['speedKph','rpm','throttlePct','iatC'])
+
+    def test_race_custom_layout_is_independent_of_vehicle_and_measurement_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Console(directory)
+            app.action('vehicle_layout', {'mode':'custom','fields':['speedKph','coolantC']})
+            config = app.race.config.copy()
+            app.race.launch_status = 'armed'
+            app.action('race_layout', {'mode':'custom','fields':['iatC','batteryV','throttlePct','fuelPct']})
+            self.assertEqual(app.race.launch_status, 'armed')
+            self.assertEqual(app.race.config, config)
+            self.assertEqual(app.snapshot()['race_instruments']['fields'], ['iatC','batteryV','throttlePct','fuelPct'])
+            self.assertEqual(app.snapshot()['vehicle']['fields'], ['speedKph','coolantC'])
+            for bad in ({'mode':'custom','fields':['speedKph','rpm','coolantC','iatC','batteryV']},
+                        {'mode':'custom','fields':['rpm','rpm']}, {'mode':'custom','fields':[]}):
+                with self.assertRaises(ValueError):app.action('race_layout',bad)
+            app.close()
+            restored = Console(directory)
+            self.assertEqual(restored.snapshot()['race_instruments']['fields'], ['iatC','batteryV','throttlePct','fuelPct'])
+            self.assertEqual(restored.snapshot()['vehicle']['fields'], ['speedKph','coolantC'])
+            restored.close()
+
 
 class VehicleLoggingTests(unittest.TestCase):
     def test_log_has_no_buffered_repeated_or_stale_samples_and_marks_gaps(self):

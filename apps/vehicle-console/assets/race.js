@@ -1,5 +1,6 @@
 'use strict';
 let raceTab='monitor',raceConfigKey='',raceViewAt=0,raceBusy=false;
+let raceInstrumentsKey='';
 function setRaceTab(name){
   raceTab=name;
   document.querySelectorAll('[data-race-panel]').forEach(panel=>panel.hidden=panel.dataset.racePanel!==name);
@@ -30,25 +31,56 @@ function raceViewLease(){
   if(state.page==='race'&&state.token&&Date.now()-raceViewAt>5000){raceViewAt=Date.now();requestAction('race_view',{active:true}).catch(()=>{});}
 }
 function lapTime(seconds){if(!Number.isFinite(seconds))return '--';const tenths=Math.floor(Math.max(0,seconds)*10);return `${Math.floor(tenths/600)}:${String(Math.floor(tenths/10)%60).padStart(2,'0')}.${tenths%10}`;}
+function renderRaceInstruments(data){
+  const layout=data.race_instruments||{},fields=layout.fields||[],catalog=layout.catalog||[];
+  const showGear=catalog.some(item=>item.id==='gear'&&item.available)&&!fields.includes('gear');
+  const key=JSON.stringify([fields,showGear]);
+  if(key!==raceInstrumentsKey){
+    raceInstrumentsKey=key;
+    const cards=fields.map((field,index)=>{
+      const item=catalog.find(i=>i.id===field)||{label:field,unit:data.signals[field]?.unit||''};
+      const card=document.createElement('article'),title=document.createElement('h2'),reading=document.createElement('p'),unit=document.createElement('span');
+      title.textContent=item.label;reading.className='reading';reading.dataset.raceReading=field;unit.textContent=item.unit;
+      card.dataset.raceInstrument=field;
+      if(index===0){
+        card.className='speed-instrument';const content=document.createElement('div'),current=document.createElement('div'),source=document.createElement('small'),summary=document.createElement('small');
+        current.className='speed-current';current.append(reading,unit);source.dataset.raceSource=field;summary.className='trip-summary';summary.dataset.tripSummary=field;
+        content.append(title,current,source,summary);card.append(content);
+        if(showGear){const gear=document.createElement('div');gear.className='gear-instrument';gear.innerHTML='<h2>Gear</h2><p class="reading" data-race-gear>--</p>';card.append(gear);}
+      }else{
+        card.className='bar-instrument';const bar=document.createElement('div'),current=document.createElement('div');
+        const scale=TRIP_SCALES[field]||[0,100];
+        bar.id=`race-bar-${field}`;bar.className='instrument-bar';bar.dataset.tripGraph=field;bar.dataset.raceBar=field;
+        bar.setAttribute('aria-label',`${item.label} ${item.unit}`);bar.setAttribute('aria-valuemin',scale[0]);bar.setAttribute('aria-valuemax',scale[1]);
+        bar.innerHTML='<span></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i>';current.append(reading,unit);card.append(title,bar,current);
+      }
+      bindReadingHold(card,'race_instruments',index);return card;
+    });
+    if(!cards.length){const empty=document.createElement('p');empty.className='empty-state';empty.textContent='Connect the car to discover its instruments, or configure them in Settings → Readings.';cards.push(empty);}
+    document.getElementById('race-values').replaceChildren(...cards);
+  }
+  document.querySelectorAll('[data-race-reading]').forEach(element=>{const signal=data.signals[element.dataset.raceReading];element.textContent=format(signal?.fresh?signal.value:null,element.dataset.raceReading==='batteryV'?1:0);});
+  document.querySelectorAll('[data-race-source]').forEach(element=>{
+    const field=element.dataset.raceSource,signal=data.signals[field],item=catalog.find(i=>i.id===field);
+    element.textContent=!state.online?'Unavailable':signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:item?.status||'Fresh reading unavailable';
+  });
+  document.querySelectorAll('[data-race-bar]').forEach(bar=>{
+    const field=bar.dataset.raceBar,signal=data.signals[field],value=signal?.fresh?signal.value:null,scale=TRIP_SCALES[field]||[0,100];
+    const maximum=field==='rpm'?(data.race.config.shift_rpm||scale[1]):scale[1];
+    const high=Math.max(maximum,data.trip?.vehicle?.[field]?.max||0,Number.isFinite(value)?value:0),low=scale[0];
+    bar.dataset.available=String(Number.isFinite(value));bar.setAttribute('aria-valuemin',low);bar.setAttribute('aria-valuemax',high);
+    if(Number.isFinite(value))bar.setAttribute('aria-valuenow',Math.max(low,Math.min(high,value)));else bar.removeAttribute('aria-valuenow');
+    bar.firstElementChild.style.width=`${Number.isFinite(value)?Math.max(0,Math.min(100,(value-low)/(high-low)*100)):0}%`;
+    bar.closest('article').title=!state.online?'Unavailable':signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${catalog.find(item=>item.id===field)?.label||field}`:catalog.find(item=>item.id===field)?.status||'Unavailable';
+  });
+  const gear=data.signals.gear;
+  document.querySelectorAll('[data-race-gear]').forEach(element=>element.textContent=gear?.fresh&&Number.isInteger(gear.value)&&gear.value>=1&&gear.value<=10?String(gear.value):'--');
+}
 function renderRace(data){
   const r=data.race;if(!r)return;
   raceViewLease();
   const online=state.online&&!raceBusy,l=r.launch||{},laps=r.laps||{},config=r.config;
-  document.getElementById('race-speed').textContent=format(r.speed_kph);
-  document.getElementById('race-rpm').textContent=format(r.rpm);
-  document.getElementById('race-coolant').textContent=format(data.signals.coolantC?.value);
-  document.getElementById('race-throttle').textContent=format(data.signals.throttlePct?.value);
-  document.getElementById('race-speed-source').textContent=r.speed_source?{ 'bluetooth-obd':'Bluetooth OBD','mcu-can':'MCU CAN'}[r.speed_source]||'Speed data':'Fresh speed unavailable';
-  const gear=data.signals.gear;
-  document.getElementById('race-gear').textContent=gear?.fresh&&Number.isInteger(gear.value)&&gear.value>=1&&gear.value<=10?String(gear.value):'--';
-  for(let [id,value,max] of [['rpm',r.rpm,config.shift_rpm||8000],['throttle',data.signals.throttlePct?.value,100],['coolant',data.signals.coolantC?.value,150]]){
-    const bar=document.getElementById(`${id}-bar`),available=Number.isFinite(value);
-    max=Math.max(max,data.trip?.vehicle?.[{rpm:'rpm',throttle:'throttlePct',coolant:'coolantC'}[id]]?.max||0,available?value:0);
-    const low=Number(bar.getAttribute('aria-valuemin'));
-    bar.dataset.available=String(available);bar.setAttribute('aria-valuemax',max);
-    if(available)bar.setAttribute('aria-valuenow',Math.max(low,Math.min(max,value)));else bar.removeAttribute('aria-valuenow');
-    bar.firstElementChild.style.width=`${available?Math.max(0,Math.min(100,(value-low)/(max-low)*100)):0}%`;
-  }
+  renderRaceInstruments(data);
   const light=document.getElementById('shift-light');light.dataset.shift=String(online&&r.shift);
   document.getElementById('shift-label').textContent=!config.shift_rpm?'Set shift RPM in Settings':!Number.isFinite(r.rpm)?`Shift at ${config.shift_rpm} rpm · waiting for RPM`:r.shift?'SHIFT ↑':`${format(r.rpm)} / ${config.shift_rpm} rpm`;
   document.querySelectorAll('#shift-segments span').forEach((segment,i)=>segment.classList.toggle('lit',online&&config.shift_rpm>0&&Number.isFinite(r.rpm)&&r.rpm>=config.shift_rpm*(.5+i*.05)));

@@ -64,6 +64,8 @@ class Console:
                     "trip": self.trip.snapshot(),
                     'vehicle': layout(self.settings, self.signals.snapshot(), self.obd_profile,
                                       self.obd_connected, self.vehicle_seen),
+                    'race_instruments': layout(self.settings, self.signals.snapshot(), self.obd_profile,
+                                               self.obd_connected, self.vehicle_seen, 'race_instruments'),
                     'vehicle_recording': {'active': self.vehicle_recorder.active,
                                           'count': self.vehicle_recorder.count},
                     'vehicle_runs': self.vehicle_recorder.runs(),
@@ -97,8 +99,9 @@ class Console:
                     raise ValueError('Invalid trip reset request')
                 self.trip.reset()
                 return {'ok': True, 'trip_id': self.trip.id}
-            elif name == 'vehicle_layout':
-                self.settings['vehicle'] = validate_layout(payload)
+            elif name in ('vehicle_layout', 'race_layout'):
+                target, maximum = ('race_instruments', 4) if name == 'race_layout' else ('vehicle', 6)
+                self.settings[target] = validate_layout(payload, maximum)
                 self._save_settings()
             elif name in ('vehicle_record_start','vehicle_record_stop'):
                 if payload:
