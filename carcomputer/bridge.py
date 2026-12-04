@@ -42,7 +42,7 @@ def main():
     elm = None
     retry_at = 0
     last_error_log = -60
-    selection_revision = 0
+    selection_revision = -1
     schedule = PollSchedule()
     try:
         while running:
@@ -52,13 +52,14 @@ def main():
                     elm.close()
                     elm = None
                 config.update(obd_address=address, obd_channel=channel)
-                capabilities.select(address)
+                capabilities.select(console.devices.snapshot()['obd']['address'])
                 state.values.clear()
                 with console.lock:
                     console.pending = False
                     console.clear_confirmation = None
                     console.latest = None
                 retry_at, selection_revision = 0, revision
+                console.devices.obd_status(False, revision=revision)
             if config["obd_address"] and elm is None and time.monotonic() >= retry_at:
                 try:
                     elm = ELM(config["obd_address"], config["obd_channel"], config["obd_timeout_seconds"])
@@ -69,15 +70,15 @@ def main():
                                  ','.join(f'{pid:02X}' for pid in sorted(elm.supported_pids)))
                 except (OSError, ValueError, AttributeError) as error:
                     logging.warning("ELM327 connection failed: %s", error)
-                    console.devices.obd_status(False, "Adapter connection failed; check ignition, range, PIN and RFCOMM channel. Retrying automatically.")
+                    console.devices.obd_status(False, "Adapter connection failed; check ignition, range, PIN and RFCOMM channel. Retrying automatically.", revision=revision)
                     retry_at = time.monotonic() + 10
                 else:
-                    console.devices.obd_status(True)
+                    console.devices.obd_status(True, revision=revision)
             performance = console.performance_active()
             if elm:
                 try:
                     for pid in schedule.plan(elm.pids, performance):
-                        if not running:
+                        if not running or console.devices.selection()[2] != revision:
                             break
                         reading = elm.read(pid)
                         capabilities.reading(pid, bool(reading))
@@ -87,11 +88,13 @@ def main():
                     logging.warning("ELM327 disconnected: %s", error)
                     elm.close()
                     elm = None
-                    console.devices.obd_status(False, "Adapter disconnected; retrying automatically. Check power and range.")
+                    console.devices.obd_status(False, "Adapter disconnected; retrying automatically. Check power and range.", revision=revision)
                     retry_at = time.monotonic() + 10
+            if console.devices.selection()[2] != revision:
+                continue # Close the old owner before publishing or scanning again.
             gps = read_gps(config["gps_file"], config["stale_seconds"])
             snapshot = state.snapshot(config["stale_seconds"], elm is not None, gps)
-            snapshot["obd_address"] = config["obd_address"]
+            snapshot["obd_address"] = console.devices.snapshot()['obd']['address']
             snapshot['obd_profile'] = capabilities.snapshot()
             console.publish(snapshot)
             state.save(snapshot)
@@ -102,7 +105,8 @@ def main():
                     logging.warning("LIVI telemetry unavailable: %s", error)
                     last_error_log = time.monotonic()
             # The polling thread owns all ELM operations; never race a second socket.
-            console.perform_scan(elm)
+            if console.devices.selection()[2] == revision:
+                console.perform_scan(elm)
             if args.once:
                 break
             deadline = time.monotonic() + (min(.1, config['poll_seconds']) if performance else config['poll_seconds'])

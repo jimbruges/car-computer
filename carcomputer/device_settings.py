@@ -61,6 +61,7 @@ def failure(error):
 
 class DeviceSettings:
     OPERATIONS = {"device_scan", "device_pair", "device_confirm", "device_cancel",
+                  'device_disconnect', 'device_forget',
                   "obd_select", "obd_reconnect", "audio_select", "audio_volume", "audio_test"}
 
     def __init__(self, config_path, bluetooth_factory=Bluetooth):
@@ -76,10 +77,12 @@ class DeviceSettings:
         self.factory = bluetooth_factory
         self.obd_address = config.get("obd_address", "")
         self.obd_channel = config.get("obd_channel", 1)
+        self.obd_enabled = bool(config.get('obd_enabled', bool(self.obd_address)))
+        self.audio_paused = set(config.get('bluetooth_audio_paused', []))
         self.state = {
             "available": True, "bluetooth": {"available": False, "devices": [], "error": "Checking Bluetooth…"},
-            "obd": {"address": self.obd_address, "channel": self.obd_channel, "connected": False,
-                    "message": "Waiting for OBD connection" if self.obd_address else "No OBD adapter selected"},
+            "obd": {"address": self.obd_address, "channel": self.obd_channel, "enabled": self.obd_enabled, "connected": False,
+                    "message": "OBD disconnected · automatic reconnect paused" if self.obd_address and not self.obd_enabled else "Waiting for OBD connection" if self.obd_address else "No OBD adapter selected"},
             "audio": {"available": False, "outputs": [], "selected": "", "error": "Checking audio…"},
             "job": {"status": "idle", "prompt": None},
         }
@@ -95,10 +98,14 @@ class DeviceSettings:
 
     def selection(self):
         with self.lock:
-            return self.obd_address, self.obd_channel, self.revision
+            return self.obd_address if self.obd_enabled else '', self.obd_channel, self.revision
 
-    def obd_status(self, connected, message=None):
+    def obd_status(self, connected, message=None, revision=None):
         with self.lock:
+            if revision is not None and revision != self.revision:
+                return
+            if not self.obd_enabled and self.obd_address:
+                connected, message = False, 'OBD disconnected · automatic reconnect paused'
             self.state["obd"].update(connected=connected, message=message or
                 ("Connected to the vehicle" if connected else "Connecting to adapter; check power and ignition" if self.obd_address else "No OBD adapter selected"))
 
@@ -131,6 +138,8 @@ class DeviceSettings:
             if not match or audio.get('selected_available') or self.state['job']['status'] == 'running':
                 return
             mac = match[1].replace('_', ':').upper()
+            if mac in self.audio_paused:
+                return
             device = next((d for d in self.state['bluetooth'].get('devices', []) if d['address'] == mac), None)
         if device and device['paired'] and device['audio'] and not device['phone']:
             try:
@@ -147,6 +156,8 @@ class DeviceSettings:
             public["devices"] = [{k: v for k, v in d.items() if k != "path"} for d in result["devices"]]
             public.update(available=True, error=None)
             with self.lock:
+                for device in public['devices']:
+                    device['audio_paused'] = device['address'] in self.audio_paused
                 self.state["bluetooth"] = public
         except Exception as error:
             with self.lock:
@@ -183,17 +194,48 @@ class DeviceSettings:
             with self.lock:
                 self.state["audio"].update(available=False, error="Audio service unavailable. Start LIVI and PipeWire.")
 
-    def _save_obd(self, mac, channel):
+    def _save_obd(self, mac, channel, enabled=True):
         # Preserve Cloud/GPS/other settings; never save Bluetooth PINs.
         with self.config_lock:
             config = json.loads(self.path.read_text())
-            config.update(obd_address=mac, obd_channel=channel)
+            config.update(obd_address=mac, obd_channel=channel, obd_enabled=bool(mac and enabled))
             atomic_json(self.path, config)
         with self.lock:
             self.obd_address, self.obd_channel = mac, channel
+            self.obd_enabled = bool(mac and enabled)
             self.revision += 1
-            self.state["obd"].update(address=mac, channel=channel, connected=False,
-                                    message="Connecting to adapter; check power and ignition" if mac else "OBD disabled")
+            self.state["obd"].update(address=mac, channel=channel, enabled=self.obd_enabled, connected=False,
+                                    message='OBD disconnected · automatic reconnect paused' if mac and not enabled else "Connecting to adapter; check power and ignition" if mac else "No OBD adapter selected")
+
+    @staticmethod
+    def _sink_address(identifier):
+        match = re.fullmatch(r'bluez_output\.((?:[0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2})\..+', identifier or '')
+        return match[1].replace('_', ':').upper() if match else None
+
+    def _pause_audio(self, mac, paused):
+        with self.config_lock:
+            config = json.loads(self.path.read_text())
+            with self.lock:
+                pending = self.audio_paused | {mac} if paused else self.audio_paused - {mac}
+            config['bluetooth_audio_paused'] = sorted(pending)
+            atomic_json(self.path, config)
+            with self.lock:
+                self.audio_paused = pending
+
+    def _release_audio_output(self, mac):
+        with self.lock:
+            audio = self.state['audio'].copy()
+        if self._sink_address(audio.get('selected') or audio.get('default')) != mac:
+            return
+        sinks = json.loads(command('pactl', '-f', 'json', 'list', 'sinks'))
+        wired = [sink for sink in sinks if sink['name'].startswith('alsa_output.')]
+        wired.sort(key=lambda sink: 'LineOut' not in sink['name'])
+        if wired:
+            self._audio_select(wired[0]['name'])
+        else:
+            ipc = ipc_client()
+            with ipc.connect('Vehicle Console audio disconnect') as (connection, _):
+                ipc.action(connection, 1, {'kind':'setConfig', 'patch': {'audioOutputDevice':'', 'audioOutputDeviceLabel':'System default', 'disableAudioOutput':True}})
 
     def _live_sink(self, identifier):
         sinks = json.loads(command("pactl", "-f", "json", "list", "sinks"))
@@ -214,6 +256,9 @@ class DeviceSettings:
         # LIVI watches this setting and moves its live streams without a phone restart.
         if identifier:
             command("pactl", "set-default-sink", sink["name"])
+        mac = self._sink_address(sink['name'])
+        if mac:
+            self._pause_audio(mac, False)
         self.refresh_audio()
 
     def _tone(self, identifier):
@@ -247,17 +292,25 @@ class DeviceSettings:
         required = {
             "device_scan": set(), "device_pair": {"address", "pin", "purpose"},
             "device_confirm": {"id", "accepted"}, "device_cancel": {"id"},
+            'device_disconnect': {'address', 'purpose'}, 'device_forget': {'address', 'purpose'},
             "obd_select": {"address", "channel"}, "obd_reconnect": set(),
             "audio_select": {"id"}, "audio_volume": {"id", "volume"}, "audio_test": {"id"},
         }[operation]
         if set(payload) != required:
             raise ValueError("Invalid device settings fields")
-        if operation in ("device_pair", "obd_select"):
+        if operation in ("device_pair", "obd_select", 'device_disconnect', 'device_forget'):
             if not isinstance(payload["address"], str):
                 raise ValueError("Choose a Bluetooth device from the list")
             mac = address(payload["address"]) if payload["address"] else ""
             payload["address"] = mac
-            if operation == "device_pair":
+            if operation in ('device_disconnect', 'device_forget'):
+                if not mac or payload['purpose'] not in ('obd', 'audio'):
+                    raise ValueError('Choose an OBD adapter or Bluetooth audio receiver')
+                with self.lock:
+                    device = next((d for d in self.state['bluetooth'].get('devices', []) if d['address'] == mac), None)
+                if not device or device['phone'] or device.get('low_energy') or (payload['purpose']=='audio' and not device['audio']) or (payload['purpose']=='obd' and (not device['serial'] or device['audio'])):
+                    raise ValueError('Choose a device from the refreshed OBD or audio list')
+            elif operation == "device_pair":
                 if not mac or payload["purpose"] not in ("obd", "audio"):
                     raise ValueError("Choose OBD or audio pairing")
                 if not isinstance(payload["pin"], str) or not re.fullmatch(r"[0-9]{1,16}", payload["pin"]):
@@ -291,7 +344,7 @@ class DeviceSettings:
         with self.lock:
             if self.state["job"]["status"] == "running":
                 raise ValueError("Wait for the current device operation or cancel pairing/search first")
-            if operation in ("device_pair", "device_scan") and self.bluetooth is None:
+            if operation in ("device_pair", "device_scan", 'device_disconnect', 'device_forget') and self.bluetooth is None:
                 raise ValueError("Bluetooth service unavailable")
             self.cancelled.clear()
             identifier = uuid.uuid4().hex
@@ -320,20 +373,40 @@ class DeviceSettings:
                     message = "Bluetooth media connected and selected for LIVI and Vehicle Console"
                 self.refresh_bluetooth()
                 self.refresh_audio()
+            elif operation in ('device_disconnect', 'device_forget'):
+                mac, purpose = payload['address'], payload['purpose']
+                forget = operation == 'device_forget'
+                # Stop reconnecting before touching BlueZ, including on failure.
+                if purpose == 'obd':
+                    with self.lock:
+                        selected, channel = self.obd_address, self.obd_channel
+                    if selected == mac:
+                        self._save_obd(mac, channel, enabled=False)
+                else:
+                    self._pause_audio(mac, True)
+                    self._release_audio_output(mac)
+                self.bluetooth.release_device(mac, purpose, forget)
+                if forget and purpose == 'obd' and selected == mac:
+                    self._save_obd('', channel, enabled=False)
+                if forget and purpose == 'audio':
+                    self._pause_audio(mac, False)
+                self.refresh_bluetooth();self.refresh_audio()
+                message = 'Device forgotten. Pair it again to use it; saved logs and scans are kept.' if forget else 'Disconnected · automatic reconnect paused. Use Connect / Reconnect when ready.'
             elif operation == "obd_select":
                 mac = payload["address"]
                 if mac:
                     if self.bluetooth is None:
                         raise ValueError("Bluetooth service unavailable")
                     device = self.bluetooth.device(mac)
-                    if not device["paired"] or device["phone"] or device.get("low_energy") or (device["audio"] and not device["serial"]):
+                    if not device["paired"] or device["phone"] or device.get("low_energy") or device['audio'] or not device['serial']:
                         raise ValueError("Pair the OBD adapter first")
                 self._save_obd(mac, payload["channel"])
             elif operation == "obd_reconnect":
                 with self.lock:
                     if not self.obd_address:
                         raise ValueError("Select an OBD adapter first")
-                    self.revision += 1
+                    mac, channel = self.obd_address, self.obd_channel
+                self._save_obd(mac, channel)
                 message = "OBD reconnect requested"
             elif operation == "audio_select":
                 self._audio_select(payload["id"])

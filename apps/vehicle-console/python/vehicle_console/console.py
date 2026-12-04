@@ -83,7 +83,7 @@ class Console:
                 if self.race.launch_status in ('armed','running') or self.race.lap:
                     raise ValueError('Stop race timing before clearing fault codes')
             return self.host.request(name, payload if name == 'clear_codes' else None)
-        if name in ("device_scan", "device_pair", "device_confirm", "device_cancel", "obd_select",
+        if name in ("device_scan", "device_pair", "device_confirm", "device_cancel", 'device_disconnect', 'device_forget', "obd_select",
                     "obd_reconnect", "audio_select", "audio_volume", "audio_test"):
             return self.host.request(name, payload)
         if name in ("projection", "settings", "scan"):

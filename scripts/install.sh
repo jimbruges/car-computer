@@ -65,6 +65,7 @@ sudo install -m 0440 -o root -g root "$EXTRACT_DIR/90-unoq-livi" /etc/sudoers.d/
 sudo systemctl daemon-reload
 python3 "$ROOT/scripts/configure.py"
 bash "$ROOT/scripts/configure-audio.sh"
+sudo python3 "$ROOT/scripts/configure-audio-realtime.py"
 sudo install -d -m 0755 -o root -g root /usr/local/lib/unoq-car-computer
 sudo install -m 0644 -o root -g root "$ROOT/scripts/recover-audio.py" /usr/local/lib/unoq-car-computer/recover-audio.py
 sudo install -m 0644 -o root -g root "$ROOT/systemd/unoq-audio-recovery.service" /etc/systemd/system/unoq-audio-recovery.service

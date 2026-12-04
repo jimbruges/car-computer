@@ -86,9 +86,14 @@ so different coordinate systems are not combined; vehicle summaries continue.
 5. Pairing trusts/selects the adapter and reconnects the existing telemetry
    owner. Wait for **Connected to the vehicle** before expecting readings.
 
+**Disconnect OBD** (or a device row's **Disconnect**) keeps the pairing and
+selected adapter but pauses automatic reconnect, including after app/board
+restart. Choose **Reconnect OBD** or **Use for OBD** to resume. **Forget…** in
+the device list asks for confirmation, removes the BlueZ pairing and clears
+the selected target when it matches. Saved car history, logs and scans remain.
+
 Use **Reconnect OBD** to retry or change **Serial channel** if the adapter uses
-another RFCOMM channel; 1 is the starting value. **Stop using OBD adapter**
-disables telemetry from it without removing its Bluetooth pairing.
+another RFCOMM channel; 1 is the starting value.
 
 This driver supports Bluetooth Classic SPP/RFCOMM ELM327. BLE-only variants
 need a different transport. Projection phones stay managed by LIVI and are
@@ -172,6 +177,14 @@ play a two-second tone. The existing 16-bit speaker fix is preserved.
 Offline outputs are labelled; reconnect the receiver or choose a wired output.
 A saved Bluetooth output retries every 30 seconds while selected; choosing a
 wired output stops those retries. Pairing remains saved after a media failure.
+
+Each paired receiver has **Disconnect** and **Forget…** controls. Disconnect
+pauses automatic retries across restarts and switches the selected receiver's
+playback to Lineout/another wired sink when available. If none is available,
+LIVI output is disabled until you select an output. **Connect & use** resumes
+the receiver and playback. Forget requires confirmation and removes its pairing
+and saved target, keeping the other devices and all logs/scans. Projection
+phones are managed in LIVI and are excluded from these controls.
 The connection job keeps its scoped agent through profile negotiation and
 retries a busy A2DP profile once. Failures are logged with their BlueZ cause and
 shown separately from pairing success. The user's My_Radiosat paired in the

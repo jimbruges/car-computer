@@ -21,6 +21,11 @@ replacement picker. Race Monitor has one main value and up to three bars.
 Both layouts support automatic capability selection or custom order;
 display choices do not change timing, shift or logging inputs.
 
+OBD and Bluetooth audio rows provide **Disconnect** and confirmed **Forget…**.
+Disconnect pauses reconnect across restarts; Forget removes pairing while
+keeping recordings and scans. A selected audio receiver falls back to a wired
+output on disconnect when available.
+
 **Settings → Appearance → Button sounds** adds Soft click, LCD beep and Twin
 chime, plus Off, preview and a separate volume control. Feedback plays locally
 on the device showing the WebUI; preference changes persist on the board.

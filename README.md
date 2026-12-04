@@ -109,6 +109,9 @@ For audio, open **Settings → Audio output**. Choose **Lineout playback** for t
 display speakers, **Headphones playback** for aux, or pair/connect an A2DP
 receiver and select its output. Start at a low volume.
 
+Paired adapters/receivers have **Disconnect** to pause reconnects and
+**Forget…** to remove pairing after confirmation. Logs and scans are retained.
+
 The four large bottom buttons remain visible on every screen. Main screens
 fit the display without scrolling; longer lists use pages. Settings may scroll.
 

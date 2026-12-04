@@ -80,6 +80,11 @@ workarounds; enables the display/telemetry services and switches the boot target
 to the kiosk. Each board generates and retains its own Wi-Fi password. Cloud
 remains disabled until provisioned.
 
+Audio setup includes S16LE playback and PipeWire real-time limits for the
+headless user session, adapted from Humdrum's measured UNO Q fixes.
+For an existing board, [apply the audio update](use-and-troubleshooting.md#audio-glitches-and-humdrum-findings)
+after deploying the new source. It uses board sudo only.
+
 After reboot, pair the Android phone with **UNO Q Car Computer** in **LIVI’s
 device settings**. Check touch at the centre/corners and start Android Auto.
 For speakers, select **LIVI Settings → Audio → Audio Output → Built-in Audio

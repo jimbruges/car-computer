@@ -88,7 +88,7 @@
             <div class="actions"><button data-device-scan>Search for devices</button><button data-device-cancel hidden>Cancel</button><button id="obd-reconnect">Reconnect OBD</button></div>
             <form id="obd-options"><label>Adapter PIN<select name="pin"><option>1234</option><option>0000</option><option>1111</option><option>6789</option><option value="custom">Other PIN…</option></select></label><label>Serial channel<select name="channel"></select></label><button type="submit">Save channel</button></form>
             <p class="note">Bluetooth Classic serial adapters are supported. BLE-only ELM327 variants need another driver. Channel 1 is usual; change it only if your adapter uses another channel.</p>
-            <button id="obd-disable">Stop using OBD adapter</button>
+            <button id="obd-disconnect">Disconnect OBD</button><p class="note">Disconnect keeps the pairing and pauses automatic reconnect until you choose Reconnect. Forget in the device list removes its pairing; logs and scans stay saved.</p>
           </article>
           <article><h2>Nearby / paired devices</h2><p class="note bluetooth-status">Checking Bluetooth…</p><div id="obd-devices" class="device-list"><p class="note">Search to find your adapter.</p></div></article>
         </div>
@@ -111,7 +111,7 @@
             <p class="note">Lineout: display speakers. Headphones: stereo aux jack. A Bluetooth receiver must support A2DP media playback.</p>
             <label class="volume-control">Output volume <output id="audio-volume-value">--</output><input id="audio-volume" type="range" min="0" max="100" step="5" value="25"></label>
             <div class="actions"><button id="audio-test">Play test tone</button></div>
-            <p class="note">Output selection is saved in LIVI and takes effect immediately. A saved Bluetooth output retries connection every 30 seconds while selected. Choose a wired output to stop those retries.</p>
+            <p class="note">Output selection is saved in LIVI and takes effect immediately. A saved Bluetooth output retries every 30 seconds while selected. Disconnect pauses retries and returns playback to a wired output when available; Forget removes the pairing.</p>
           </article>
           <article><h2>Bluetooth audio receiver</h2><p class="note">Put the stereo in pairing mode and search. On the stereo, select the UNO Q as the Bluetooth music player and disconnect another phone. Pairing and media connection are separate steps.</p>
             <div class="actions"><button data-device-scan>Search for devices</button><button data-device-cancel hidden>Cancel</button></div>
@@ -155,6 +155,7 @@
   <footer><span id="footer-sources">OBD -- / MCU --</span><span id="footer-mode">LOCAL DATA</span></footer>
   <nav class="main-nav" aria-label="Main screens"><button data-page="vehicle" aria-current="page">Vehicle</button><button data-page="race">Race Monitor</button><button data-page="diagnostics">Diagnostics</button><button data-page="recordings">Recordings</button></nav>
   <div id="reading-dialog" class="pin-modal reading-modal" hidden role="dialog" aria-modal="true" aria-labelledby="reading-title"><article><div class="section-head"><h2 id="reading-title">Choose reading</h2><button id="reading-close" type="button">Cancel</button></div><p id="reading-help" class="note">Choose a replacement. This saves a custom layout.</p><div id="reading-options" class="reading-options"></div><p id="reading-status" class="note" role="status"></p></article></div>
+  <div id="forget-dialog" class="pin-modal trip-modal" hidden role="dialog" aria-modal="true" aria-labelledby="forget-title"><article><h2 id="forget-title">Forget Bluetooth device?</h2><p id="forget-name"></p><p class="note">This removes the pairing and saved reconnect target. Pair again to use it. Saved logs and diagnostic scans are kept.</p><div class="actions"><button id="forget-confirm">Forget device</button><button id="forget-cancel">Keep device</button></div></article></div>
   <div id="clear-dialog" class="pin-modal trip-modal" hidden role="dialog" aria-modal="true" aria-labelledby="clear-title"><article><h2 id="clear-title">Clear engine / emissions codes?</h2><p>This also erases freeze-frame information and resets emissions readiness. It does not fix the fault. Permanent codes cannot be erased by this command.</p><p class="note">Park with ignition on and engine off. Read codes on this connection first. Confirmation expires after 30 seconds.</p><div class="actions"><button id="clear-confirm">Clear codes</button><button id="clear-cancel">Keep codes</button></div></article></div>
   <div id="toast" role="alert" hidden></div>
   <div id="trip-dialog" class="pin-modal trip-modal" role="dialog" aria-modal="true" aria-labelledby="trip-title" hidden>

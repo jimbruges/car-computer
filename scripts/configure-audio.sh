@@ -18,6 +18,12 @@ if [[ -f "$TARGET" ]] && ! grep -q '^# Managed by unoq-car-computer\.' "$TARGET"
 fi
 install -d -m 0755 "$(dirname "$TARGET")"
 install -m 0644 "$SOURCE" "$TARGET"
+BT_TARGET="$HOME/.config/wireplumber/wireplumber.conf.d/52-unoq-bluetooth.conf"
+if [[ -f "$BT_TARGET" ]] && ! grep -q '^# Managed by unoq-car-computer\.' "$BT_TARGET"; then
+  echo "Existing unmanaged Bluetooth audio override: $BT_TARGET. Review before replacing." >&2
+  exit 1
+fi
+install -m 0644 "$ROOT/config/wireplumber/52-unoq-bluetooth.conf" "$BT_TARGET"
 if [[ ${1:-} == --restart ]]; then
   export XDG_RUNTIME_DIR="/run/user/$(id -u)"
   systemctl --user restart wireplumber.service

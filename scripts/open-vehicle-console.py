@@ -19,6 +19,7 @@ parser.add_argument('--reading-picker', action='store_true', help='show the firs
 parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "settings"), default="vehicle")
 parser.add_argument('--race-tab', choices=('monitor','motion','timing','laps'), default='monitor')
 parser.add_argument("--setting", choices=("obd", "audio", "sensor", "vehicle", "appearance", "race"), default="obd", help="settings category to capture")
+parser.add_argument('--settings-scroll', type=int, default=0, help='scroll Settings by this many pixels for a screenshot')
 parser.add_argument("--check-stability", action="store_true", help="exercise real navigation clicks across asynchronous renders for 30 seconds")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
 parser.add_argument('--check-reading-edit', action='store_true', help='test three-second holds and real layout saves, then restore both saved layouts')
@@ -338,6 +339,16 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
           }
           checks.deviceSettings = state.data?.settings?.available === true;
           checks.bluetoothStatus = state.data?.settings?.bluetooth?.available === true;
+          checks.deviceReleaseControls=[...document.querySelectorAll('[data-device-forget]')].length>=2&&[...document.querySelectorAll('[data-device-disconnect]')].length>=2;
+          setPage('settings');setSetting('obd');
+          const settingsBefore=JSON.stringify(state.data.settings);
+          document.querySelector('#obd-devices [data-device-forget]').click();
+          checks.forgetConfirmation=!document.getElementById('forget-dialog').hidden&&forgetDevice?.purpose==='obd';
+          document.getElementById('forget-cancel').click();
+          checks.forgetCancelUnchanged=document.getElementById('forget-dialog').hidden&&forgetDevice===null&&JSON.stringify(state.data.settings)===settingsBefore;
+          setSetting('audio');document.querySelector('#audio-devices [data-device-forget]').click();
+          checks.forgetAudioTarget=forgetDevice?.purpose==='audio';document.getElementById('forget-cancel').click();
+          setSetting('vehicle');
           checks.vehicleCapabilities=state.data.vehicle?.catalog?.length===9;
           checks.vehicleCards=document.querySelectorAll('#vehicle-cards [data-signal]').length===state.data.vehicle.fields.length;
           const vehicleForm=document.getElementById('vehicle-layout');
@@ -532,6 +543,9 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
         def positioned(webview,result,*_):
             view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, saved, None)
         position = "setPage("+json.dumps(args.page)+");setRaceTab("+json.dumps(args.race_tab)+");setSetting("+json.dumps(args.setting)+");document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);"
+        position += 'document.getElementById("toast").hidden=true;'
+        if args.page == 'settings':
+            position += 'document.querySelector("main").scrollTop='+str(max(0,args.settings_scroll))+';'
         if args.reading_picker and args.page in ('vehicle', 'race'):
             target = 'vehicle' if args.page == 'vehicle' else 'race_instruments'
             container = 'vehicle-cards' if args.page == 'vehicle' else 'race-values'

@@ -347,3 +347,48 @@ not establish the cause of that one native teardown warning.
 Screenshots and both App Lab packages were refreshed with real stationary
 Movement data and blank disconnected car readings. The updater preserved
 settings, recordings and host history. No MCU firmware was changed.
+
+## Bluetooth release controls and Humdrum audio review · December 4, 2026
+
+Reviewed jimbruges/humdrum at `f767831`, including the measured audio handoff and
+the `38a744f`, `1d3bcd3` and `a996e96` fixes. This UNO Q already uses S16LE/48 kHz
+playback. Its PipeWire data thread was ordinary TS scheduling; user@1000 had
+LimitRTPRIO=0 and the CPU governor was schedutil. Applied Humdrum's real-time
+limit approach through a board-only root operation: PipeWire's data loop now
+shows FF priority 88, and WirePlumber/Pulse data loops FF 83. Services and wired
+sinks are healthy. A short idle pw-top sample had zero errors but does not
+validate music playback or prove that the reported glitches are gone.
+
+The base installer now includes the limits. The standalone updater supports
+live application without a user-manager restart/reboot. Added headless BlueZ
+seat-monitoring override and disabled HFP/HSP backend fallback while keeping
+LIVI's two existing A2DP roles. Did not copy Humdrum's custom agent, incoming
+audio/DSP graph, receiver-only role, forced quantum or Classic-only controller
+settings. Those do not match the projection plus car-audio architecture.
+
+The running kernel is still `7.0.0-g122c2c22d838`; Arduino apt metadata offers
+`linux-image-7.0.14-arduino1+` at `7.0.14-gf2e5cd16ede5-1`. Humdrum reports the
+GENI RX-DMA fix in that series. No kernel installation or reboot was performed;
+Waveshare/device-tree compatibility and a future boot need separate validation.
+The current journal had recurring unsupported LE-advertising opcode 0x2039,
+but no observed RX-DMA-stall or controller-crash signature in the reviewed boot
+window. A separate upstream controller-recovery report remains open.
+
+Settings now supplies Disconnect and confirmed Forget for OBD and A2DP devices.
+Disconnect persists the reconnect pause; selected car audio moves to a live
+wired sink when possible. Forget clears the pairing and matching saved target,
+preserving logs, history, scans and other configuration. Phones/wrong roles are
+rejected at UI and host/BlueZ boundaries; media disconnect targets only the
+requested A2DP profile. OBD source changes interrupt the one polling owner,
+reject stale connection status and clear live samples while keeping a paused
+adapter's capability profile.
+
+The complete board suite ran 138 tests: 137 passed, one optional Cloud SDK skip.
+New tests cover persisted disconnect/reconnect, forget cleanup, failed removal,
+wrong-device rejection, adapter selection, media fallback and disabled output
+when no wired sink exists. Live WebKit passed 125 checks, including both device
+lists and Forget cancellation. Real API OBD disconnect kept pairing and the
+paused state survived a telemetry restart; reconnect restored its enabled
+state. That test's first reconnect raced host-socket recovery (503); retry after
+readiness succeeded. No real device was forgotten, and the car remains out of
+range. Listening confirmation for Android Auto and car A2DP is pending.

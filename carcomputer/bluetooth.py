@@ -167,6 +167,8 @@ class Bluetooth:
             raise ValueError("Pair the projection phone in LIVI. Choose an OBD adapter or audio receiver here.")
         if device["low_energy"]:
             raise ValueError("BLE-only devices need another driver. Use a Bluetooth Classic OBD adapter or A2DP receiver.")
+        if purpose not in ('obd', 'audio') or (purpose == 'obd' and device['audio']) or (purpose == 'audio' and not device['audio'] and device['paired']):
+            raise ValueError('Choose the device’s OBD or A2DP role from the list')
         # Keep our target-scoped agent for the entire pairing/profile handshake,
         # including reconnecting an already paired receiver. LIVI's phone agent
         # must not be asked to authorize this application's car-audio operation.
@@ -229,6 +231,19 @@ class Bluetooth:
                         raise ValueError('Audio connection cancelled')
                 else:
                     time.sleep(.5)
+
+    def release_device(self, mac, purpose, forget=False):
+        device = self.device(mac)
+        if purpose not in ('obd', 'audio') or device['phone'] or device.get('low_energy') or (purpose == 'audio' and not device['audio']) or (purpose == 'obd' and (not device['serial'] or device['audio'])):
+            raise ValueError('Choose an OBD adapter or audio receiver, not a projection phone')
+        if forget:
+            adapter = device['path'].rsplit('/dev_', 1)[0]
+            self.call(adapter, 'org.bluez.Adapter1', 'RemoveDevice', '(o)', (device['path'],))
+        elif device['connected']:
+            if purpose == 'audio':
+                self.call(device['path'], 'org.bluez.Device1', 'DisconnectProfile', '(s)', (A2DP_SINK,))
+            else:
+                self.call(device['path'], 'org.bluez.Device1', 'Disconnect')
 
     def cancel(self):
         with self.lock:

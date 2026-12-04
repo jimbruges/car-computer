@@ -144,25 +144,42 @@ document.querySelectorAll('[data-device-cancel]').forEach(button=>button.addEven
 $('pairing-accept').addEventListener('click',()=>deviceAction('device_confirm',{id:state.data?.settings?.job?.id,accepted:true}));
 $('pairing-decline').addEventListener('click',()=>deviceAction('device_confirm',{id:state.data?.settings?.job?.id,accepted:false}));
 $('obd-reconnect').addEventListener('click',()=>deviceAction('obd_reconnect'));
-$('obd-disable').addEventListener('click',()=>deviceAction('obd_select',{address:'',channel:1}));
+$('obd-disconnect').addEventListener('click',()=>deviceAction('device_disconnect',{address:state.data?.settings?.obd?.address,purpose:'obd'}));
+let forgetDevice=null;
+function showForgetDevice(device,purpose){
+  forgetDevice={address:device.address,purpose};$('forget-name').textContent=`${device.name} · ${device.address}`;
+  $('forget-confirm').disabled=!state.online||settingsRequest||state.data?.settings?.job?.status==='running';
+  $('forget-dialog').hidden=false;$('forget-cancel').focus();
+}
+$('forget-cancel').addEventListener('click',()=>{$('forget-dialog').hidden=true;forgetDevice=null;});
+$('forget-confirm').addEventListener('click',()=>{if(!forgetDevice)return;const chosen=forgetDevice;forgetDevice=null;$('forget-dialog').hidden=true;deviceAction('device_forget',chosen);});
 for(let i=1;i<=30;i++){const option=document.createElement('option');option.value=i;option.textContent=i;$('obd-options').elements.channel.append(option);}
 $('obd-options').addEventListener('submit',event=>{event.preventDefault();deviceAction('obd_select',{address:state.data?.settings?.obd?.address,channel:Number($('obd-options').elements.channel.value)});});
 $('audio-output').addEventListener('submit',event=>{event.preventDefault();deviceAction('audio_select',{id:$('audio-output').elements.output.value});});
 $('audio-test').addEventListener('click',()=>deviceAction('audio_test',{id:state.data?.settings?.audio?.selected||''}));
 $('audio-volume').addEventListener('input',()=>{$('audio-volume-value').textContent=`${$('audio-volume').value}%`;});
 $('audio-volume').addEventListener('change',()=>deviceAction('audio_volume',{id:state.data?.settings?.audio?.selected||'',volume:Number($('audio-volume').value)}));
-function renderDeviceList(kind,devices,selected,busy,available){
-  const filtered=devices.filter(d=>!d.phone&&(d.named||d.paired||d.serial||d.audio)&&(!d.low_energy||d.named)&&(kind==='obd'?(!d.audio||d.serial):d.audio||!d.serial));
-  const key=JSON.stringify([filtered,selected,busy,available]);if(deviceKeys[kind]===key)return;deviceKeys[kind]=key;
+function renderDeviceList(kind,devices,selected,busy,available,enabled=true){
+  const filtered=devices.filter(d=>!d.phone&&(d.named||d.paired||d.serial||d.audio)&&(!d.low_energy||d.named)&&(kind==='obd'?!d.audio:d.audio||!d.serial));
+  const key=JSON.stringify([filtered,selected,busy,available,enabled]);if(deviceKeys[kind]===key)return;deviceKeys[kind]=key;
   const rows=filtered.map(device=>{
     const row=document.createElement('div');row.className='device-row';
     const label=document.createElement('p');label.textContent=device.name;
-    const info=document.createElement('small');info.textContent=`${device.address} · ${device.connected?'Connected':device.paired?'Paired':'Not paired'}${device.address===selected?' · Selected':''}${device.serial?' · Serial':''}${device.audio?' · A2DP':''}${device.low_energy?' · BLE driver required':''}`;label.append(info);
-    const button=document.createElement('button');button.textContent=device.low_energy?'Unsupported':device.paired?(kind==='obd'?'Use for OBD':'Connect & use'):'Pair';button.disabled=busy||!available||device.low_energy||(kind==='obd'&&device.address===selected);
+    const paused=kind==='obd'?device.address===selected&&!enabled:device.audio_paused;
+    const info=document.createElement('small');info.textContent=`${device.address} · ${device.connected?'Connected':device.paired?'Paired':'Not paired'}${device.address===selected?' · Selected':''}${paused?' · Reconnect paused':''}${device.serial?' · Serial':''}${device.audio?' · A2DP':''}${device.low_energy?' · BLE driver required':''}`;label.append(info);
+    const button=document.createElement('button');button.textContent=device.low_energy?'Unsupported':device.paired?(kind==='obd'?'Use for OBD':'Connect & use'):'Pair';button.disabled=busy||!available||device.low_energy||(kind==='obd'&&device.address===selected&&enabled);
     button.addEventListener('click',()=>{
       if(kind==='obd'&&device.paired){deviceAction('obd_select',{address:device.address,channel:1});}
       else{deviceAction('device_pair',{address:device.address,pin:kind==='obd'?$('obd-options').elements.pin.value:$('audio-pin').value,purpose:kind});}
-    });row.append(label,button);return row;
+    });
+    const controls=document.createElement('div');controls.className='device-controls';controls.append(button);
+    if(device.paired&&!device.low_energy){
+      const disconnect=document.createElement('button');disconnect.textContent='Disconnect';disconnect.dataset.deviceDisconnect=device.address;disconnect.disabled=busy||!available||paused;
+      disconnect.addEventListener('click',()=>deviceAction('device_disconnect',{address:device.address,purpose:kind}));
+      const forget=document.createElement('button');forget.textContent='Forget…';forget.dataset.deviceForget=device.address;forget.disabled=busy||!available;forget.addEventListener('click',()=>showForgetDevice(device,kind));
+      controls.append(disconnect,forget);
+    }
+    row.append(label,controls);return row;
   });
   if(!rows.length){const p=document.createElement('p');p.className='note';p.textContent=available?'No suitable devices found yet. Check power/pairing mode and search.':'Bluetooth unavailable. Check the vehicle service.';rows.push(p);}
   replaceChildren($(`${kind}-devices`),rows);
@@ -170,7 +187,7 @@ function renderDeviceList(kind,devices,selected,busy,available){
 function renderSettings(data){
   const s=data.settings||{},bt=s.bluetooth||{},obd=s.obd||{},audio=s.audio||{},job=s.job||{};
   const available=s.available&&!data.sources.host&&state.online,busy=settingsRequest||job.status==='running';
-  const operationLabels={device_scan:'Searching for Bluetooth devices…',device_pair:'Pairing / connecting…',obd_select:'Selecting OBD adapter…',obd_reconnect:'Requesting reconnect…',audio_select:'Switching audio output…',audio_volume:'Setting volume…',audio_test:'Playing a two-second tone…'};
+  const operationLabels={device_scan:'Searching for Bluetooth devices…',device_pair:'Pairing / connecting…',device_disconnect:'Disconnecting device…',device_forget:'Forgetting Bluetooth pairing…',obd_select:'Selecting OBD adapter…',obd_reconnect:'Requesting reconnect…',audio_select:'Switching audio output…',audio_volume:'Setting volume…',audio_test:'Playing a two-second tone…'};
   $('device-job').textContent=!available?'Device settings unavailable. Check the vehicle service.':job.status==='running'?operationLabels[job.operation]||'Working…':job.message||'Choose a category to set up your devices.';
   if(job.id&&['complete','error','cancelled'].includes(job.status)&&lastDeviceJob!==job.id){lastDeviceJob=job.id;toast(job.message);}
   document.querySelectorAll('.bluetooth-status').forEach(el=>el.textContent=bt.available?`Bluetooth ${bt.powered?'on':'off'}${bt.discovering?' · searching':''} · ${bt.devices?.length||0} devices found` :bt.error||'Bluetooth unavailable');
@@ -184,10 +201,13 @@ function renderSettings(data){
   const selected=(bt.devices||[]).find(d=>d.address===obd.address);
   $('obd-selected').textContent=obd.address?`${selected?.name||'Selected adapter'} · ${obd.address} · channel ${obd.channel}`:'No adapter selected';
   if(!document.activeElement?.closest('#obd-options'))$('obd-options').elements.channel.value=String(obd.channel||1);
-  ['obd-reconnect','obd-disable'].forEach(id=>$(id).disabled=!available||!obd.address||busy);
+  $('obd-reconnect').disabled=!available||!obd.address||busy;
+  $('obd-disconnect').disabled=!available||!obd.address||obd.enabled===false||busy;
+  $('forget-confirm').disabled=!available||busy||!forgetDevice;
   $('obd-options').querySelector('button[type="submit"]').disabled=!available||!obd.address||busy;
-  renderDeviceList('obd',bt.devices||[],obd.address,busy,available&&bt.available);
-  renderDeviceList('audio',bt.devices||[],null,busy,available&&bt.available);
+  renderDeviceList('obd',bt.devices||[],obd.address,busy,available&&bt.available,obd.enabled!==false);
+  const audioMac=(audio.selected||audio.default||'').match(/^bluez_output\.((?:[0-9A-Fa-f]{2}_){5}[0-9A-Fa-f]{2})\./)?.[1]?.replaceAll('_',':').toUpperCase();
+  renderDeviceList('audio',bt.devices||[],audioMac,busy,available&&bt.available);
   const key=JSON.stringify([audio.outputs,audio.selected]);
   if(key!==outputKey){
     outputKey=key;const select=$('audio-output').elements.output,old=select.value;

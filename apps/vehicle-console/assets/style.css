@@ -462,3 +462,6 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .reading-modal .note{font-size:16px!important;line-height:1.3;margin:0}
 :root[data-theme="renaultsport"] .reading-options button{font-size:24px}
 :root .pin-modal article{background:var(--panel)}
+.device-row{flex-wrap:wrap;gap:12px}.device-row>p{flex:1 1 180px}
+.device-controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}.device-controls button{min-height:60px;padding:10px 14px;font-size:17px}
+:root[data-theme="renaultsport"] .device-controls button{font-size:22px}

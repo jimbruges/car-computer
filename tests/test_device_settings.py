@@ -44,6 +44,11 @@ class FakeBluetooth:
     def close(self):
         pass
 
+    def release_device(self, mac, purpose, forget=False):
+        self.devices[0]['connected'] = False
+        if forget:
+            self.devices.clear()
+
 
 class SettingsTests(unittest.TestCase):
     def setUp(self):
@@ -181,6 +186,86 @@ class SettingsTests(unittest.TestCase):
             self.settings.next_audio_retry=0;self.settings.state['audio']['selected']='alsa_output.speakers'
             self.settings._retry_saved_audio();self.assertEqual(action.call_count,1)
 
+    def test_obd_disconnect_survives_restart_and_reconnect_keeps_pairing(self):
+        self.pair();self.finish()
+        self.settings.action('device_disconnect', {'address':MAC,'purpose':'obd'})
+        self.assertEqual(self.finish()['status'],'complete')
+        self.assertEqual(self.settings.snapshot()['obd']['address'], MAC)
+        self.assertFalse(self.settings.snapshot()['obd']['enabled'])
+        self.assertEqual(self.settings.selection()[0], '')
+        self.assertTrue(self.settings.bluetooth.devices[0]['paired'])
+        restored = DeviceSettings(self.path)
+        self.assertEqual(restored.selection()[0], '')
+        self.assertEqual(restored.snapshot()['obd']['address'], MAC)
+        self.settings.obd_status(True, revision=0)
+        self.assertFalse(self.settings.snapshot()['obd']['connected'])
+        self.settings.action('obd_reconnect', {});self.finish()
+        self.assertEqual(self.settings.selection()[0], MAC)
+
+    def test_forget_obd_removes_pairing_and_saved_target_preserves_other_config(self):
+        self.pair();self.finish()
+        self.settings.action('device_forget', {'address':MAC,'purpose':'obd'})
+        self.assertEqual(self.finish()['status'],'complete')
+        config=json.loads(self.path.read_text())
+        self.assertEqual(config['obd_address'], '')
+        self.assertFalse(config['obd_enabled'])
+        self.assertEqual(config['cloud_fields'], ['rpm'])
+        self.assertEqual(self.settings.snapshot()['bluetooth']['devices'], [])
+
+    def test_audio_disconnect_pauses_retries_and_falls_back_only_for_selected_receiver(self):
+        self.settings.bluetooth.devices[0].update(serial=False,audio=True,paired=True,connected=True)
+        self.settings.refresh_bluetooth();self.settings.state['audio'].update(selected=SINK,selected_available=True)
+        wired='alsa_output.platform-sound.HiFi__LineOut__sink'
+        with patch('carcomputer.device_settings.command',return_value=json.dumps([{'name':wired}])),patch.object(self.settings,'_audio_select') as select:
+            self.settings.action('device_disconnect', {'address':MAC,'purpose':'audio'})
+            self.assertEqual(self.finish()['status'],'complete');select.assert_called_once_with(wired)
+        self.assertIn(MAC, DeviceSettings(self.path).audio_paused)
+        self.assertTrue(self.settings.snapshot()['bluetooth']['devices'][0]['paired'])
+        with patch.object(self.settings, 'action') as action:
+            self.settings.next_audio_retry=0;self.settings.state['audio']['selected_available']=False
+            self.settings._retry_saved_audio();action.assert_not_called()
+        self.settings._pause_audio(MAC, False)
+        with patch.object(self.settings,'action') as action:
+            self.settings.next_audio_retry=0;self.settings._retry_saved_audio();action.assert_called_once()
+        self.settings.state['audio']['selected']=wired
+        with patch.object(self.settings,'_audio_select') as select:
+            self.settings.action('device_forget', {'address':MAC,'purpose':'audio'})
+            self.assertEqual(self.finish()['status'],'complete');select.assert_not_called()
+        self.assertNotIn(MAC, self.settings.audio_paused)
+
+    def test_disconnect_forget_reject_phones_wrong_roles_and_extra_fields(self):
+        for payload in [{'address':MAC,'purpose':'phone'}, {'address':MAC,'purpose':'audio'},
+                        {'address':'00:00:00:00:00:00','purpose':'obd'}, {'address':MAC,'purpose':'obd','force':True}]:
+            for operation in ('device_disconnect','device_forget'):
+                with self.assertRaises(ValueError):self.settings.action(operation,payload)
+        self.settings.bluetooth.devices[0]['phone']=True;self.settings.refresh_bluetooth()
+        with self.assertRaises(ValueError):self.settings.action('device_forget',{'address':MAC,'purpose':'obd'})
+        self.assertIsNone(self.settings.worker)
+
+    def test_release_failure_keeps_reconnect_paused_and_pairing_available(self):
+        self.pair();self.finish()
+        with patch.object(self.settings.bluetooth,'release_device',side_effect=RuntimeError('NotReady')):
+            self.settings.action('device_forget',{'address':MAC,'purpose':'obd'})
+            self.assertEqual(self.finish()['status'],'error')
+        self.assertTrue(self.settings.bluetooth.devices[0]['paired'])
+        self.assertEqual(self.settings.snapshot()['obd']['address'],MAC)
+        self.assertEqual(self.settings.selection()[0],'')
+
+    def test_audio_release_without_wired_output_disables_playback_and_clears_saved_sink(self):
+        self.settings.state['audio'].update(selected=SINK,default=SINK)
+        @contextmanager
+        def connect(_):yield None, {}
+        class IPC:
+            pass
+        ipc=IPC();ipc.connect=connect
+        from unittest.mock import Mock
+        ipc.action=Mock()
+        with patch('carcomputer.device_settings.command',return_value='[]'),patch('carcomputer.device_settings.ipc_client',return_value=ipc):
+            self.settings._release_audio_output(MAC)
+        patch_sent=ipc.action.call_args.args[2]['patch']
+        self.assertEqual(patch_sent['audioOutputDevice'],'')
+        self.assertTrue(patch_sent['disableAudioOutput'])
+
 
 class Invocation:
     def __init__(self):
@@ -278,6 +363,21 @@ class AgentTests(unittest.TestCase):
             self.agent.connect_audio({'path':'/receiver'})
         self.assertEqual([x[1] for x in calls],['ConnectProfile','DisconnectProfile','ConnectProfile'])
         self.assertTrue(all(x[0]=='/receiver' and x[2][-1]==(A2DP_SINK,) for x in calls))
+
+    def test_release_device_targets_only_obd_or_receiver_and_removes_from_its_adapter(self):
+        device={'path':'/org/bluez/hci1/dev_AA_BB_CC_DD_EE_FF','phone':False,'low_energy':False,'audio':True,'serial':False,'connected':True}
+        self.agent.device=lambda mac:device.copy()
+        calls=[];self.agent.call=lambda *args,**kwargs:calls.append(args)
+        self.agent.release_device(MAC,'audio')
+        self.assertEqual(calls[-1][2:],('DisconnectProfile','(s)',(A2DP_SINK,)))
+        self.agent.release_device(MAC,'audio',True)
+        self.assertEqual(calls[-1],('/org/bluez/hci1','org.bluez.Adapter1','RemoveDevice','(o)',(device['path'],)))
+        with self.assertRaises(ValueError):self.agent.release_device(MAC,'obd',True)
+        device.update(audio=False,serial=True)
+        self.agent.release_device(MAC,'obd')
+        self.assertEqual(calls[-1][2: ],('Disconnect',))
+        device['phone']=True
+        with self.assertRaises(ValueError):self.agent.release_device(MAC,'obd',True)
 
 
 if __name__ == "__main__":

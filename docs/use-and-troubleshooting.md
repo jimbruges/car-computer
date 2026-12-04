@@ -53,6 +53,44 @@ bash ~/unoq-car-computer/scripts/configure-audio.sh --restart
 
 This restarts WirePlumber and briefly interrupts audio. The setting survives service restarts and is loaded at boot. Playback after a fresh WirePlumber restart was confirmed without any codec-reset service. To roll back the format setting, remove `~/.config/wireplumber/wireplumber.conf.d/51-unoq-pcm-format.conf` and restart WirePlumber.
 
+### Audio glitches and Humdrum findings
+
+The [Humdrum audio handoff](https://github.com/jimbruges/humdrum/blob/f767831/docs/handoff-audio-quality.md)
+contains measurements on the same UNO Q audio hardware. Relevant fixes here
+are the existing S16LE PCM rule and allowing PipeWire's data threads to obtain
+real-time scheduling in a lingering user session. The installer now configures
+the real-time limits. To update an existing board, run **on the UNO Q**:
+
+```sh
+sudo python3 ~/unoq-car-computer/scripts/configure-audio-realtime.py --apply
+```
+
+This updates the user manager's live limits and restarts PipeWire/Pulse/
+WirePlumber, briefly interrupting audio. Reconnect projection if needed. Verify
+PipeWire's data-loop thread has `FF` scheduling and a real-time priority with
+`ps -eLo pid,tid,comm,cls,rtprio,ni`; `pw-top -b -n 10` shows current node errors.
+The default graph quantum and buffers are kept; Humdrum specifically found
+forcing smaller live quanta could cause severe Bluetooth errors. Its Python DSP,
+jitter-buffer and UI/GIL fixes do not apply to LIVI's separate audio process.
+
+The Bluetooth override disables seat gating for this headless user and avoids
+HFP/HSP fallback, retaining both A2DP directions. Humdrum's receiver-only role,
+custom pairing agent and Classic-only controller setting are not appropriate
+to copy here: LIVI owns the phone connection, and this setup also sends audio
+to the car. Android Auto projection audio is a LIVI/Pulse stream over the
+projection connection, rather than Humdrum's incoming Bluetooth music stream.
+
+Humdrum also found a Bluetooth UART RX-DMA defect on the older `7.0.0` kernel,
+fixed by Arduino's `7.0.14-arduino1+` package. This board was still running
+`7.0.0-g122c2c22d838` on December 4, 2026. A kernel update needs the Waveshare
+display/device-tree setup checked and a reboot; the audio update above does
+neither. Subsequent upstream reports describe a separate remaining controller
+failure, so a kernel update is not proof that every Bluetooth fault is solved.
+
+Use **Settings → OBD adapter / Audio output → Disconnect** to pause an adapter
+without losing pairing. **Forget…** removes pairing after confirmation; logs
+and scans remain. These controls never target LIVI's projection phone.
+
 If only System default/Dummy Output appears, check `cat /proc/asound/cards`.
 On one boot the DSP was running but its audio services never registered,
 leaving the sound card and LPASS clocks deferred. Restarting only that DSP
