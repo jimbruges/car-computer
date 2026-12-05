@@ -6,11 +6,19 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from .elm import ELM, PIDS
+from .elm import ELM, PIDS, raw_current_data
 from .state import State, load_config, read_gps
 from .console_host import ConsoleHost
 from .polling import PollSchedule
 from .capabilities import Capabilities
+
+# Keep stock LIVI's existing telemetry contract independent of the much larger
+# App Lab/CSV/Cloud catalog. New values remain in the full host snapshot.
+LIVI_FIELDS = ('coolantC', 'rpm', 'speedKph', 'iatC', 'throttlePct', 'fuelPct', 'batteryV', 'ambientC', 'gps', 'ts')
+
+
+def projection_telemetry(telemetry):
+    return {key: telemetry[key] for key in LIVI_FIELDS if key in telemetry}
 
 
 def push(url, telemetry):
@@ -54,6 +62,8 @@ def main():
                 config.update(obd_address=address, obd_channel=channel)
                 capabilities.select(console.devices.snapshot()['obd']['address'])
                 state.values.clear()
+                state.raw_pids.clear()
+                schedule = PollSchedule()
                 with console.lock:
                     console.pending = False
                     console.clear_confirmation = None
@@ -64,9 +74,11 @@ def main():
                 try:
                     elm = ELM(config["obd_address"], config["obd_channel"], config["obd_timeout_seconds"])
                     state.values.clear()
+                    state.raw_pids.clear()
+                    schedule = PollSchedule()
                     capabilities.connected(elm.supported_pids)
                     logging.info("ELM327 connected; telemetry=%s; supported Mode 01 PIDs=%s",
-                                 ','.join(PIDS[pid][0] for pid in elm.pids),
+                                 ','.join(PIDS[pid][0] if pid in PIDS else f'raw-01{pid:02X}' for pid in elm.pids),
                                  ','.join(f'{pid:02X}' for pid in sorted(elm.supported_pids)))
                 except (OSError, ValueError, AttributeError) as error:
                     logging.warning("ELM327 connection failed: %s", error)
@@ -80,10 +92,18 @@ def main():
                     for pid in schedule.plan(elm.pids, performance):
                         if not running or console.devices.selection()[2] != revision:
                             break
-                        reading = elm.read(pid)
-                        capabilities.reading(pid, bool(reading))
-                        if reading:
-                            state.update(*reading)
+                        readings = elm.read_many(pid)
+                        state.raw_reading(pid, elm.last_reply, readings)
+                        capabilities.reading(pid, readings, state.raw_pids.get(f'01{pid:02X}'))
+                        # Unknown advertised PIDs keep raw evidence, but no
+                        # guessed numeric interpretation reaches the display.
+                        schedule.result(pid, bool(readings) if pid in PIDS else raw_current_data(elm.last_reply, pid))
+                        for field, value in readings.items():
+                            state.update(field, value)
+                        current = state.snapshot(config['stale_seconds'], True, read_gps(config['gps_file'], config['stale_seconds']))
+                        current['obd_address'] = console.devices.snapshot()['obd']['address']
+                        current['obd_profile'] = capabilities.snapshot()
+                        console.publish(current)  # Publish before another slow query.
                 except (OSError, ValueError) as error:
                     logging.warning("ELM327 disconnected: %s", error)
                     elm.close()
@@ -99,7 +119,7 @@ def main():
             console.publish(snapshot)
             state.save(snapshot)
             try:
-                push(config["livi_url"], snapshot["telemetry"])
+                push(config["livi_url"], projection_telemetry(snapshot["telemetry"]))
             except (OSError, URLError) as error:
                 if time.monotonic() - last_error_log >= 60:
                     logging.warning("LIVI telemetry unavailable: %s", error)
@@ -109,7 +129,8 @@ def main():
                 console.perform_scan(elm)
             if args.once:
                 break
-            deadline = time.monotonic() + (min(.1, config['poll_seconds']) if performance else config['poll_seconds'])
+            extended = elm is not None and len(elm.pids) > 8
+            deadline = time.monotonic() + (min(.1, config['poll_seconds']) if performance or extended else config['poll_seconds'])
             while running and time.monotonic() < deadline:
                 time.sleep(min(0.2, max(0, deadline - time.monotonic())))
     finally:

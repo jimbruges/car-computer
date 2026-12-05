@@ -41,6 +41,13 @@ Race Monitor has one main value and up to three bars.
 Both layouts support automatic capability selection or custom order;
 display choices do not change timing, shift or logging inputs.
 
+The extended OBD catalog decodes 97 standard PIDs into 142 values, plus future
+CAN gear. ECU discovery determines availability; no model-name preset invents
+sensor support. The picker includes **Available / All readings**. Export OBD
+capabilities in Settings → Readings to capture masks and recent raw replies;
+CSV records every fresh decoded value. See `docs/twingo-rs-obd.md` for the
+Twingo II RS 133 candidates and Renault-specific ECU limits.
+
 OBD and Bluetooth audio rows provide **Disconnect** and confirmed **Forget…**.
 Disconnect pauses reconnect across restarts; Forget removes pairing while
 keeping recordings and scans. A selected audio receiver falls back to a wired

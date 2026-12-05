@@ -50,23 +50,24 @@ function renderRaceInstruments(data){
         if(showGear){const gear=document.createElement('div');gear.className='gear-instrument';gear.innerHTML='<h2>Gear</h2><p class="reading" data-race-gear>--</p>';card.append(gear);}
       }else{
         card.className='bar-instrument';const bar=document.createElement('div'),current=document.createElement('div');
-        const scale=TRIP_SCALES[field]||[0,100];
+        const scale=item.scale||TRIP_SCALES[field]||[0,100];
         bar.id=`race-bar-${field}`;bar.className='instrument-bar';bar.dataset.tripGraph=field;bar.dataset.raceBar=field;
         bar.setAttribute('aria-label',`${item.label} ${item.unit}`);bar.setAttribute('aria-valuemin',scale[0]);bar.setAttribute('aria-valuemax',scale[1]);
         bar.innerHTML='<span></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i>';current.append(reading,unit);card.append(title,bar,current);
+        bar.hidden=!item.summary;
       }
       bindReadingHold(card,'race_instruments',index);return card;
     });
     if(!cards.length){const empty=document.createElement('p');empty.className='empty-state';empty.textContent='Connect the car to discover its instruments, or configure them in Settings → Readings.';cards.push(empty);}
     document.getElementById('race-values').replaceChildren(...cards);
   }
-  document.querySelectorAll('[data-race-reading]').forEach(element=>{const signal=data.signals[element.dataset.raceReading];element.textContent=format(signal?.fresh?signal.value:null,element.dataset.raceReading==='batteryV'?1:0);});
+  document.querySelectorAll('[data-race-reading]').forEach(element=>{const field=element.dataset.raceReading,signal=data.signals[field];element.textContent=signalText(field,signal?.fresh?signal.value:null);});
   document.querySelectorAll('[data-race-source]').forEach(element=>{
     const field=element.dataset.raceSource,signal=data.signals[field],item=catalog.find(i=>i.id===field);
     element.textContent=!state.online?'Unavailable':signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:item?.status||'Fresh reading unavailable';
   });
   document.querySelectorAll('[data-race-bar]').forEach(bar=>{
-    const field=bar.dataset.raceBar,signal=data.signals[field],value=signal?.fresh?signal.value:null,scale=TRIP_SCALES[field]||[0,100];
+    const field=bar.dataset.raceBar,signal=data.signals[field],value=signal?.fresh?signal.value:null,scale=catalog.find(item=>item.id===field)?.scale||TRIP_SCALES[field]||[0,100];
     const maximum=field==='rpm'?(data.race.config.shift_rpm||scale[1]):scale[1];
     const high=Math.max(maximum,data.trip?.vehicle?.[field]?.max||0,Number.isFinite(value)?value:0),low=scale[0];
     bar.dataset.available=String(Number.isFinite(value));bar.setAttribute('aria-valuemin',low);bar.setAttribute('aria-valuemax',high);

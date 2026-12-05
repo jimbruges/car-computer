@@ -80,6 +80,15 @@ def download_vehicle(identifier: str):
 
 
 web.expose_api('GET', '/api/vehicle-recordings/{identifier}.csv', download_vehicle)
+
+
+def download_obd_evidence():
+    import json
+    return Response(json.dumps(console.obd_evidence(), ensure_ascii=False, indent=2), media_type='application/json',
+                    headers={'Content-Disposition': 'attachment; filename="obd-capabilities.json"'})
+
+
+web.expose_api('GET', '/api/obd-capabilities.json', download_obd_evidence)
 console.start(Bridge, can_enabled=os.environ.get("VEHICLE_CAN_ENABLED") == "1")
 atexit.register(console.close)
 print("Vehicle Console ready on port 7000. Missing sensors display as unavailable.")

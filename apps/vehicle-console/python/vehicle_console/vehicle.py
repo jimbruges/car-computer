@@ -1,13 +1,12 @@
 """One catalog for available instruments, saved layout and future decoded CAN."""
 from .signals import UNITS
+from .catalog import FIELD_METADATA
 
-LABELS = {'speedKph': 'Speed', 'rpm': 'Engine', 'coolantC': 'Coolant',
-          'iatC': 'Intake air', 'throttlePct': 'Throttle', 'batteryV': 'ECU voltage',
-          'fuelPct': 'Fuel level', 'ambientC': 'Ambient air', 'gear': 'Gear'}
+LABELS = {key: item['label'] for key, item in FIELD_METADATA.items()}
 ORDER = tuple(LABELS)
 DEFAULT = {'mode': 'auto', 'fields': ['speedKph', 'rpm', 'coolantC', 'iatC', 'throttlePct']}
 RACE_DEFAULT = {'mode': 'auto', 'fields': ['speedKph', 'rpm', 'throttlePct', 'coolantC']}
-RACE_ORDER = ('speedKph', 'rpm', 'throttlePct', 'coolantC', 'iatC', 'batteryV', 'fuelPct', 'ambientC', 'gear')
+RACE_ORDER = tuple(dict.fromkeys(('speedKph', 'rpm', 'throttlePct', 'coolantC', 'iatC', 'batteryV', 'fuelPct', 'ambientC', 'gear', *ORDER)))
 
 
 def validate_layout(payload, maximum=6):
@@ -34,7 +33,8 @@ def layout(settings, signals, profile, connected, seen, target='vehicle'):
         can = signal.get('fresh') and signal.get('source') == 'mcu-can'
         supported = capability.get('supported')
         observed = bool(capability.get('last_seen'))
-        available = can or (supported is not False and (observed or supported is True)) or field in seen
+        responding = supported is True and capability.get('status') != 'no-valid-response'
+        available = can or (supported is not False and (observed or responding)) or field in seen
         status = ('Live CAN' if can else 'Live OBD' if signal.get('fresh') else
                   'Not supported' if supported is False else
                   'No valid response' if connected and capability.get('status') == 'no-valid-response' else
@@ -42,11 +42,17 @@ def layout(settings, signals, profile, connected, seen, target='vehicle'):
                   'Seen in car log' if observed else 'Not observed')
         items.append({'id': field, 'label': LABELS[field], 'unit': UNITS[field],
                       'available': bool(available), 'supported': supported, 'observed': observed,
+                      'group': FIELD_METADATA[field]['group'],
+                      'digits': FIELD_METADATA[field]['digits'], 'scale': FIELD_METADATA[field].get('scale', [0, 100]),
+                      'summary': FIELD_METADATA[field].get('summary', False),
+                      'format': FIELD_METADATA[field].get('format'), 'enum': FIELD_METADATA[field].get('enum'),
                       'last_seen': capability.get('last_seen'), 'status': status,
                       'pid': capability.get('pid')})
-    available = {item['id'] for item in items if item['available']}
+    available = {item['id'] for item in items if item['available'] and (item['summary'] or item['id']=='gear')}
     chosen = config['fields'] if config['mode'] == 'custom' else [field for field in order if field in available][:maximum]
     return {'mode': config['mode'], 'configured': config['fields'], 'fields': chosen,
+            'supported_pids': (profile or {}).get('supported_pids', []),
+            'raw_only_pids': (profile or {}).get('raw_only_pids', []),
             'maximum': maximum,
             'catalog': items, 'connected': connected,
             'support_known': bool((profile or {}).get('support_known')),

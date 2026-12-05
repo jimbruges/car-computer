@@ -26,7 +26,7 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | Wireless Android Auto | Verified with a Pixel 7a; animation remains jerky. |
 | Display-speaker audio | Music verified with the included 16-bit PipeWire workaround. |
 | Vehicle Console | Four fixed main screens plus header Settings; opens from LIVI’s camera icon and returns to projection. |
-| OBD setup and diagnostics | ELM327 connection and a diagnostic scan confirmed in the car. Five readings recovered from its log; automatic/custom instruments, offline code descriptions and guarded code clearing added. |
+| OBD setup and diagnostics | ELM327 and scan confirmed in the car. Five readings retained; 97 standard PID decoders added for Twingo RS discovery. Extra sensor availability awaits the next car test. |
 | Navigation picture | Full projection view added beside vehicle readings, using the stock compositor through a placement relay. Live phone verification pending. |
 | Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Diagnostics → Recordings; timestamped CSV with gaps and source labels. |
 | Bluetooth audio | Car pairing confirmed; media connection failed. Reconnect handling improved, with real-output verification; another car test is needed. |
@@ -161,6 +161,13 @@ the panel's underlying reading. **All screen readings** in Settings offers the
 same choices without a hold. Each panel saves its own choice on the board.
 Race Monitor uses one main value and up to three bars. Automatic mode follows
 the car’s available data; display choices leave timing and logging inputs intact.
+
+The [Twingo II RS OBD expansion](docs/twingo-rs-obd.md) adds load, manifold
+pressure, ignition advance, fuel trims, oxygen/lambda values, accelerator/throttle
+variants and other standard readings. The ECU selects what is supported;
+**Export OBD capabilities** captures its masks and replies. Every decoded sensor
+can join the display and CSV logs. Renault-specific ECU values need verified
+definitions for the actual ECU revision.
 
 ## Project and maintenance
 

@@ -1,5 +1,5 @@
 'use strict';
-let vehicleCardsKey='',vehicleOptionsKey='',vehicleDraft=false,vehicleMode='auto',vehicleSaving=false;
+let vehicleCardsKey='',vehicleOptionsKey='',vehicleCapabilitiesKey='',vehicleDraft=false,vehicleMode='auto',vehicleSaving=false;
 let instrumentTarget='vehicle';const instrumentDrafts={};
 function instrumentState(data){return data?.[instrumentTarget]||{};}
 function setInstrumentTarget(target){
@@ -35,6 +35,7 @@ function renderVehicle(data){
       const card=document.createElement('article'),title=document.createElement('h2'),reading=document.createElement('p'),unit=document.createElement('span'),source=document.createElement('small'),graph=document.createElement('div'),summary=document.createElement('small');
       title.textContent=item.label;reading.className='reading';reading.dataset.signal=field;reading.textContent='--';unit.textContent=item.unit;source.dataset.source=field;
       graph.className='trip-graph';graph.dataset.tripGraph=field;graph.setAttribute('aria-label','Trip summary');graph.innerHTML='<span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i>';
+      graph.hidden=!item.summary;
       summary.className='trip-summary';summary.dataset.tripSummary=field;card.append(title,reading,unit,source,graph,summary);bindReadingHold(card,'vehicle',fields.indexOf(field));return card;
     });
     if(!cards.length){const empty=document.createElement('p');empty.className='empty-state';empty.textContent='Connect the car to discover its readings, or choose a custom layout in Settings → Readings.';cards.push(empty);}
@@ -66,7 +67,13 @@ function renderVehicleSettings(data){
   form.querySelector('button[type="submit"]').disabled=!state.online||vehicleSaving;
   $('vehicle-layout-cancel').disabled=!vehicleDraft||vehicleSaving;
   $('vehicle-layout-note').textContent=vehicleDraft?'Unsaved changes · Save layout to apply':'Layout saved on this board.';
-  $('vehicle-capability-status').textContent=vehicle.support_known?`ECU support checked ${new Date(vehicle.checked_at*1000).toLocaleString()}`:vehicle.last_seen?`Observed in car log ${new Date(vehicle.last_seen*1000).toLocaleString()} · ECU support mask was not saved by the older version`:'Waiting for the first car connection.';
-  const rows=catalog.map(item=>{const row=document.createElement('div');row.className='capability-row';const label=document.createElement('span'),status=document.createElement('strong');label.textContent=`${item.label}${item.pid?' · '+item.pid:''}`;status.textContent=item.status;row.append(label,status);return row;});
-  $('vehicle-capabilities').replaceChildren(...rows);syncPickers();
+  const offered=catalog.filter(item=>item.supported===true),seen=catalog.filter(item=>item.observed),raw=vehicle.raw_only_pids||[];
+  $('vehicle-capability-status').textContent=(vehicle.support_known?`${offered.length} supported readings · checked ${new Date(vehicle.checked_at*1000).toLocaleString()}`:vehicle.last_seen?`${seen.length} readings observed in car log · support mask not yet recorded`:'Waiting for the first car connection.')+(raw.length?` · ${raw.length} further PIDs saved as raw evidence`:'');
+  const capabilitiesKey=JSON.stringify(catalog.map(item=>[item.id,item.status]));
+  if(capabilitiesKey!==vehicleCapabilitiesKey){
+    vehicleCapabilitiesKey=capabilitiesKey;
+    const rows=catalog.map(item=>{const row=document.createElement('div');row.className='capability-row';const label=document.createElement('span'),status=document.createElement('strong');label.textContent=`${item.label}${item.pid?' · '+item.pid:''}`;status.textContent=item.status;row.append(label,status);return row;});
+    $('vehicle-capabilities').replaceChildren(...rows);
+  }
+  syncPickers();
 }

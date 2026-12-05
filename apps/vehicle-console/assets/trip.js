@@ -17,14 +17,19 @@ function initTrip(){
   });
 }
 function renderTrip(data){
+  for(const item of data.vehicle?.catalog||[])if(item.scale)TRIP_SCALES[item.id]=item.scale;
   const trip=data.trip;
   document.getElementById('trip-clock').textContent=tripDuration(trip?.elapsed_s);
   document.getElementById('trip-reset').disabled=!state.online||!trip||tripResetBusy;
   document.getElementById('trip-confirm').disabled=!state.online||!trip||tripResetBusy;
-  for(const [name,scale] of Object.entries(TRIP_SCALES)){
-    const stats=trip?.vehicle?.[name],digits=name==='batteryV'?1:0;
+  // Only visit graph/summary fields actually present in this window. The OBD
+  // catalog can grow without adding hundreds of DOM queries to every refresh.
+  const shown=new Set([...document.querySelectorAll('[data-trip-summary],[data-trip-graph]')].map(el=>el.dataset.tripSummary||el.dataset.tripGraph));
+  for(const name of shown){
+    const scale=TRIP_SCALES[name]||[0,100];
+    const stats=trip?.vehicle?.[name],item=readingMetric(name),digits=item?.digits||0;
     const minimum=name==='batteryV'||name==='fuelPct',peak=stats?.[minimum?'min':'max'];
-    const caption=name==='gear'?'Current gear · no trip average':stats?.samples?`AVG ${format(stats.average,digits)} / ${minimum?'MIN':'MAX'} ${format(peak,digits)}`:'No trip samples';
+    const caption=name==='gear'?'Current gear · no trip average':item?.summary===false?'Status / counter · no average':stats?.samples?`AVG ${format(stats.average,digits)} / ${minimum?'MIN':'MAX'} ${format(peak,digits)}`:'No trip samples';
     document.querySelectorAll(`[data-trip-summary="${name}"]`).forEach(el=>el.textContent=caption);
     document.querySelectorAll(`[data-trip-graph="${name}"]`).forEach(graph=>{
       const dynamicMax=name==='rpm'&&graph.id?(data.race?.config?.shift_rpm||8000):scale[1];

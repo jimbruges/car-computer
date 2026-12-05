@@ -43,6 +43,13 @@ readings, rather than a fabricated map. The transparent aperture validation
 capture is kept separately as a test artifact, not presented as a phone picture.
 Earlier screenshots retain their capture-time navigation layout.
 
+`vehicle-console-reading-picker.png` and `vehicle-console-settings-vehicle.png`
+were refreshed on **December 5, 2026** for the expanded standard OBD catalog.
+The picker includes Available/All readings and a permanent Original choice;
+Settings shows the five retained successful car readings and the native
+capability export. The car is disconnected and the other candidates are marked
+not observed. No fabricated ECU readings are shown.
+
 The separate [orange LCD concept images](../themes.md#earlier-design-study) are original generated designs, not upstream screenshots or captures of the installed UI.
 
 | Local image | Original upstream image |

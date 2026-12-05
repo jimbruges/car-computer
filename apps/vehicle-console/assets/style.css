@@ -443,6 +443,9 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 #vehicle-layout{flex-direction:column}.vehicle-modes button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .capability-row{display:flex;justify-content:space-between;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:16px}
 .capability-row strong{font-size:15px;text-align:right;color:var(--muted)}
+.settings-grid a.button{display:inline-flex;align-items:center;justify-content:center;min-height:60px;padding:12px 20px;font:inherit;font-size:19px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);text-decoration:none;touch-action:manipulation}
+.settings-grid a.button:active{background:var(--ink);color:var(--bg)}
+:root[data-theme="renaultsport"] .settings-grid a.button{font-size:26px;border:2px solid var(--ink)}
 .code-choice{width:100%;height:100%;min-height:64px;text-align:left;padding:0;border:0;background:transparent;color:var(--ink);font-size:24px;line-height:1.1}
 .code-choice small{color:var(--muted)}.code-choice:active{background:var(--ink);color:var(--bg)}
 .code-reference{display:flex;flex-direction:column;gap:12px;padding:16px 20px;overflow:hidden}
@@ -482,6 +485,8 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .reading-modal .section-head{flex:0 0 auto;align-items:center;gap:12px}
 .reading-modal h2{margin:0;font-size:25px!important;flex:1}
 .reading-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:62vh;overflow:auto}
+.reading-filters{flex:0 0 auto;margin:0}.reading-options{min-height:0;flex:0 1 auto}
+:root[data-theme] .reading-filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .reading-options button{min-height:72px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:20px}
 .reading-options small{font-size:14px!important;line-height:1.15;margin:0}
 .reading-options button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
@@ -495,3 +500,7 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 
 [data-reading-custom="true"] h2{white-space:normal;overflow-wrap:anywhere;letter-spacing:0}
 [data-reading-custom="true"] .reading{min-width:0;white-space:nowrap}
+:root .reading[data-reading-text="true"]{font-family:var(--font);font-size:24px!important;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
+.motion-values h2{margin:0 0 6px}.motion-values .reading{margin:0 0 4px}.motion-values span{font-size:18px!important;line-height:1.1}
+:root[data-theme] .motion-values [data-reading-custom="true"] h2{font-size:18px!important;line-height:1.1}
+.g-trip-summary{margin-top:8px}:root[data-theme="renaultsport"] .g-trip-summary small{font-size:17px}

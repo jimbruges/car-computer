@@ -4,12 +4,15 @@ import time
 import uuid
 
 from .signals import finite
+from .catalog import FIELD_METADATA
 
-VEHICLE_RANGES = {
+VEHICLE_RANGES = {key: tuple(item['range']) for key, item in FIELD_METADATA.items()
+                  if item.get('summary') and 'range' in item}
+VEHICLE_RANGES.update({
     'speedKph': (0, 350), 'rpm': (0, 15000), 'coolantC': (-40, 215),
     'iatC': (-40, 215), 'ambientC': (-40, 215), 'throttlePct': (0, 100),
     'fuelPct': (0, 100), 'batteryV': (0, 40),
-}
+})
 G_NAMES = ('forward', 'left', 'up', 'horizontal')
 
 
@@ -137,5 +140,6 @@ class Trip:
         return {'id': self.id, 'started_at': self.started_at,
                 'elapsed_s': max(0, now-self.started),
                 'motion_started_at': self.motion_started_at,
-                'vehicle': {name: item.snapshot() for name, item in self.vehicle.items()},
+                'vehicle': {name: item.snapshot() for name, item in self.vehicle.items()
+                            if item.count or name in ('speedKph','rpm','coolantC','iatC','ambientC','throttlePct','fuelPct','batteryV')},
                 'g': {name: item.snapshot() for name, item in self.g.items()}}

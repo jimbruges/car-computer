@@ -5,9 +5,8 @@ from pathlib import Path
 import sqlite3
 import time
 
-from .elm import PIDS
-
-FIELDS = tuple(info[0] for info in PIDS.values())
+from .pids import FIELDS, bounded_raw
+from .elm import raw_current_data
 
 
 def load_config(path):
@@ -62,6 +61,18 @@ class State:
         self.db.execute("CREATE TABLE IF NOT EXISTS samples (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
         self.limit = limit
         self.values = {}
+        self.raw_pids = {}
+
+    def raw_reading(self, pid, reply, fields):
+        # Preserve bounded evidence for ECU-supported parameters whose decoder
+        # is not yet implemented, as well as successful/failed sensor replies.
+        if not isinstance(reply, str) or not 0 < pid < 256 or pid % 32 == 0:
+            return
+        self.raw_pids.pop(f'01{pid:02X}', None)
+        self.raw_pids[f'01{pid:02X}'] = {'reply': reply[:512], 'truncated': len(reply) > 512,
+                                       'updated_at': time.time(), 'fields': list(fields),
+                                       'status': 'decoded' if fields else 'raw' if raw_current_data(reply, pid) else 'no-valid-response'}
+        bounded_raw(self.raw_pids)
 
     def update(self, field, value, now=None):
         self.values[field] = (value, time.monotonic() if now is None else now)
@@ -75,6 +86,7 @@ class State:
         telemetry["gps"] = gps  # Null clears LIVI's previously merged fix when stale.
         telemetry["ts"] = int(timestamp * 1000)
         return {"updated_at": timestamp, "obd_connected": connected,
+                'obd_raw': self.raw_pids.copy(),
                 "field_ages": {field: now - observed for field, (_, observed) in self.values.items()},
                 "field_observed": {field: observed for field, (_, observed) in self.values.items()},
                 "obd_fresh": connected and any(telemetry[k] is not None for k in FIELDS),

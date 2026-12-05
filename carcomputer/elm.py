@@ -8,17 +8,13 @@ ECU replies instead of inventing a reading.
 import re
 import socket
 import time
+from .pids import PID_DEFINITIONS, field_value
 
-PIDS = {
-    0x05: ("coolantC", 1, lambda b: b[0] - 40),
-    0x0C: ("rpm", 2, lambda b: (b[0] * 256 + b[1]) / 4),
-    0x0D: ("speedKph", 1, lambda b: b[0]),
-    0x0F: ("iatC", 1, lambda b: b[0] - 40),
-    0x11: ("throttlePct", 1, lambda b: b[0] * 100 / 255),
-    0x2F: ("fuelPct", 1, lambda b: b[0] * 100 / 255),
-    0x42: ("batteryV", 2, lambda b: (b[0] * 256 + b[1]) / 1000),
-    0x46: ("ambientC", 1, lambda b: b[0] - 40),
-}
+# Retain the first-reading API for existing callers. Polling uses decode_many
+# so both voltage/trim or lambda/current readings survive a single response.
+PIDS = {pid: (item['fields'][0]['id'], item['size'],
+              lambda data, field=item['fields'][0]: field_value(data, field))
+        for pid, item in PID_DEFINITIONS.items()}
 
 
 def payloads(reply, pid, size):
@@ -32,9 +28,31 @@ def payloads(reply, pid, size):
 
 
 def decode(reply, pid):
-    field, size, formula = PIDS[pid]
-    readings = {formula(b) for b in payloads(reply, pid, size)}
-    return (field, readings.pop()) if len(readings) == 1 else None
+    readings = decode_many(reply, pid)
+    return next(iter(readings.items())) if readings else None
+
+
+def decode_many(reply, pid):
+    item = PID_DEFINITIONS.get(pid)
+    if not item:
+        return {}
+    candidates = set(payloads(reply, pid, item['size']))
+    if len(candidates) != 1:
+        return {}  # No data, truncation or conflicting ECUs cannot invent values.
+    data = candidates.pop()
+    result = {}
+    for field in item['fields']:
+        value = field_value(data, field)
+        if value is not None:
+            result[field['id']] = value
+    return result
+
+
+def raw_current_data(reply, pid):
+    """Recognise bounded headerless positive replies for an unknown PID."""
+    prefix = f'41{pid:02X}'
+    matches = {re.sub(r'\s+', '', line) for line in re.split(r'[\r\n>]', reply.upper())}
+    return any(re.fullmatch(prefix + r'(?:[0-9A-F]{2}){1,128}', line) for line in matches)
 
 
 def supported(reply, base):
@@ -54,6 +72,7 @@ class ELM:
         if not 1 <= channel <= 30:
             raise ValueError("RFCOMM channel must be 1..30")
         self.timeout = timeout
+        self.last_reply = ''
         self.sock = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
         try:
             self.sock.settimeout(timeout)
@@ -63,11 +82,11 @@ class ELM:
                 if "OK" not in self.command(cmd).upper():
                     raise ValueError(f"ELM327 refused required initialization {cmd}")
             available = set()
-            for base in (0x00, 0x20, 0x40):
+            for base in range(0x00, 0xE1, 0x20):
                 if base and base not in available:
                     break
                 available |= supported(self.command(f"01{base:02X}"), base)
-            self.pids = sorted(set(PIDS) & available)
+            self.pids = sorted(pid for pid in available if pid % 0x20)
             self.supported_pids = available
             if not self.pids:
                 raise ValueError("Vehicle exposes none of the configured Mode 01 PIDs")
@@ -104,6 +123,10 @@ class ELM:
 
     def read(self, pid):
         return decode(self.command(f"01{pid:02X}"), pid)
+
+    def read_many(self, pid):
+        self.last_reply = self.command(f'01{pid:02X}')
+        return decode_many(self.last_reply, pid)
 
     def close(self):
         self.sock.close()

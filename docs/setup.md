@@ -173,7 +173,7 @@ systemctl --user start unoq-vehicle-launcher
 | --- | --- |
 | OBD adapter | Power the ELM327 in the car with ignition on; search, pair and select. PIN `1234` or `0000` is common. |
 | Audio output | Select Lineout for speakers, Headphones for aux, or pair/connect an A2DP receiver. |
-| Readings | Choose base Vehicle/Race layouts with Automatic/Custom, or use All screen readings to replace any numeric panel and restore its default. |
+| Readings | Choose base Vehicle/Race layouts with Automatic/Custom, or use All screen readings to replace any numeric panel and restore its default. Available/All readings filters keep new OBD choices manageable; Export OBD capabilities saves the ECU support evidence. |
 | Modulino | Once firmware is installed, choose mounting axes, save and calibrate at rest. |
 | Appearance | Choose Renault LCD/Night, Arduino, Rally, Ice or the classic amber themes. |
 

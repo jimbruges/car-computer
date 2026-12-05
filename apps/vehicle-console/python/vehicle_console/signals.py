@@ -1,9 +1,9 @@
 """Named signals with units, source priority and individual expiry."""
 import math
 import time
+from .catalog import FIELD_METADATA
 
-UNITS = {"speedKph": "km/h", "rpm": "rpm", "coolantC": "°C", "iatC": "°C",
-         "ambientC": "°C", "throttlePct": "%", "fuelPct": "%", "batteryV": "V", "gear": ""}
+UNITS = {key: item['unit'] for key, item in FIELD_METADATA.items()}
 PRIORITIES = {"mcu-can": 20, "bluetooth-obd": 10}
 
 

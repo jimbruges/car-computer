@@ -4,7 +4,11 @@
 
 ## Bluetooth ELM327 mini
 
-**Current hardware status:** the telemetry service is installed and running, but the ELM327 has not yet been powered in the car. No live ECU readings have been verified.
+**Current hardware status:** an ELM327 connection and diagnostic scan were
+confirmed in the car on December 4, 2026. The old log retained five successful
+readings but no complete support masks. The Twingo II RS 133 expansion adds
+broad standard decoding; its exact additional supported set awaits the next
+car connection. [Implemented sensors and verification steps](twingo-rs-obd.md).
 
 Before pairing, plug the adapter into the vehicle, turn ignition on, bring the UNO Q within Bluetooth range, and close any phone app using the adapter.
 
@@ -35,6 +39,16 @@ journalctl --user -u unoq-car-telemetry -f
 ```
 
 The bridge discovers supported Mode 01 PIDs before polling. It can publish speed, RPM, coolant/intake/ambient temperature, throttle, fuel percentage, and ECU voltage to LIVI's dashboard. Availability depends on the car/ECU. No supported reading is replaced with fake data. Malformed, truncated or conflicting ECU replies are ignored. A disconnected adapter retries; readings expire individually after 15 seconds, and lost GPS fixes are cleared in LIVI. Values may remain visible until this timeout. Vehicle Console offers automatic/custom instruments, saved standard diagnostic scans, an offline code reference and a separately confirmed engine/emissions code-clear operation through this same owner. See [the diagnostics and recording controls](vehicle-console.md#diagnostics). No ECU coding or actuator control is exposed.
+
+Vehicle Console additionally decodes load, manifold/barometric pressure, ignition
+advance, fuel trims, oxygen/lambda values, pedal/throttle variants, counters and
+other advertised standard data: 97 PIDs produce 142 values, plus future CAN gear.
+Every numeric panel can show them. Unknown advertised PIDs keep bounded raw
+evidence; **Settings → Readings → Export OBD capabilities** downloads masks and
+replies. Extended polling interleaves speed/RPM with background queries and
+backs off failed readings. These additional values are available to App Lab,
+CSV and configured Cloud fields; stock LIVI only consumes its own supported
+telemetry keys. [Full catalog and Renault-specific limits](twingo-rs-obd.md).
 
 Latest state: `~/.local/state/unoq-car-computer/latest.json`. SQLite history retains at most 10,000 snapshots in the same directory. `obd-profiles.json` retains advertised support and observation evidence; `diagnostics.json` retains the last scan. These survive Cloud outages. Exportable user-controlled OBD/CAN sessions are in the app's `data/vehicle.sqlite`; start them with **Record vehicle**. Logging is not ignition-aware.
 
@@ -73,6 +87,11 @@ Create a device compatible with the official SDK's device ID/secret-key authenti
 | `location` | Location | Latitude/longitude, only with a fresh fix |
 
 Remove unwanted numeric properties from `cloud_fields` in the board configuration and from the Thing consistently. Numeric/map values can retain their last cloud value after a sensor outage: always display `validFields`, the freshness flags and sample time beside them. An individual PID may be unavailable while another remains fresh, so `obdFresh` alone does not validate every gauge.
+
+Additional decoded IDs such as `mapKpa`, `timingAdvanceDeg`, `stftB1Pct`,
+`ltftB1Pct`, `o2B1S1V`, `pedalDPct` and `oilC` can be added to `cloud_fields`
+with matching numeric properties. This does not create Cloud resources or
+upload unsupported/stale values. The packaged catalog defines the complete IDs.
 
 Create `~/.config/unoq-car-computer/cloud.env`, mode 600, on the board:
 

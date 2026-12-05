@@ -504,3 +504,40 @@ skip. These input probes do not claim physical finger confirmation by the user.
 The picker/settings captures, portable ZIPs and extension instructions were
 refreshed. The normal native launcher was restored with existing recordings,
 settings and Movement firmware preserved.
+
+## Extended Twingo RS OBD support · December 5, 2026
+
+The shared packaged catalog decodes 97 standard Mode 01 PIDs into 142 named
+values. The host, App Lab signal registry, UI precision/units, trip summaries
+and vehicle CSV use these same IDs. Tests cover formulas, multiple values per
+oxygen reply, unavailable trim bytes, signed EVAP pressure, fuel status,
+truncated/conflicting responses, continuation-page discovery, saved-profile
+migration, per-component availability, failed-PID backoff, raw evidence bounds,
+end-to-end logging and the unchanged stock LIVI telemetry contract.
+
+The full board suite ran **173 tests: 172 passed, one optional Cloud SDK skip**.
+Native WebKit passed **165 assertions across all eight themes**, including every
+catalog entry in compact Navigation/G/Diagnostics panels, readable status text,
+original-panel restoration, Available/All filters, fixed main-screen fit and
+touch targets. The native capability-export check passed four assertions: valid
+JSON, retained profile, recent raw evidence and schema. The file was downloaded
+through the real display window to `~/Downloads/VehicleConsole/obd-capabilities.json`.
+A separate **19-assertion** real API save/restore check confirmed persistence,
+three-second holds and unchanged base layouts, then restored all original
+reading overrides. Vehicle measurements were not injected into the backend.
+Thirty live Race Monitor navigation/render cycles and native Return to LIVI
+also passed. One API-edit run printed a native allocator message during
+shutdown despite returning exit code zero; it did not recur in four subsequent
+capture exits or the live navigation check. No interactive crash was reproduced.
+
+Retained car history confirms only speed, RPM, coolant, intake air and throttle.
+It has no supported-PID masks. The car was unavailable; the 142 catalog values
+are implemented candidates, not a verified sensor list for this Twingo. Warm
+engine discovery, actual additional readings and ELM polling rates remain car
+acceptance checks. Renault enhanced measurements require the actual ECU's
+identity and a verified definition; no guessed Renault probes were added.
+
+The updated native picker/settings captures show the disconnected real board.
+Both portable ZIPs include the catalog and current assets, exclude local data,
+and preserve the Python-only versus MCU-sketch packaging boundary. See the
+[Twingo RS guide](twingo-rs-obd.md) for the next-connection/export procedure.

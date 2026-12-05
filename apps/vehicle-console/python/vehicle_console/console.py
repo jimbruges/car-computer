@@ -31,6 +31,7 @@ class Console:
         self.recorder = Recorder(self.directory)
         self.vehicle_recorder = VehicleRecorder(self.directory)
         self.obd_profile = None
+        self.obd_raw = {}
         self.obd_connected = False
         self.vehicle_seen = set()
         self.race = RaceMonitor(self.directory, settings.get('race'), settings.get('race_gate'))
@@ -60,7 +61,19 @@ class Console:
             self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
             if self.recorder.active and not motion["fresh"]:
                 self.recorder.stop("sensor-lost")
-            return {"schema": 1, "time": time.time(), "signals": self.signals.snapshot(),
+            signals = self.signals.snapshot()
+            vehicle = layout(self.settings, signals, self.obd_profile, self.obd_connected, self.vehicle_seen)
+            race_instruments = layout(self.settings, signals, self.obd_profile, self.obd_connected,
+                                      self.vehicle_seen, 'race_instruments')
+            # One shared capability catalog on the wire. Static precision and
+            # graph metadata already live in readings.catalog; do not duplicate
+            # them in both per-page layouts at every 200 ms refresh.
+            race_instruments.pop('catalog')
+            race_instruments['catalog_source'] = 'vehicle'
+            for item in vehicle['catalog']:
+                for key in ('digits', 'scale', 'summary', 'format', 'enum'):
+                    item.pop(key, None)
+            return {"schema": 1, "time": time.time(), "signals": signals,
                     "motion": motion, "diagnostics": copy.deepcopy(self.diagnostics),
                     "livi": livi, "sources": self.errors.copy(),
                     "settings": copy.deepcopy(self.device_settings),
@@ -68,12 +81,10 @@ class Console:
                                    "saved": self.settings.get("theme") in THEMES},
                     "feedback": saved_feedback(self.settings),
                     "readings": reading_snapshot(self.settings),
-                    "race": self.race.snapshot(self.signals.snapshot(), motion, self.gps),
+                    "race": self.race.snapshot(signals, motion, self.gps),
                     "trip": self.trip.snapshot(),
-                    'vehicle': layout(self.settings, self.signals.snapshot(), self.obd_profile,
-                                      self.obd_connected, self.vehicle_seen),
-                    'race_instruments': layout(self.settings, self.signals.snapshot(), self.obd_profile,
-                                               self.obd_connected, self.vehicle_seen, 'race_instruments'),
+                    'vehicle': vehicle,
+                    'race_instruments': race_instruments,
                     'vehicle_recording': {'active': self.vehicle_recorder.active,
                                           'count': self.vehicle_recorder.count},
                     'vehicle_runs': self.vehicle_recorder.runs(),
@@ -201,6 +212,14 @@ class Console:
         with self.lock:
             return self.vehicle_recorder.export(identifier)
 
+    def obd_evidence(self):
+        """Export support and reply evidence without Bluetooth/Cloud settings."""
+        import copy
+        with self.lock:
+            return {'schema': 1, 'exported_at': time.time(), 'connected': self.obd_connected,
+                    'adapter': self.obd_identity, 'scope': 'Standard Mode 01; model-specific support requires ECU responses',
+                    'profile': copy.deepcopy(self.obd_profile), 'raw_pids': copy.deepcopy(self.obd_raw or (self.obd_profile or {}).get('raw_pids', {}))}
+
     def _host_loop(self):
         next_livi, next_lease = 0., 0.
         while not self.stop_event.is_set():
@@ -221,6 +240,7 @@ class Console:
                         self.vehicle_seen.clear()
                     ingest_obd(self.signals, data.get("snapshot"))
                     self.obd_profile = (data.get('snapshot') or {}).get('obd_profile')
+                    self.obd_raw = (data.get('snapshot') or {}).get('obd_raw', {})
                     self.obd_connected = (data.get('snapshot') or {}).get('obd_connected') is True
                     self.gps = gps_fix(data.get('snapshot'))
                     self.diagnostics = data.get("diagnostics", {"status": "unavailable", "report": None})

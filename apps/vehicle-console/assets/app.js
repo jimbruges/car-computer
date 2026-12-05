@@ -103,6 +103,9 @@ function replaceChildren(element,children){element.replaceChildren(...children);
 let savedAxesKey='';
 function render(data){
   state.data=data;state.online=true;
+  const catalog=new Map((data.readings?.catalog||[]).map(item=>[item.id,item]));
+  if(data.vehicle?.catalog)data.vehicle.catalog=data.vehicle.catalog.map(item=>({...catalog.get(item.id),...item}));
+  if(data.race_instruments?.catalog_source==='vehicle')data.race_instruments.catalog=data.vehicle.catalog;
   if(!state.themeOverride&&!themeSaving){
     if(data.appearance?.saved&&consoleTheme(data.appearance.theme)){
       if(state.theme!==data.appearance.theme){state.theme=data.appearance.theme;showTheme();}
@@ -112,7 +115,7 @@ function render(data){
   themeInitialized=true;
   $('connection').textContent=data.sources.host||'Vehicle service connected';
   renderVehicle(data);
-  document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=format(signal?.value,name==='batteryV'?1:0);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:data.vehicle?.catalog?.find(i=>i.id===name)?.status||'Unavailable';});
+  document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=signalText(name,signal?.fresh?signal.value:null);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:data.vehicle?.catalog?.find(i=>i.id===name)?.status||'Unavailable';});
   const m=data.motion,g=m.relative_g||m.mapped_raw_g;
   $('forward').textContent=format(g?.[0],2);$('left').textContent=format(g?.[1],2);$('up').textContent=format(g?.[2],2);
   $('motion-mode').textContent=!m.fresh?'Waiting for fresh sensor readings':m.calibration?'CALIBRATED · gravity removed':'RAW · includes gravity · calibrate at rest';

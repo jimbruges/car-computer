@@ -7,9 +7,11 @@ or gesture handler is required. Overrides never alter recording/timing inputs.
 import re
 from .vehicle import LABELS
 from .signals import UNITS
+from .catalog import FIELD_METADATA
 
-CATALOG = [dict(id=field, label=label, unit=UNITS[field], group='Vehicle', kind='signal',
-                digits=1 if field=='batteryV' else 0) for field,label in LABELS.items()]
+CATALOG = [dict(id=field, label=label, unit=UNITS[field], group=FIELD_METADATA[field]['group'], kind='signal',
+                **{key: FIELD_METADATA[field][key] for key in ('digits', 'scale', 'range', 'summary', 'format', 'enum') if key in FIELD_METADATA[field]})
+           for field,label in LABELS.items()]
 CATALOG += [dict(id=key, label=label, unit='g', group='Movement', kind='motion', axis=axis, digits=2)
             for key,label,axis in [('forwardG','Forward G',0),('leftG','Lateral G',1),('upG','Vertical G',2),
                                    ('horizontalG','Acceleration',None)]]

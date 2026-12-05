@@ -1,0 +1,3839 @@
+{
+  "schema": 1,
+  "scope": "Standard Mode 01 data through 5F plus torque 61–64. ECU support is discovered; this is not a Twingo support claim.",
+  "references": [
+    "https://github.com/brendan-w/python-OBD/blob/a378bdd81d58c67d08050e4244173a9a7dbda73d/obd/commands.py",
+    "https://github.com/brendan-w/python-OBD/blob/a378bdd81d58c67d08050e4244173a9a7dbda73d/obd/decoders.py",
+    "https://github.com/PowerBroker2/ELMduino/blob/e9d6b55fd63f4afd7789d0981861e9990cdfcd8e/src/ELMduino.cpp"
+  ],
+  "pids": [
+    {
+      "pid": "01",
+      "size": 4,
+      "fields": [
+        {
+          "id": "milLive",
+          "label": "Engine warning",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 128,
+            "shift": 7
+          },
+          "summary": false,
+          "enum": {
+            "0": "OFF",
+            "1": "ON"
+          }
+        },
+        {
+          "id": "dtcCountLive",
+          "label": "Live code count",
+          "unit": "codes",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 127
+          },
+          "summary": false,
+          "range": [
+            0,
+            127
+          ],
+          "scale": [
+            0,
+            127
+          ]
+        },
+        {
+          "id": "ignitionType",
+          "label": "Ignition type",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 8,
+            "shift": 3
+          },
+          "summary": false,
+          "enum": {
+            "0": "SPARK",
+            "1": "DIESEL"
+          }
+        },
+        {
+          "id": "baseMonitorSupport",
+          "label": "Base monitors",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 7,
+            "shift": 0
+          },
+          "summary": false,
+          "format": "hex"
+        },
+        {
+          "id": "baseMonitorIncomplete",
+          "label": "Base incomplete",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 112,
+            "shift": 4
+          },
+          "summary": false,
+          "format": "hex"
+        },
+        {
+          "id": "monitorSupport",
+          "label": "Monitor support",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 2,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 255,
+            "shift": 0
+          },
+          "summary": false,
+          "format": "hex"
+        },
+        {
+          "id": "monitorIncomplete",
+          "label": "Incomplete monitors",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 3,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 255,
+            "shift": 0
+          },
+          "summary": false,
+          "format": "hex"
+        }
+      ]
+    },
+    {
+      "pid": "02",
+      "size": 2,
+      "fields": [
+        {
+          "id": "freezeDtc",
+          "label": "Freeze-frame code",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "format": "dtc"
+        }
+      ]
+    },
+    {
+      "pid": "03",
+      "size": 2,
+      "fields": [
+        {
+          "id": "fuelStatus1",
+          "label": "Fuel system 1",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "allowed": [
+              1,
+              2,
+              4,
+              8,
+              16
+            ]
+          },
+          "summary": false,
+          "enum": {
+            "1": "OPEN / COLD",
+            "2": "CLOSED LOOP",
+            "4": "OPEN / LOAD",
+            "8": "OPEN / FAULT",
+            "16": "CLOSED / FAULT"
+          }
+        },
+        {
+          "id": "fuelStatus2",
+          "label": "Fuel system 2",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "allowed": [
+              1,
+              2,
+              4,
+              8,
+              16
+            ]
+          },
+          "summary": false,
+          "enum": {
+            "1": "OPEN / COLD",
+            "2": "CLOSED LOOP",
+            "4": "OPEN / LOAD",
+            "8": "OPEN / FAULT",
+            "16": "CLOSED / FAULT"
+          }
+        }
+      ]
+    },
+    {
+      "pid": "04",
+      "size": 1,
+      "fields": [
+        {
+          "id": "loadPct",
+          "label": "Engine load",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "05",
+      "size": 1,
+      "fields": [
+        {
+          "id": "coolantC",
+          "label": "Coolant",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            215
+          ],
+          "scale": [
+            -40,
+            150
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "06",
+      "size": 1,
+      "fields": [
+        {
+          "id": "stftB1Pct",
+          "label": "Short trim B1",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "07",
+      "size": 1,
+      "fields": [
+        {
+          "id": "ltftB1Pct",
+          "label": "Long trim B1",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "08",
+      "size": 1,
+      "fields": [
+        {
+          "id": "stftB2Pct",
+          "label": "Short trim B2",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "09",
+      "size": 1,
+      "fields": [
+        {
+          "id": "ltftB2Pct",
+          "label": "Long trim B2",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "0A",
+      "size": 1,
+      "fields": [
+        {
+          "id": "fuelPressureKpa",
+          "label": "Fuel pressure",
+          "unit": "kPa",
+          "digits": 0,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 3,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            765
+          ],
+          "scale": [
+            0,
+            765
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "0B",
+      "size": 1,
+      "fields": [
+        {
+          "id": "mapKpa",
+          "label": "Manifold pressure",
+          "unit": "kPa",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            0,
+            120
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "0C",
+      "size": 2,
+      "fields": [
+        {
+          "id": "rpm",
+          "label": "Engine",
+          "unit": "rpm",
+          "digits": 0,
+          "group": "Vehicle",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 4,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            16383.75
+          ],
+          "scale": [
+            0,
+            8000
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "0D",
+      "size": 1,
+      "fields": [
+        {
+          "id": "speedKph",
+          "label": "Speed",
+          "unit": "km/h",
+          "digits": 0,
+          "group": "Vehicle",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            0,
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "0E",
+      "size": 1,
+      "fields": [
+        {
+          "id": "timingAdvanceDeg",
+          "label": "Ignition advance",
+          "unit": "°",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 2,
+            "offset": -64
+          },
+          "summary": true,
+          "range": [
+            -64,
+            63.5
+          ],
+          "scale": [
+            -30,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "0F",
+      "size": 1,
+      "fields": [
+        {
+          "id": "iatC",
+          "label": "Intake air",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            215
+          ],
+          "scale": [
+            -40,
+            150
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "10",
+      "size": 2,
+      "fields": [
+        {
+          "id": "mafGps",
+          "label": "Air flow",
+          "unit": "g/s",
+          "digits": 2,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 100,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            655.35
+          ],
+          "scale": [
+            0,
+            150
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "11",
+      "size": 1,
+      "fields": [
+        {
+          "id": "throttlePct",
+          "label": "Throttle",
+          "unit": "%",
+          "digits": 1,
+          "group": "Vehicle",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "12",
+      "size": 1,
+      "fields": [
+        {
+          "id": "secondaryAir",
+          "label": "Secondary air",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "format": "hex"
+        }
+      ]
+    },
+    {
+      "pid": "13",
+      "size": 1,
+      "fields": [
+        {
+          "id": "o2PresentMask",
+          "label": "O2 sensors present",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "format": "hex"
+        }
+      ]
+    },
+    {
+      "pid": "14",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B1S1V",
+          "label": "O2 B1S1",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B1S1TrimPct",
+          "label": "O2 trim B1S1",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "15",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B1S2V",
+          "label": "O2 B1S2",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B1S2TrimPct",
+          "label": "O2 trim B1S2",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "16",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B1S3V",
+          "label": "O2 B1S3",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B1S3TrimPct",
+          "label": "O2 trim B1S3",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "17",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B1S4V",
+          "label": "O2 B1S4",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B1S4TrimPct",
+          "label": "O2 trim B1S4",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "18",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B2S1V",
+          "label": "O2 B2S1",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B2S1TrimPct",
+          "label": "O2 trim B2S1",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "19",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B2S2V",
+          "label": "O2 B2S2",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B2S2TrimPct",
+          "label": "O2 trim B2S2",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "1A",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B2S3V",
+          "label": "O2 B2S3",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B2S3TrimPct",
+          "label": "O2 trim B2S3",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "1B",
+      "size": 2,
+      "fields": [
+        {
+          "id": "o2B2S4V",
+          "label": "O2 B2S4",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.275
+          ],
+          "scale": [
+            0,
+            1.275
+          ]
+        },
+        {
+          "id": "o2B2S4TrimPct",
+          "label": "O2 trim B2S4",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100,
+            "missing": [
+              255
+            ]
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "1C",
+      "size": 1,
+      "fields": [
+        {
+          "id": "obdStandard",
+          "label": "OBD standard",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "enum": {
+            "1": "OBD-II",
+            "2": "OBD",
+            "3": "OBD / OBD-II",
+            "4": "OBD-I",
+            "5": "NONE",
+            "6": "EOBD",
+            "7": "EOBD / OBD-II",
+            "8": "EOBD / OBD",
+            "9": "EOBD / OBD / OBD-II",
+            "10": "JOBD",
+            "11": "JOBD / OBD-II",
+            "12": "JOBD / EOBD",
+            "13": "JOBD / EOBD"
+          }
+        }
+      ]
+    },
+    {
+      "pid": "1D",
+      "size": 1,
+      "fields": [
+        {
+          "id": "o2PresentAltMask",
+          "label": "O2 sensors 4-bank",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "format": "hex"
+        }
+      ]
+    },
+    {
+      "pid": "1E",
+      "size": 1,
+      "fields": [
+        {
+          "id": "ptoActive",
+          "label": "Power take-off",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 1
+          },
+          "summary": false,
+          "enum": {
+            "0": "OFF",
+            "1": "ON"
+          }
+        }
+      ]
+    },
+    {
+      "pid": "1F",
+      "size": 2,
+      "fields": [
+        {
+          "id": "engineRuntimeS",
+          "label": "Engine run time",
+          "unit": "s",
+          "digits": 0,
+          "group": "Counters",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            65535
+          ],
+          "scale": [
+            0,
+            65535
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "21",
+      "size": 2,
+      "fields": [
+        {
+          "id": "distanceMilKm",
+          "label": "Distance with MIL",
+          "unit": "km",
+          "digits": 0,
+          "group": "Counters",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            65535
+          ],
+          "scale": [
+            0,
+            65535
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "22",
+      "size": 2,
+      "fields": [
+        {
+          "id": "railVacKpa",
+          "label": "Fuel rail relative",
+          "unit": "kPa",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 79,
+            "divisor": 1000,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            5177.265
+          ],
+          "scale": [
+            0,
+            5177.265
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "23",
+      "size": 2,
+      "fields": [
+        {
+          "id": "railGaugeKpa",
+          "label": "Fuel rail gauge",
+          "unit": "kPa",
+          "digits": 0,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 10,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            655350
+          ],
+          "scale": [
+            0,
+            655350
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "24",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide1Lambda",
+          "label": "O2 1 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide1V",
+          "label": "O2 1 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "25",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide2Lambda",
+          "label": "O2 2 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide2V",
+          "label": "O2 2 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "26",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide3Lambda",
+          "label": "O2 3 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide3V",
+          "label": "O2 3 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "27",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide4Lambda",
+          "label": "O2 4 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide4V",
+          "label": "O2 4 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "28",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide5Lambda",
+          "label": "O2 5 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide5V",
+          "label": "O2 5 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "29",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide6Lambda",
+          "label": "O2 6 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide6V",
+          "label": "O2 6 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "2A",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide7Lambda",
+          "label": "O2 7 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide7V",
+          "label": "O2 7 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "2B",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Wide8Lambda",
+          "label": "O2 8 lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Wide8V",
+          "label": "O2 8 wide voltage",
+          "unit": "V",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 8192,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            7.99988
+          ],
+          "scale": [
+            0,
+            7.99988
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "2C",
+      "size": 1,
+      "fields": [
+        {
+          "id": "egrCommandPct",
+          "label": "EGR command",
+          "unit": "%",
+          "digits": 1,
+          "group": "Emissions",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "2D",
+      "size": 1,
+      "fields": [
+        {
+          "id": "egrErrorPct",
+          "label": "EGR error",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "2E",
+      "size": 1,
+      "fields": [
+        {
+          "id": "evapPurgePct",
+          "label": "EVAP purge",
+          "unit": "%",
+          "digits": 1,
+          "group": "Emissions",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "2F",
+      "size": 1,
+      "fields": [
+        {
+          "id": "fuelPct",
+          "label": "Fuel level",
+          "unit": "%",
+          "digits": 1,
+          "group": "Vehicle",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "30",
+      "size": 1,
+      "fields": [
+        {
+          "id": "warmups",
+          "label": "Warm-ups since clear",
+          "unit": "count",
+          "digits": 0,
+          "group": "Counters",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            0,
+            255
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "31",
+      "size": 2,
+      "fields": [
+        {
+          "id": "distanceClearKm",
+          "label": "Distance since clear",
+          "unit": "km",
+          "digits": 0,
+          "group": "Counters",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            65535
+          ],
+          "scale": [
+            0,
+            65535
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "32",
+      "size": 2,
+      "fields": [
+        {
+          "id": "evapPressurePa",
+          "label": "EVAP pressure",
+          "unit": "Pa",
+          "digits": 0,
+          "group": "Emissions",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 4,
+            "offset": 0,
+            "signed": true
+          },
+          "summary": true,
+          "range": [
+            -8192,
+            8191.75
+          ],
+          "scale": [
+            -8192,
+            8191.75
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "33",
+      "size": 1,
+      "fields": [
+        {
+          "id": "baroKpa",
+          "label": "Air pressure",
+          "unit": "kPa",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            80,
+            110
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "34",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current1Lambda",
+          "label": "O2 1 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current1Ma",
+          "label": "O2 1 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "35",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current2Lambda",
+          "label": "O2 2 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current2Ma",
+          "label": "O2 2 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "36",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current3Lambda",
+          "label": "O2 3 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current3Ma",
+          "label": "O2 3 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "37",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current4Lambda",
+          "label": "O2 4 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current4Ma",
+          "label": "O2 4 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "38",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current5Lambda",
+          "label": "O2 5 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current5Ma",
+          "label": "O2 5 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "39",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current6Lambda",
+          "label": "O2 6 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current6Ma",
+          "label": "O2 6 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "3A",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current7Lambda",
+          "label": "O2 7 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current7Ma",
+          "label": "O2 7 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "3B",
+      "size": 4,
+      "fields": [
+        {
+          "id": "o2Current8Lambda",
+          "label": "O2 8 current lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        },
+        {
+          "id": "o2Current8Ma",
+          "label": "O2 8 current",
+          "unit": "mA",
+          "digits": 2,
+          "group": "Oxygen",
+          "decoder": {
+            "start": 2,
+            "count": 2,
+            "factor": 1,
+            "divisor": 256,
+            "offset": -128
+          },
+          "summary": true,
+          "range": [
+            -128,
+            127.996
+          ],
+          "scale": [
+            -128,
+            127.996
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "3C",
+      "size": 2,
+      "fields": [
+        {
+          "id": "catB1S1C",
+          "label": "Catalyst B1S1",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 10,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            6513.5
+          ],
+          "scale": [
+            -40,
+            1200
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "3D",
+      "size": 2,
+      "fields": [
+        {
+          "id": "catB2S1C",
+          "label": "Catalyst B2S1",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 10,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            6513.5
+          ],
+          "scale": [
+            -40,
+            1200
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "3E",
+      "size": 2,
+      "fields": [
+        {
+          "id": "catB1S2C",
+          "label": "Catalyst B1S2",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 10,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            6513.5
+          ],
+          "scale": [
+            -40,
+            1200
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "3F",
+      "size": 2,
+      "fields": [
+        {
+          "id": "catB2S2C",
+          "label": "Catalyst B2S2",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 10,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            6513.5
+          ],
+          "scale": [
+            -40,
+            1200
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "41",
+      "size": 4,
+      "fields": [
+        {
+          "id": "cycleBaseSupport",
+          "label": "Cycle base monitors",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 7,
+            "shift": 0
+          },
+          "summary": false,
+          "format": "hex"
+        },
+        {
+          "id": "cycleBaseIncomplete",
+          "label": "Cycle base incomplete",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 112,
+            "shift": 4
+          },
+          "summary": false,
+          "format": "hex"
+        },
+        {
+          "id": "cycleMonitorSupport",
+          "label": "Cycle monitors",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 2,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 255,
+            "shift": 0
+          },
+          "summary": false,
+          "format": "hex"
+        },
+        {
+          "id": "cycleMonitorIncomplete",
+          "label": "Cycle incomplete",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 3,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0,
+            "mask": 255,
+            "shift": 0
+          },
+          "summary": false,
+          "format": "hex"
+        }
+      ]
+    },
+    {
+      "pid": "42",
+      "size": 2,
+      "fields": [
+        {
+          "id": "batteryV",
+          "label": "ECU voltage",
+          "unit": "V",
+          "digits": 1,
+          "group": "Vehicle",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1000,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            65.535
+          ],
+          "scale": [
+            0,
+            18
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "43",
+      "size": 2,
+      "fields": [
+        {
+          "id": "absoluteLoadPct",
+          "label": "Absolute load",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            25700
+          ],
+          "scale": [
+            0,
+            150
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "44",
+      "size": 2,
+      "fields": [
+        {
+          "id": "commandLambda",
+          "label": "Commanded lambda",
+          "unit": "λ",
+          "digits": 3,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 32768,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            1.99997
+          ],
+          "scale": [
+            0,
+            1.99997
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "45",
+      "size": 1,
+      "fields": [
+        {
+          "id": "relativeThrottlePct",
+          "label": "Relative throttle",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "46",
+      "size": 1,
+      "fields": [
+        {
+          "id": "ambientC",
+          "label": "Ambient air",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            215
+          ],
+          "scale": [
+            -40,
+            60
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "47",
+      "size": 1,
+      "fields": [
+        {
+          "id": "throttleBPct",
+          "label": "Throttle B",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "48",
+      "size": 1,
+      "fields": [
+        {
+          "id": "throttleCPct",
+          "label": "Throttle C",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "49",
+      "size": 1,
+      "fields": [
+        {
+          "id": "pedalDPct",
+          "label": "Accelerator D",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "4A",
+      "size": 1,
+      "fields": [
+        {
+          "id": "pedalEPct",
+          "label": "Accelerator E",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "4B",
+      "size": 1,
+      "fields": [
+        {
+          "id": "pedalFPct",
+          "label": "Accelerator F",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "4C",
+      "size": 1,
+      "fields": [
+        {
+          "id": "throttleCommandPct",
+          "label": "Throttle command",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "4D",
+      "size": 2,
+      "fields": [
+        {
+          "id": "runtimeMilMin",
+          "label": "Time with MIL",
+          "unit": "min",
+          "digits": 0,
+          "group": "Counters",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            65535
+          ],
+          "scale": [
+            0,
+            65535
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "4E",
+      "size": 2,
+      "fields": [
+        {
+          "id": "timeClearMin",
+          "label": "Time since clear",
+          "unit": "min",
+          "digits": 0,
+          "group": "Counters",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            65535
+          ],
+          "scale": [
+            0,
+            65535
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "4F",
+      "size": 4,
+      "fields": [
+        {
+          "id": "maxLambda",
+          "label": "Max lambda",
+          "unit": "λ",
+          "digits": 0,
+          "group": "Configuration",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            0,
+            255
+          ]
+        },
+        {
+          "id": "maxO2V",
+          "label": "Max O2 voltage",
+          "unit": "V",
+          "digits": 0,
+          "group": "Configuration",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            0,
+            255
+          ]
+        },
+        {
+          "id": "maxO2Ma",
+          "label": "Max O2 current",
+          "unit": "mA",
+          "digits": 0,
+          "group": "Configuration",
+          "decoder": {
+            "start": 2,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            255
+          ],
+          "scale": [
+            0,
+            255
+          ]
+        },
+        {
+          "id": "maxMapKpa",
+          "label": "Max manifold pressure",
+          "unit": "kPa",
+          "digits": 0,
+          "group": "Configuration",
+          "decoder": {
+            "start": 3,
+            "count": 1,
+            "factor": 10,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            2550
+          ],
+          "scale": [
+            0,
+            2550
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "50",
+      "size": 4,
+      "fields": [
+        {
+          "id": "maxMafGps",
+          "label": "Max air flow",
+          "unit": "g/s",
+          "digits": 0,
+          "group": "Configuration",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 10,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            2550
+          ],
+          "scale": [
+            0,
+            2550
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "51",
+      "size": 1,
+      "fields": [
+        {
+          "id": "fuelType",
+          "label": "Fuel type",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "enum": {
+            "0": "UNKNOWN",
+            "1": "PETROL",
+            "2": "METHANOL",
+            "3": "ETHANOL",
+            "4": "DIESEL",
+            "5": "LPG",
+            "6": "CNG",
+            "7": "PROPANE",
+            "8": "ELECTRIC",
+            "9": "BI / PETROL",
+            "10": "BI / METHANOL",
+            "11": "BI / ETHANOL",
+            "12": "BI / LPG",
+            "13": "BI / CNG",
+            "14": "BI / PROPANE",
+            "15": "BI / ELECTRIC",
+            "16": "BI / ELECTRIC",
+            "17": "HYBRID PETROL",
+            "18": "HYBRID ETHANOL",
+            "19": "HYBRID DIESEL",
+            "20": "HYBRID ELECTRIC",
+            "21": "HYBRID",
+            "22": "HYBRID",
+            "23": "BI / DIESEL"
+          }
+        }
+      ]
+    },
+    {
+      "pid": "52",
+      "size": 1,
+      "fields": [
+        {
+          "id": "ethanolPct",
+          "label": "Ethanol",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "53",
+      "size": 2,
+      "fields": [
+        {
+          "id": "evapAbsoluteKpa",
+          "label": "EVAP absolute",
+          "unit": "kPa",
+          "digits": 2,
+          "group": "Emissions",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 200,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            327.675
+          ],
+          "scale": [
+            0,
+            327.675
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "54",
+      "size": 2,
+      "fields": [
+        {
+          "id": "evapAltPa",
+          "label": "EVAP pressure alt",
+          "unit": "Pa",
+          "digits": 0,
+          "group": "Emissions",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -32767
+          },
+          "summary": true,
+          "range": [
+            -32767,
+            32768
+          ],
+          "scale": [
+            -32767,
+            32768
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "55",
+      "size": 2,
+      "fields": [
+        {
+          "id": "secondaryShortB1Pct",
+          "label": "Short O2 trim B1",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        },
+        {
+          "id": "secondaryShortB3Pct",
+          "label": "Short O2 trim B3",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "56",
+      "size": 2,
+      "fields": [
+        {
+          "id": "secondaryLongB1Pct",
+          "label": "Long O2 trim B1",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        },
+        {
+          "id": "secondaryLongB3Pct",
+          "label": "Long O2 trim B3",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "57",
+      "size": 2,
+      "fields": [
+        {
+          "id": "secondaryShortB2Pct",
+          "label": "Short O2 trim B2",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        },
+        {
+          "id": "secondaryShortB4Pct",
+          "label": "Short O2 trim B4",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "58",
+      "size": 2,
+      "fields": [
+        {
+          "id": "secondaryLongB2Pct",
+          "label": "Long O2 trim B2",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        },
+        {
+          "id": "secondaryLongB4Pct",
+          "label": "Long O2 trim B4",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 100,
+            "divisor": 128,
+            "offset": -100
+          },
+          "summary": true,
+          "range": [
+            -100,
+            99.21875
+          ],
+          "scale": [
+            -100,
+            99.21875
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "59",
+      "size": 2,
+      "fields": [
+        {
+          "id": "railAbsoluteKpa",
+          "label": "Fuel rail absolute",
+          "unit": "kPa",
+          "digits": 0,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 10,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            655350
+          ],
+          "scale": [
+            0,
+            655350
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "5A",
+      "size": 1,
+      "fields": [
+        {
+          "id": "relativePedalPct",
+          "label": "Relative accelerator",
+          "unit": "%",
+          "digits": 1,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "5B",
+      "size": 1,
+      "fields": [
+        {
+          "id": "hybridBatteryPct",
+          "label": "Hybrid battery",
+          "unit": "%",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 100,
+            "divisor": 255,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            100
+          ],
+          "scale": [
+            0,
+            100
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "5C",
+      "size": 1,
+      "fields": [
+        {
+          "id": "oilC",
+          "label": "Oil temperature",
+          "unit": "°C",
+          "digits": 0,
+          "group": "Temperatures",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -40
+          },
+          "summary": true,
+          "range": [
+            -40,
+            215
+          ],
+          "scale": [
+            -40,
+            180
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "5D",
+      "size": 2,
+      "fields": [
+        {
+          "id": "injectionTimingDeg",
+          "label": "Injection timing",
+          "unit": "°",
+          "digits": 1,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 128,
+            "offset": -210
+          },
+          "summary": true,
+          "range": [
+            -210,
+            301.992
+          ],
+          "scale": [
+            -210,
+            301.992
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "5E",
+      "size": 2,
+      "fields": [
+        {
+          "id": "fuelRateLph",
+          "label": "Fuel rate",
+          "unit": "L/h",
+          "digits": 2,
+          "group": "Fuel",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 20,
+            "offset": 0
+          },
+          "summary": true,
+          "range": [
+            0,
+            3276.75
+          ],
+          "scale": [
+            0,
+            50
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "5F",
+      "size": 1,
+      "fields": [
+        {
+          "id": "emissionClass",
+          "label": "Emission requirement",
+          "unit": "",
+          "digits": 0,
+          "group": "Status",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false
+        }
+      ]
+    },
+    {
+      "pid": "61",
+      "size": 1,
+      "fields": [
+        {
+          "id": "torqueDemandPct",
+          "label": "Torque demand",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": true,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "62",
+      "size": 1,
+      "fields": [
+        {
+          "id": "torqueActualPct",
+          "label": "Actual torque",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": true,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "63",
+      "size": 2,
+      "fields": [
+        {
+          "id": "torqueReferenceNm",
+          "label": "Reference torque",
+          "unit": "Nm",
+          "digits": 0,
+          "group": "Configuration",
+          "decoder": {
+            "start": 0,
+            "count": 2,
+            "factor": 1,
+            "divisor": 1,
+            "offset": 0
+          },
+          "summary": false,
+          "range": [
+            0,
+            65535
+          ],
+          "scale": [
+            0,
+            65535
+          ]
+        }
+      ]
+    },
+    {
+      "pid": "64",
+      "size": 5,
+      "fields": [
+        {
+          "id": "torquePoint0Pct",
+          "label": "Idle torque",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 0,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": false,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        },
+        {
+          "id": "torquePoint1Pct",
+          "label": "Torque point 1",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 1,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": false,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        },
+        {
+          "id": "torquePoint2Pct",
+          "label": "Torque point 2",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 2,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": false,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        },
+        {
+          "id": "torquePoint3Pct",
+          "label": "Torque point 3",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 3,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": false,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        },
+        {
+          "id": "torquePoint4Pct",
+          "label": "Torque point 4",
+          "unit": "%",
+          "digits": 0,
+          "group": "Engine",
+          "decoder": {
+            "start": 4,
+            "count": 1,
+            "factor": 1,
+            "divisor": 1,
+            "offset": -125
+          },
+          "summary": false,
+          "range": [
+            -125,
+            130
+          ],
+          "scale": [
+            -125,
+            130
+          ]
+        }
+      ]
+    }
+  ]
+}

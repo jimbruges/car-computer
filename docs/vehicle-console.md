@@ -155,6 +155,14 @@ and valid/failed response status. The profile describes the last vehicle on
 the selected adapter, which is not a VIN. A different advertised mask replaces
 the old evidence. Vehicles with identical masks cannot be distinguished.
 
+The Twingo II RS 133 expansion decodes 97 standard PIDs into 142 vehicle values,
+including load, manifold pressure, ignition advance, fuel trims, oxygen/lambda
+readings and pedal/throttle variants. ECU responses determine the additional
+supported set. **Available** narrows the hold picker; **All readings** retains
+unobserved options and **Original** stays reachable in either view. **Export
+OBD capabilities** downloads advertised masks and bounded recent raw replies.
+[Candidate sensors, capture steps and Renault-specific limits](twingo-rs-obd.md).
+
 The retained December 4 car log contains speed, RPM, coolant, intake air and
 throttle. Fuel level, ECU voltage and ambient temperature have no successful
 observations in it. Absence in that older log does not prove an unsupported PID.
@@ -531,12 +539,22 @@ layout-slot IDs through `bindReadingHold`. Changing or removing a base field
 does not remove that slot's saved override; **Original** returns to its current
 base field. Avoid index-derived fallback IDs for new static panels.
 
-Register a new source metric in `python/vehicle_console/readings.py` and add its
-value/freshness handling in `readoutValue` when it introduces a new metric kind.
+Register new standard OBD metrics in the packaged
+`python/vehicle_console/resources/obd-mode01.json` with payload length, byte
+decoder, unit/precision, range and summary eligibility. `catalog.py` and the
+host decoder read that same file; its fields automatically join the signal and
+readout catalogs. Other source metrics can use `catalog.py` or `readings.py`;
+add value/freshness handling in `readoutValue` for a new metric kind.
 The one catalog then exposes it to every panel and settings picker. The
 validated `reading_slot` action accepts `{slot, metric}`; `metric: null` removes
 only that slot's override. Source polling, statistics and recordings are
 independent of these display settings.
+
+The HTTP state sends one vehicle capability catalog; Race instruments refer to
+it using `catalog_source: vehicle`. The WebUI enriches it from the shared
+`readings.catalog` and reuses it for both pages. Empty extended trip metrics are
+omitted until a valid sample arrives. These keep the full catalog within the
+native readiness response limit; clients should tolerate missing statistics.
 
 ## Data, updates and validation
 

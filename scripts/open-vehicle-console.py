@@ -26,11 +26,13 @@ parser.add_argument("--setting", choices=("obd", "audio", "sensor", "vehicle", "
 parser.add_argument('--settings-scroll', type=int, default=0, help='scroll Settings by this many pixels for a screenshot')
 parser.add_argument("--check-stability", action="store_true", help="exercise real navigation clicks across asynchronous renders for 30 seconds")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
+parser.add_argument('--check-ui-theme', choices=('renaultsport','renault-lcd','renault-night','arduino','rally','ice','dark','light'), help='limit layout stress checks to one theme for diagnosis')
 parser.add_argument('--check-reading-edit', action='store_true', help='test three-second holds and real per-panel saves, then restore original overrides')
 parser.add_argument("--check-return", action="store_true", help="also verify the Return to LIVI button closes this window")
 parser.add_argument("--check-recovery", action="store_true", help="verify native recovery/exit after an externally induced backend outage")
 parser.add_argument("--theme", choices=("renaultsport", "renault-lcd", "renault-night", "arduino", "rally", "ice", "dark", "light"), help="select colours for this window without changing the saved preference")
 parser.add_argument("--check-download", action="store_true", help="verify the first recorded session downloads as CSV")
+parser.add_argument('--check-obd-export', action='store_true', help='verify native capability JSON download and retained evidence')
 args = parser.parse_args()
 
 runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
@@ -130,7 +132,7 @@ def renderer_failed(webview, reason):
 def javascript_error(*_):
     global result_code
     print("Vehicle Console JavaScript error", flush=True)
-    if args.check_ui or args.check_stability:
+    if args.check_ui or args.check_stability or args.check_obd_export:
         result_code = 1
     web_failure()
 manager.connect("script-message-received::vehicleError", javascript_error)
@@ -189,25 +191,48 @@ window.connect("key-press-event", key_pressed)
 def download_started(context, download):
     uri = urlparse(download.get_request().get_uri())
     match = re.fullmatch(r"/api/(recordings|vehicle-recordings)/([0-9a-f]{32})\.csv", uri.path)
-    if uri.hostname != "127.0.0.1" or uri.port != 7000 or not match:
+    capability_export = uri.path == '/api/obd-capabilities.json'
+    if uri.scheme != 'http' or uri.hostname != "127.0.0.1" or uri.port != 7000 or not (match or capability_export):
         download.cancel()
         return
-    kind = 'vehicle' if match[1] == 'vehicle-recordings' else 'motion'
-    destination = Path.home() / "Downloads/VehicleConsole" / f"{kind}-{match[2]}.csv"
+    if capability_export:
+        filename = 'obd-capabilities.json'
+    else:
+        kind = 'vehicle' if match[1] == 'vehicle-recordings' else 'motion'
+        filename = f"{kind}-{match[2]}.csv"
+    destination = Path.home() / "Downloads/VehicleConsole" / filename
     destination.parent.mkdir(parents=True, exist_ok=True)
     def decide(item, suggested):
         item.set_allow_overwrite(True)
         item.set_destination(destination.as_uri())
         return True
     def finished(item):
-        print(f"Saved CSV: {destination}")
-        view.evaluate_javascript("toast(" + json.dumps(f"Saved CSV to {destination}") + ")", -1, None, None, None, None, None)
-        if args.check_download:
+        global result_code
+        print(f"Saved download: {destination}", flush=True)
+        view.evaluate_javascript("toast(" + json.dumps(f"Saved to {destination}") + ")", -1, None, None, None, None, None, None)
+        if args.check_obd_export and capability_export:
+            try:
+                from urllib.request import urlopen
+                evidence = json.loads(destination.read_text())
+                with urlopen('http://127.0.0.1:7000/api/obd-capabilities.json', timeout=3) as response:
+                    expected = json.load(response)
+                # Compare retained capabilities, not an export timestamp that
+                # can advance between the browser and verification requests.
+                checks = {'savedJson': isinstance(evidence, dict),
+                          'retainedProfile': isinstance(evidence.get('profile'), dict) and evidence['profile'] == expected.get('profile'),
+                          'rawEvidence': evidence.get('raw_pids') == expected.get('raw_pids'),
+                          'schema': evidence.get('schema') == 1}
+                print(json.dumps(checks), flush=True)
+                if not all(checks.values()): result_code = 1
+            except (OSError, ValueError) as error:
+                result_code = 1
+                print(f'Capability export check failed: {error}', flush=True)
+        if args.check_download or args.check_obd_export:
             finish_check()
     def failed(item, error):
         global result_code
-        print(f"CSV download failed: {error}")
-        if args.check_download:
+        print(f"Download failed: {error}")
+        if args.check_download or args.check_obd_export:
             result_code = 1
             window.destroy()
     download.connect("decide-destination", decide)
@@ -289,7 +314,7 @@ def check_reading_edits():
     })();"""
     view.evaluate_javascript(source, -1, None, None, None, None, None)
 
-if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
+if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_obd_export or args.check_stability or args.page != "vehicle" or args.theme:
     def ready():
         global result_code, touch_probe
         if args.check_native_touch_holds:
@@ -399,12 +424,13 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
                 result_code = 1
             if args.check_reading_edit:
                 check_reading_edits()
-            elif args.check_download:
-                view.evaluate_javascript("document.querySelector('#runs a')?.click()", -1, None, None, None, None, None)
+            elif args.check_download or args.check_obd_export:
+                source = "setPage('settings');setSetting('vehicle');document.querySelector('a[href=\"/api/obd-capabilities.json\"]').click()" if args.check_obd_export else "document.querySelector('#runs a')?.click()"
+                view.evaluate_javascript(source, -1, None, None, None, None, None)
                 def not_downloaded():
                     global result_code
                     result_code = 1
-                    print("CSV download did not complete")
+                    print("Download did not complete")
                     window.destroy()
                     return False
                 GLib.timeout_add_seconds(10, not_downloaded)
@@ -460,6 +486,9 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           document.getElementById('trip-cancel').click();
           checks.tripCancel=!document.getElementById('trip-dialog').hidden===false && state.data.trip?.id===tripBefore;
           checks.settingsInHeader=document.getElementById('settings-button').closest('header')!==null;
+          setPage('settings');setSetting('vehicle');
+          const exportLink=document.querySelector('a[href="/api/obd-capabilities.json"]'),exportBounds=exportLink.getBoundingClientRect();
+          checks.capabilityExportTouch=exportBounds.height>=58&&exportBounds.width>=200&&exportLink.hasAttribute('download');
           for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);checks[`race_${tab}`]=!document.getElementById(`race-${tab}`).hidden;}
           checks.motionValues=state.data.motion.fresh ? document.getElementById('forward').textContent!=='--' && document.getElementById('left').textContent!=='--' : true;
           checks.stopControl = document.querySelector('#recordings [data-action="record_stop"]').disabled === !state.data?.recording.active;
@@ -479,7 +508,7 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           setSetting('audio');document.querySelector('#audio-devices [data-device-forget]').click();
           checks.forgetAudioTarget=forgetDevice?.purpose==='audio';document.getElementById('forget-cancel').click();
           setSetting('vehicle');
-          checks.vehicleCapabilities=state.data.vehicle?.catalog?.length===9;
+          checks.vehicleCapabilities=state.data.vehicle?.catalog?.length>=9&&state.data.vehicle.catalog.every(item=>state.data.readings.catalog.some(reading=>reading.id===item.id));
           checks.vehicleCards=document.querySelectorAll('#vehicle-cards [data-signal]').length===state.data.vehicle.fields.length;
           const vehicleForm=document.getElementById('vehicle-layout');
           document.querySelector('[data-vehicle-mode="custom"]').click();
@@ -519,6 +548,9 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
             setPage('vehicle');pointer('pointerdown');[...holds.values()].forEach(callback=>callback());
             checks.readingHoldPicker=!document.getElementById('reading-dialog').hidden&&readingChoice.target==='vehicle';
             checks.readingChoiceCatalog=document.querySelectorAll('[data-reading-option]').length===state.data.readings.catalog.length&&document.querySelector('#reading-options [aria-pressed="true"]').dataset.readingOption===state.data.vehicle.fields[0];
+            document.getElementById('reading-available').click();
+            checks.availableReadingFilter=[...document.querySelectorAll('[data-reading-option]')].every(button=>!button.hidden||button.dataset.readingAvailable!=='true')&&!!document.querySelector('[data-reading-default]')&&!document.querySelector('[data-reading-default]').hidden;
+            document.getElementById('reading-all').click();checks.allReadingFilter=[...document.querySelectorAll('[data-reading-option]')].every(button=>!button.hidden);
             document.getElementById('reading-close').click();checks.readingCancelUnchanged=document.getElementById('reading-dialog').hidden&&JSON.stringify(state.data.vehicle)===layoutBefore;
             readingCard.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));checks.readingKeyboardPicker=!document.getElementById('reading-dialog').hidden;
             document.querySelector('#reading-options [aria-pressed="true"]').click();checks.readingCurrentUnchanged=document.getElementById('reading-dialog').hidden&&JSON.stringify(state.data.vehicle)===layoutBefore;
@@ -604,6 +636,12 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           fixture.vehicle.connected=true;
           fixture.race_instruments.fields=['speedKph','rpm','throttlePct','coolantC'];
           for(const [name,value] of Object.entries({speedKph:350,rpm:15000,coolantC:215,batteryV:40,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
+          for(const item of fixture.readings.catalog.filter(item=>item.kind==='signal')){
+            if(fixture.signals[item.id]?.fresh)continue;
+            const longest=item.enum?Object.entries(item.enum).sort((a,b)=>b[1].length-a[1].length)[0]:null;
+            const value=longest?Number(longest[0]):item.format==='dtc'?65535:item.format==='hex'?255:item.range?.[1]??item.scale?.[1]??100;
+            fixture.signals[item.id]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
+          }
           fixture.trip={id:'browser-fixture',elapsed_s:72000,vehicle:Object.fromEntries(Object.entries(fixture.signals).map(([name,s])=>[name,{average:s.value,max:s.value,min:s.value,samples:100}])),g:Object.fromEntries(['forward','left','up','horizontal'].map(name=>[name,{average:-3.99,average_abs:3.99,min:-3.99,max:3.99,peak_abs:3.99,samples:100}]))};
           fixture.motion.mapped_raw_g=[-3.99,-3.99,-3.99];fixture.motion.relative_g=null;fixture.motion.calibration=null;
           fixture.motion.calibration_error='Keep the vehicle and mounted sensor stationary, then retry calibration.';
@@ -631,18 +669,25 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           checks.customRaceVoltage=document.querySelector('[data-race-reading="batteryV"]').textContent==='40.0';
           checks.customRaceBars=[...document.querySelectorAll('[data-race-bar]')].map(bar=>bar.dataset.raceBar).join(',')==='batteryV,fuelPct,ambientC';
           checks.noUnsupportedGear=!document.querySelector('[data-race-gear]');
+          const gearCapability=fixture.race_instruments.catalog.find(item=>item.id==='gear');
+          gearCapability.available=true;fixture.signals.gear={value:6,source:'mcu-can',fresh:true,age_ms:0};
           fixture.race_instruments.fields=standardRaceFields;render(fixture);
-          for (const theme of CONSOLE_THEMES) {
+          checks.optionalGearEditable=readoutSlots.has('race-gear')&&readoutSlots.get('race-gear').defaultMetric==='gear';
+          const gearEntry=readoutSlots.get('race-gear');openSlotPicker(gearEntry);
+          checks.optionalGearRestorable=!!document.querySelector('[data-reading-default]')&&!!document.querySelector('[data-reading-option="gear"]');closeReadingPicker();
+          gearCapability.available=false;
+          fixture.race_instruments.fields=standardRaceFields;render(fixture);
+          for (const theme of CONSOLE_THEMES.filter(theme=>!__CHECK_THEME__||theme.id===__CHECK_THEME__)) {
             state.theme=theme.id;showTheme();
             const css=getComputedStyle(document.documentElement);
             const colour=css.getPropertyValue('--ink').trim();
-            let fits=true,touch=true;
+            let fits=true,touch=true,stressMetric='base';
             function screenFits(){
               const main=document.querySelector('main');
               const visible=[...main.querySelectorAll('*')].filter(el=>el.getClientRects().length>0);
               const bounds=main.getBoundingClientRect();
               const fitting=main.scrollHeight<=main.clientHeight+1 && main.scrollWidth<=main.clientWidth+1 && visible.every(el=>{const r=el.getBoundingClientRect();const panel=el.closest('article');const p=panel?.getBoundingClientRect();return r.bottom<=bounds.bottom+1&&r.right<=bounds.right+1&&(el.closest('#navigation-strip')||el.scrollWidth<=el.clientWidth+1)&&(!p||el===panel||r.top>=p.top+8&&r.bottom<=p.bottom-8);});
-              if(!fitting){checks[`overflow_${theme.id}_${state.page}_${raceTab}`]=visible.filter(el=>{const r=el.getBoundingClientRect(),panel=el.closest('article'),p=panel?.getBoundingClientRect();return r.bottom>bounds.bottom+1||r.right>bounds.right+1||el.scrollWidth>el.clientWidth+1||p&&el!==panel&&(r.top<p.top+8||r.bottom>p.bottom-8);}).map(el=>el.id||el.className||el.tagName).join(',');}
+              if(!fitting){checks[`overflow_${theme.id}_${state.page}_${raceTab}`]=JSON.stringify({metric:stressMetric,elements:visible.filter(el=>{const r=el.getBoundingClientRect(),panel=el.closest('article'),p=panel?.getBoundingClientRect();return r.bottom>bounds.bottom+1||r.right>bounds.right+1||!el.closest('#navigation-strip')&&el.scrollWidth>el.clientWidth+1||p&&el!==panel&&(r.top<p.top+8||r.bottom>p.bottom-8);}).map(el=>{const r=el.getBoundingClientRect(),p=el.closest('article')?.getBoundingClientRect();return {id:el.id||el.className||el.tagName,text:el.textContent.slice(0,60),top:r.top,bottom:r.bottom,width:r.width,panelTop:p?.top,panelBottom:p?.bottom};})});}
               return fitting;
             }
             function touchFits(){return [...document.querySelectorAll('button,a')].filter(el=>el.getClientRects().length>0).every(el=>el.getBoundingClientRect().height>=58);}
@@ -681,6 +726,7 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
               setPage(page);if(page==='race')setRaceTab('motion');if(page==='diagnostics')setDiagnosticTab('codes');
               const entries=[...readoutSlots.values()].filter(entry=>entry.card.getClientRects().length);
               for(const metric of fixture.readings.catalog){
+                stressMetric=metric.id;
                 fixture.readings.overrides=Object.fromEntries(entries.map(entry=>[entry.slot,metric.id]));
                 renderReadings(fixture);fits=screenFits()&&fits;touch=touchFits()&&touch;
               }
@@ -715,7 +761,7 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           checks.negativeCoolant=coolantGraphs.every(graph=>Math.abs(parseFloat(graph.firstElementChild.style.width)-1000/190)<.01&&Math.abs(parseFloat(graph.querySelector('.trip-average').style.left)-2000/190)<.01);
           render(liveData);state.theme=before;state.themeOverride=originalOverride;showTheme();
           checks.matrixFont=document.fonts.check('21px "Vehicle LCD Matrix"');
-          checks.segmentFont=document.fonts.check('68px "Vehicle LCD Segments"');
+          if(!__CHECK_THEME__||__CHECK_THEME__.startsWith('renault-'))checks.segmentFont=document.fonts.check('68px "Vehicle LCD Segments"');
           setRecordingsTab('motion');setDiagnosticTab('codes');
           setSetting(__CATEGORY__);
           setRaceTab(__RACE_TAB__);
@@ -724,7 +770,7 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           document.querySelectorAll('.pin-modal').forEach(el=>el.hidden=true);
           checks.mainNavigation=state.page==='settings'||document.querySelector('.main-nav [aria-current="page"]')?.dataset.page===state.page;
           return JSON.stringify(checks);
-        })()""".replace("__PAGE__", json.dumps(args.page)).replace("__THEME__", json.dumps(args.theme)).replace("__CATEGORY__", json.dumps(args.setting)).replace('__RACE_TAB__',json.dumps(args.race_tab))
+        })()""".replace("__PAGE__", json.dumps(args.page)).replace("__THEME__", json.dumps(args.theme)).replace("__CATEGORY__", json.dumps(args.setting)).replace('__RACE_TAB__',json.dumps(args.race_tab)).replace('__CHECK_THEME__',json.dumps(args.check_ui_theme))
         if not args.check_ui:
             source = "setPage("+json.dumps(args.page)+");setRaceTab("+json.dumps(args.race_tab)+");setSetting("+json.dumps(args.setting)+");"
             if args.theme:

@@ -3,7 +3,7 @@ import copy
 import json
 import time
 
-from .elm import PIDS
+from .pids import PID_DEFINITIONS, bounded_raw
 from .state import atomic_json
 
 
@@ -16,6 +16,18 @@ class Capabilities:
             self.profiles = {}
         if not isinstance(self.profiles, dict):
             self.profiles = {}
+        # Expanding the decoder catalog must also expand disconnected profiles.
+        # A previously retained mask can establish support for newly added PIDs;
+        # old history alone remains observation evidence, never a support mask.
+        for profile in self.profiles.values():
+            for field, item in self.empty()['fields'].items():
+                if field not in profile.get('fields', {}):
+                    if profile.get('support_known'):
+                        item['supported'] = int(item['pid'][2:], 16) in profile.get('supported_pids', [])
+                        item['status'] = 'waiting' if item['supported'] else 'unsupported'
+                    profile.setdefault('fields', {})[field] = item
+            profile['raw_only_pids'] = [f'01{pid:02X}' for pid in profile.get('supported_pids', [])
+                                        if pid % 32 and pid not in PID_DEFINITIONS]
         # Older versions logged decoded snapshots but did not retain support masks.
         # Migrate only successful readings, never infer "unsupported" from absence.
         if not self.profiles:
@@ -42,7 +54,8 @@ class Capabilities:
         return {'support_known': False, 'supported_pids': [], 'last_seen': None,
                 'fields': {field: {'pid': f'01{pid:02X}', 'supported': None,
                                    'last_seen': None, 'status': 'unobserved'}
-                           for pid, (field, _, _) in PIDS.items()}}
+                           for pid, definition in PID_DEFINITIONS.items()
+                           for field in (item['id'] for item in definition['fields'])}, 'raw_only_pids': [], 'raw_pids': {}}
 
     def select(self, mac):
         self.selected = mac
@@ -53,24 +66,34 @@ class Capabilities:
         same = not previous.get('support_known') or previous.get('supported_pids') == supported
         profile = self.empty()
         profile.update(support_known=True, supported_pids=supported, checked_at=time.time())
-        for pid, (field, _, _) in PIDS.items():
-            item = profile['fields'][field]
-            item['supported'] = pid in available
-            if same and pid in available:
-                item['last_seen'] = previous.get('fields', {}).get(field, {}).get('last_seen')
-            item['status'] = 'waiting' if pid in available else 'unsupported'
+        if same:
+            profile['raw_pids'] = previous.get('raw_pids', {}).copy()
+        profile['raw_only_pids'] = [f'01{pid:02X}' for pid in supported if pid % 32 and pid not in PID_DEFINITIONS]
+        for pid, definition in PID_DEFINITIONS.items():
+            for field in (entry['id'] for entry in definition['fields']):
+                item = profile['fields'][field]
+                item['supported'] = pid in available
+                if same and pid in available:
+                    item['last_seen'] = previous.get('fields', {}).get(field, {}).get('last_seen')
+                item['status'] = 'waiting' if pid in available else 'unsupported'
         self.profiles[self.selected] = profile
         self.save()
 
-    def reading(self, pid, accepted):
+    def reading(self, pid, accepted, evidence=None):
         profile = self.profiles.get(self.selected)
         if not profile:
             return
-        field = PIDS[pid][0]
-        item = profile['fields'][field]
-        item['status'] = 'valid' if accepted else 'no-valid-response'
-        if accepted:
-            item['last_seen'] = profile['last_seen'] = time.time()
+        if evidence is not None:
+            profile.setdefault('raw_pids', {}).pop(f'01{pid:02X}', None)
+            profile.setdefault('raw_pids', {})[f'01{pid:02X}'] = copy.deepcopy(evidence)
+            bounded_raw(profile['raw_pids'])
+        for entry in PID_DEFINITIONS.get(pid, {}).get('fields', []):
+            field = entry['id']
+            valid = accepted if isinstance(accepted, bool) else field in accepted
+            item = profile['fields'][field]
+            item['status'] = 'valid' if valid else 'no-valid-response'
+            if valid:
+                item['last_seen'] = profile['last_seen'] = time.time()
         if time.monotonic() >= self.next_save:
             self.save()
             self.next_save = time.monotonic() + 10

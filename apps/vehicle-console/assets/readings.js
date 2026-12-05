@@ -6,6 +6,17 @@ let readingChoice=null,readingSaving=false,readingPress=null,readoutSettingsDraf
 const HOLD_MS=3000;
 function readingCatalog(){return state.data?.readings?.catalog||[];}
 function readingMetric(id){return readingCatalog().find(item=>item.id===id);}
+function signalText(id,value){
+  const item=readingMetric(id);
+  if(!Number.isFinite(value))return '--';
+  if(item?.enum)return item.enum[String(value)]||String(value);
+  if(item?.format==='hex')return '0x'+Math.round(value).toString(16).toUpperCase().padStart(2,'0');
+  if(item?.format==='dtc'){
+    if(value===0)return 'NONE';
+    const bytes=Math.round(value);return 'PCBU'[bytes>>14]+((bytes>>12)&3)+(bytes&4095).toString(16).toUpperCase().padStart(3,'0');
+  }
+  return format(value,item?.digits||0);
+}
 function bindReadingHold(card,target,index){
   card.dataset.readingSlot=`${target.replaceAll('_','-')}-${index}`;
   card.dataset.readingTarget=target;card.dataset.readingIndex=String(index);
@@ -27,7 +38,7 @@ function prepareReadout(card,value){
   readoutSlots.set(slot,{slot,card,value,title,unit,defaultMetric:value.dataset.readingMetric,
     defaultTitle:title?.textContent||'Reading',defaultUnit:unit?.textContent||'',
     page:card.closest('section.screen')?.id||'race',
-    extras:[...card.querySelectorAll('small,.trip-graph,.instrument-bar')].filter(el=>!el.closest('.gear-instrument')).map(el=>[el,el.hidden])});
+    extras:[...card.querySelectorAll('small,.trip-graph,.instrument-bar,.g-trip-summary')].filter(el=>!el.closest('.gear-instrument')).map(el=>[el,el.hidden])});
 }
 function discoverReadouts(){
   for(const value of document.querySelectorAll('section.screen .reading')){
@@ -72,6 +83,8 @@ function moveReadingHold(kind,id,x,y){
 }
 function initReadings(){
   $('reading-close').addEventListener('click',closeReadingPicker);
+  $('reading-available').addEventListener('click',()=>filterReadingOptions(true));
+  $('reading-all').addEventListener('click',()=>filterReadingOptions(false));
   // WebKitGTK on the UNO Q delivers real touchstart/end without pointerdown
   // during a stationary hold. Cancel native panning/context-menu recognition.
   document.addEventListener('touchstart',event=>{
@@ -138,12 +151,19 @@ function openSlotPicker(entry){
     const detail=document.createElement('small'),capability=state.data?.vehicle?.catalog?.find(i=>i.id===item.id);
     detail.textContent=[item.group,item.unit,capability?.status].filter(Boolean).join(' · ');button.append(detail);
     button.setAttribute('aria-pressed',String(item.id===current));button.dataset.readingOption=item.id;
+    button.dataset.readingAvailable=String(item.kind!=='signal'||capability?.available===true||item.id===current||item.id===entry.defaultMetric);
     button.addEventListener('click',()=>replaceReading(item.id));return button;
   });
   const reset=document.createElement('button');reset.type='button';reset.textContent=`Original: ${entry.defaultTitle}`;reset.dataset.readingDefault='';
   const originalDetail=document.createElement('small');originalDetail.textContent=[entry.defaultUnit,'Restore this panel’s original reading'].filter(Boolean).join(' · ');reset.append(originalDetail);
   reset.addEventListener('click',()=>replaceReading('__default'));rows.unshift(reset);
   $('reading-options').replaceChildren(...rows);$('reading-dialog').hidden=false;$('reading-close').focus();
+  filterReadingOptions(false);
+}
+function filterReadingOptions(available){
+  $('reading-available').setAttribute('aria-pressed',String(available));$('reading-all').setAttribute('aria-pressed',String(!available));
+  for(const button of $('reading-options').querySelectorAll('[data-reading-option]'))button.hidden=available&&button.dataset.readingAvailable!=='true';
+  $('reading-options').scrollTop=0;
 }
 async function saveReadoutOverride(slot,metric){
   if(!slot||readingSaving||!state.online)return;
@@ -188,7 +208,7 @@ function readoutValue(item,data){
   }else if(item.kind==='diagnostic'){
     value=data.diagnostics?.report?.readiness?.[item.target];unit=data.vehicle?.connected?'scan':'saved scan';
   }
-  const text=item.kind==='lap'?lapTime(value):item.kind==='diagnostic'&&item.target==='mil'?typeof value==='boolean'?(value?'ON':'OFF'):'--':format(value,item.digits||0);
+  const text=item.kind==='signal'?signalText(item.id,value):item.kind==='lap'?lapTime(value):item.kind==='diagnostic'&&item.target==='mil'?typeof value==='boolean'?(value?'ON':'OFF'):'--':format(value,item.digits||0);
   return {value,unit,text:item.kind==='launch-target'&&Number.isFinite(value)?'~'+text:text};
 }
 function renderReadings(data){
@@ -205,6 +225,8 @@ function renderReadings(data){
     }
     const metric=data.readings?.overrides?.[entry.slot],item=readingMetric(metric);
     const changed=!!item;
+    const displayMetric=item||readingMetric(entry.defaultMetric);
+    entry.value.dataset.readingText=String(!!(displayMetric?.enum||displayMetric?.format||displayMetric?.kind==='diagnostic'&&displayMetric.target==='mil'));
     if(changed){
       const output=readoutValue(item,data);entry.value.textContent=output.text||'--';
       if(entry.title)entry.title.textContent=item.label;
@@ -223,7 +245,8 @@ function renderReadings(data){
     for(const element of [entry.title,entry.value,entry.unit]){
       if(!element)continue;
       element.style.removeProperty('font-size');
-      if(changed&&element.getClientRects().length&&element.scrollWidth>element.clientWidth&&element.clientWidth>0){
+      if(element===entry.value&&entry.value.dataset.readingText==='true')element.style.setProperty('font-size','24px','important');
+      if(element.getClientRects().length&&element.scrollWidth>element.clientWidth&&element.clientWidth>0){
         const size=parseFloat(getComputedStyle(element).fontSize);
         element.style.setProperty('font-size',`${Math.max(16,Math.floor(size*element.clientWidth/element.scrollWidth))}px`,'important');
       }
