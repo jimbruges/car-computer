@@ -8,6 +8,13 @@ Optional phone directions appear above the instruments through LIVI’s existing
 read-only navigation IPC. Configure them in Settings → Appearance. Turn-by-turn
 guidance is supported by the pinned source; a real phone-route test is pending.
 
+**Diagnostics → Recordings** contains vehicle/OBD logs, motion CSV exports and
+race results. The fourth bottom button is **Navigation**, a full phone-picture
+view beside speed, RPM and calibrated horizontal G. Select Maps in LIVI first.
+The picture appears only in the UNO Q native window, through the repository's
+compositor relay; the browser shows a placeholder. It is view only: return to
+LIVI for map controls. No phone GPS coordinates are extracted.
+
 Automatic/custom vehicle readings, saved OBD diagnostics with an offline code
 reference and confirmed code clearing, OBD/CAN CSV logs, Modulino Movement recording,
 Bluetooth/audio setup and eight local themes alongside unmodified LIVI.

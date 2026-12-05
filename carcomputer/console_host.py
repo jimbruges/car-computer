@@ -172,7 +172,10 @@ class ConsoleHost:
             state = welcome.get('state', {})
             config = state.get("config", {})
             return {"available": True, "dark": config.get("darkMode", True),
-                    'navigation': navigation(state)}
+                    'navigation': navigation(state),
+                    'projection_video': (state.get('sessions') or {}).get('video') is True,
+                    'projection_ready': (Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/
+                                         'livi/vehicle-projection.sock').is_socket()}
 
     def start(self, path):
         path = Path(path).expanduser()

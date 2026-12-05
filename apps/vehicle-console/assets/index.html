@@ -57,20 +57,25 @@
       </div>
     </section>
     <section id="diagnostics" class="screen" hidden aria-label="Fault diagnostics">
-      <div class="section-head"><div><h2>Engine / emissions</h2><p id="scan-status" class="note">No diagnostic scan yet</p></div><button data-action="scan" id="scan">Read fault codes</button><button id="clear-open">Clear codes…</button></div>
+      <div id="diagnostic-actions" class="section-head"><div><h2>Engine / emissions</h2><p id="scan-status" class="note">No diagnostic scan yet</p></div><button data-action="scan" id="scan">Read fault codes</button><button id="clear-open">Clear codes…</button></div>
       <div class="diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" class="reading compact">--</p></article></div>
-      <nav class="tabs" aria-label="Diagnostics views"><button data-diagnostic-tab="codes" aria-current="page">Fault codes</button><button data-diagnostic-tab="readiness">Emissions readiness</button></nav>
+      <nav class="tabs" aria-label="Diagnostics views"><button data-diagnostic-tab="codes" aria-current="page">Fault codes</button><button data-diagnostic-tab="readiness">Emissions readiness</button><button data-diagnostic-tab="recordings">Recordings</button></nav>
       <div id="diagnostic-codes" class="diagnostic-panel codes"><article><h2>Stored</h2><ul id="codes-stored"><li>Not scanned</li></ul></article><article><h2>Pending</h2><ul id="codes-pending"><li>Not scanned</li></ul></article><article><h2>Permanent</h2><ul id="codes-permanent"><li>Not scanned</li></ul></article></div>
       <div id="diagnostic-readiness" class="diagnostic-panel readiness" hidden></div>
       <article id="diagnostic-detail" class="diagnostic-panel code-reference" hidden><div class="section-head"><h2 id="code-detail-title">Code details</h2><button id="code-detail-back">Back to codes</button></div><p id="code-detail-text"></p><small id="code-detail-source"></small><small class="note">Reference meaning, not a diagnosis of the failed part.</small></article>
-      <div class="pager"><button id="diagnostic-prev">← Previous</button><span id="diagnostic-page">1 / 1</span><button id="diagnostic-next">Next →</button></div>
-    </section>
-    <section id="recordings" class="screen" hidden aria-label="Saved recordings and results">
+      <div id="diagnostic-pager" class="pager"><button id="diagnostic-prev">← Previous</button><span id="diagnostic-page">1 / 1</span><button id="diagnostic-next">Next →</button></div>
+      <section id="recordings" class="screen" hidden aria-label="Saved recordings and results">
       <nav class="tabs" aria-label="Recording types"><button data-recordings-tab="vehicle" aria-current="page">Vehicle / OBD</button><button data-recordings-tab="motion">Motion logs</button><button data-recordings-tab="race">Race results</button></nav>
       <div id="motion-log-controls" class="section-head" hidden><p id="record-status" class="note">No active recording</p><button data-action="record_stop">Stop recording</button></div>
       <div id="vehicle-log-controls" class="section-head"><p id="vehicle-record-status" class="note">No active vehicle recording</p><button id="vehicle-record-saved" data-action="vehicle_record_start">Record vehicle</button></div>
       <div id="vehicle-runs" class="saved-list"><p class="note">No vehicle logs yet.</p></div><div id="runs" class="saved-list" hidden><p class="note">No recordings yet.</p></div><div id="race-results" class="saved-list" hidden></div>
       <div class="pager"><button id="recordings-prev">← Previous</button><span id="recordings-page">1 / 1</span><button id="recordings-next">Next →</button></div>
+      </section>
+    </section>
+    <section id="navigation" class="screen" hidden aria-label="Navigation and live vehicle data">
+      <p id="projection-note" class="note screen-note">Connect Android Auto, select Maps, then open this view.</p>
+      <div class="projection-layout"><div id="projection-viewport" class="projection-viewport" aria-label="Phone projection"><p id="projection-placeholder" class="empty-state">Waiting for phone projection</p></div>
+        <aside class="projection-readings"><article><h2>Speed</h2><p id="projection-speed" class="reading">--</p><span>km/h</span></article><article><h2>Engine</h2><p id="projection-rpm" class="reading">--</p><span>rpm</span></article><article><h2>Acceleration</h2><p id="projection-g" class="reading">--</p><span>horizontal g</span></article></aside></div>
     </section>
     <section id="settings" hidden aria-label="Device settings">
       <nav class="settings-tabs" aria-label="Settings categories">
@@ -157,7 +162,7 @@
     </section>
   </main>
   <footer><span id="footer-sources">OBD -- / MCU --</span><span id="footer-mode">LOCAL DATA</span></footer>
-  <nav class="main-nav" aria-label="Main screens"><button data-page="vehicle" aria-current="page">Vehicle</button><button data-page="race">Race Monitor</button><button data-page="diagnostics">Diagnostics</button><button data-page="recordings">Recordings</button></nav>
+  <nav class="main-nav" aria-label="Main screens"><button data-page="vehicle" aria-current="page">Vehicle</button><button data-page="race">Race Monitor</button><button data-page="diagnostics">Diagnostics</button><button data-page="navigation">Navigation</button></nav>
   <div id="reading-dialog" class="pin-modal reading-modal" hidden role="dialog" aria-modal="true" aria-labelledby="reading-title"><article><div class="section-head"><h2 id="reading-title">Choose reading</h2><button id="reading-close" type="button">Cancel</button></div><p id="reading-help" class="note">Choose a replacement. This saves a custom layout.</p><div id="reading-options" class="reading-options"></div><p id="reading-status" class="note" role="status"></p></article></div>
   <div id="forget-dialog" class="pin-modal trip-modal" hidden role="dialog" aria-modal="true" aria-labelledby="forget-title"><article><h2 id="forget-title">Forget Bluetooth device?</h2><p id="forget-name"></p><p class="note">This removes the pairing and saved reconnect target. Pair again to use it. Saved logs and diagnostic scans are kept.</p><div class="actions"><button id="forget-confirm">Forget device</button><button id="forget-cancel">Keep device</button></div></article></div>
   <div id="clear-dialog" class="pin-modal trip-modal" hidden role="dialog" aria-modal="true" aria-labelledby="clear-title"><article><h2 id="clear-title">Clear engine / emissions codes?</h2><p>This also erases freeze-frame information and resets emissions readiness. It does not fix the fault. Permanent codes cannot be erased by this command.</p><p class="note">Park with ignition on and engine off. Read codes on this connection first. Confirmation expires after 30 seconds.</p><div class="actions"><button id="clear-confirm">Clear codes</button><button id="clear-cancel">Keep codes</button></div></article></div>

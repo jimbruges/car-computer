@@ -35,6 +35,14 @@ with captions; the app content is unchanged. The Appearance screenshot shows
 the same picker available from the header’s Theme button. Temporary capture
 themes do not replace the board’s saved preference.
 
+`vehicle-console-recordings.png` and `vehicle-console-navigation.png` are actual
+native WebKit captures from **December 5, 2026**, showing Recordings under
+Diagnostics and the replacement Navigation bottom tab. The phone and car were
+absent: the Navigation image shows the disconnected placeholder and blank
+readings, rather than a fabricated map. The transparent aperture validation
+capture is kept separately as a test artifact, not presented as a phone picture.
+Earlier screenshots retain their capture-time navigation layout.
+
 The separate [orange LCD concept images](../themes.md#earlier-design-study) are original generated designs, not upstream screenshots or captures of the installed UI.
 
 | Local image | Original upstream image |

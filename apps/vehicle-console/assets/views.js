@@ -1,7 +1,7 @@
 'use strict';
 let diagnosticTab='codes',diagnosticPage=0,recordingsTab='vehicle',recordingsPage=0,renderedRuns='',renderedRaceRuns='',renderedVehicleRuns='',diagnosticKey='';
 let codeDetail=null,clearConfirmation=null,clearBusy=false,diagnosticNotice='';
-function setDiagnosticTab(name){diagnosticTab=name;diagnosticPage=0;diagnosticKey='';renderDiagnostics(state.data?.diagnostics||{status:'idle'});}
+function setDiagnosticTab(name){diagnosticTab=name;diagnosticPage=0;diagnosticKey='';renderDiagnostics(state.data?.diagnostics||{status:'idle'});if(name==='recordings')renderSaved();}
 function setRecordingsTab(name){recordingsTab=name;recordingsPage=0;renderedRuns=renderedRaceRuns=renderedVehicleRuns='';renderSaved();}
 function initViews(){
   document.querySelectorAll('[data-diagnostic-tab]').forEach(button=>button.addEventListener('click',()=>setDiagnosticTab(button.dataset.diagnosticTab)));
@@ -46,7 +46,8 @@ function renderDiagnostics(diagnostic){
   document.getElementById('code-count').textContent=readiness?String(readiness.reported_code_count):'--';
   document.getElementById('diagnostic-codes').hidden=diagnosticTab!=='codes';document.getElementById('diagnostic-readiness').hidden=diagnosticTab!=='readiness';
   $('diagnostic-detail').hidden=diagnosticTab!=='detail';
-  document.querySelector('#diagnostics .diagnostic-summary').hidden=diagnosticTab==='detail';
+  document.querySelector('#diagnostics .diagnostic-summary').hidden=['detail','recordings'].includes(diagnosticTab);
+  $('diagnostic-actions').hidden=diagnosticTab==='recordings';$('diagnostic-pager').hidden=diagnosticTab==='recordings';$('recordings').hidden=diagnosticTab!=='recordings';
   document.querySelector('#diagnostics>.tabs').hidden=diagnosticTab==='detail';
   document.querySelectorAll('[data-diagnostic-tab]').forEach(button=>button.setAttribute('aria-current',button.dataset.diagnosticTab===diagnosticTab?'page':'false'));
   const monitors=(readiness?.monitors||[]).filter(item=>item.supported);

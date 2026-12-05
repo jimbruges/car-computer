@@ -15,9 +15,10 @@ from livi_ipc import open_page
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
+parser.add_argument('--check-projection-alpha', type=Path, help='capture and check a transparent video aperture without sending any projection commands')
 parser.add_argument('--snapshot-loading', type=Path, help='capture the native window before its first page load, then exit')
 parser.add_argument('--reading-picker', action='store_true', help='show the first Vehicle/Race instrument replacement popup in a snapshot')
-parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "settings"), default="vehicle")
+parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "navigation", "settings"), default="vehicle")
 parser.add_argument('--race-tab', choices=('monitor','motion','timing','laps'), default='monitor')
 parser.add_argument("--setting", choices=("obd", "audio", "sensor", "vehicle", "appearance", "race"), default="obd", help="settings category to capture")
 parser.add_argument('--settings-scroll', type=int, default=0, help='scroll Settings by this many pixels for a screenshot')
@@ -54,10 +55,14 @@ from gi.repository import Gtk, WebKit2, GLib, Gdk
 
 window = Gtk.Window(title="Vehicle Console")
 window.set_default_size(1280, 800)
+window.set_name('vehicle-console-window')
+visual=window.get_screen().get_rgba_visual()
+if visual:window.set_visual(visual)
 window.set_decorated(False)
 health_stop = threading.Event()
 def destroyed(*_):
     health_stop.set()
+    if 'projection_view' in globals():projection_view.close()
     Gtk.main_quit()
 window.connect("destroy", destroyed)
 result_code = 0
@@ -66,12 +71,14 @@ manager = WebKit2.UserContentManager()
 manager.register_script_message_handler("vehicleWindow")
 manager.register_script_message_handler("vehicleError")
 manager.register_script_message_handler('vehicleReadingCheck')
+manager.register_script_message_handler('vehicleProjection')
 manager.add_script(WebKit2.UserScript.new("window.addEventListener('error',()=>window.webkit.messageHandlers.vehicleError.postMessage('JavaScript error'));", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
 def return_to_livi(*_):
     global returned_to_livi
     returned_to_livi = True
     # Native exit is independent of the App Lab backend and its host socket.
     def leave():
+        projection_view.close()
         try:
             open_page("projection")
         except (OSError, ValueError):
@@ -110,6 +117,7 @@ web_failed = False
 def web_failure(*_):
     global web_failed
     web_failed = True
+    if 'projection_view' in globals():projection_view.submit({'op':'stop'})
     stack.set_visible_child_name("recovery")
     return True  # Suppress WebKit's error page, which has no exit control.
 view.connect("load-failed", web_failure)
@@ -124,12 +132,36 @@ def javascript_error(*_):
     web_failure()
 manager.connect("script-message-received::vehicleError", javascript_error)
 view.connect("web-process-terminated", renderer_failed)
+from projection_view import ProjectionView
+def projection_changed(result):
+    def update():
+        if health_stop.is_set():return False
+        active=result.get('ok') is True
+        background=Gdk.RGBA();background.parse('rgba(0,0,0,0)' if active else '#000000')
+        view.set_background_color(background)
+        shell=stack.get_style_context()
+        if active:
+            shell.add_class('projection-active');window.get_style_context().add_class('projection-active')
+        else:
+            shell.remove_class('projection-active');window.get_style_context().remove_class('projection-active')
+        source="if(typeof projectionStatus==='function')projectionStatus("+json.dumps(result,allow_nan=False)+");"
+        view.evaluate_javascript(source,-1,None,None,None,None,None)
+        return False
+    GLib.idle_add(update)
+projection_css=Gtk.CssProvider();projection_css.load_from_data(b'#vehicle-console-window {background-color:#000000;} #vehicle-console-window.projection-active, #vehicle-console-shell.projection-active {background-color:transparent;}')
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),projection_css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION+1)
+projection_view=ProjectionView(runtime,projection_changed)
+def projection_message(manager,result):
+    try:projection_view.submit(json.loads(result.get_js_value().to_string()))
+    except (ValueError,TypeError,KeyError):projection_changed({'ok':False})
+manager.connect('script-message-received::vehicleProjection',projection_message)
 def health_changed(ready):
     global web_failed
     if health_stop.is_set():
         return False
     retry.set_sensitive(ready)
     if not ready:
+        projection_view.submit({'op':'stop'})
         web_failed = True
         stack.set_visible_child_name("recovery")
     elif web_failed:
@@ -250,8 +282,46 @@ def check_reading_edits():
     })();"""
     view.evaluate_javascript(source, -1, None, None, None, None, None)
 
-if args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
+if args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
     def ready():
+        if args.check_projection_alpha:
+            def aperture(webview,result,*_):
+                global result_code
+                try:
+                    requested=json.loads(webview.evaluate_javascript_finish(result).to_string())
+                    from projection_view import relay
+                    _,actual=relay.placement(relay.rectangle(requested),'videocfg main main 0 0 1280 720 1280 720')
+                    projection_changed({'ok':True,'rect':actual})
+                except Exception:
+                    result_code=1;window.destroy();return
+                def capture_aperture():
+                    def captured(webview,result,*_):
+                        global result_code
+                        try:
+                            surface=webview.get_snapshot_finish(result)
+                            surface.write_to_png(str(args.check_projection_alpha))
+                            surface.flush();pixels=surface.get_data();stride=surface.get_stride()
+                            def alpha(x,y):return pixels[int(y)*stride+int(x)*4+3]
+                            # Native-endian Cairo ARGB32 on the UNO Q. Sample
+                            # the hole and every surrounding side, away from borders.
+                            x,y,w,h=(actual[k] for k in ('x','y','w','h'))
+                            hole=[alpha(x+w*a,y+h*b) for a in (.2,.5,.8) for b in (.2,.5,.8)]
+                            surround=[alpha(10,10),alpha(1270,400),alpha(640,790),alpha(10,400)]
+                            checks={'transparentVideo':all(v==0 for v in hole),'opaqueSurround':all(v==255 for v in surround),
+                                    'nativeTransparent':view.get_background_color().alpha==0,'windowRgba':visual is not None}
+                            print(json.dumps(checks),flush=True)
+                            if not all(checks.values()):result_code=1
+                        except Exception as error:
+                            print(f'Projection aperture check failed: {error}',flush=True);result_code=1
+                        window.destroy()
+                    view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE,WebKit2.SnapshotOptions.NONE,None,captured,None)
+                    return False
+                GLib.timeout_add(300,capture_aperture)
+            # Isolated rendering check: freeze only this native window's projection
+            # renderer. Keep actual backend readings and never place the real video.
+            source="renderProjection=function(){};setPage('navigation');const r=document.getElementById('projection-viewport').getBoundingClientRect();JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height,canvas_w:innerWidth,canvas_h:innerHeight});"
+            view.evaluate_javascript(source,-1,None,None,None,aperture,None)
+            return False
         if args.check_recovery:
             global result_code
             checks = {"endpointUnavailable": not console_ready(),
@@ -317,10 +387,14 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
                 finish_check()
         source = """(() => {
           const checks = {online: state.online, liveState: state.data?.schema === 1};
-          for (const page of ['vehicle','race','diagnostics','recordings','settings']) {
+          for (const page of ['vehicle','race','diagnostics','navigation','settings']) {
             document.querySelector(`button[data-page="${page}"]`).click();
             checks[page] = !document.getElementById(page).hidden && state.page === page;
           }
+          checks.recordingsNested=document.getElementById('recordings').closest('#diagnostics')!==null&&!document.querySelector('.main-nav [data-page="recordings"]');
+          setPage('recordings');checks.recordingsAlias=state.page==='diagnostics'&&diagnosticTab==='recordings'&&!document.getElementById('recordings').hidden;
+          checks.diagnosticControlsHidden=document.getElementById('diagnostic-actions').hidden&&document.getElementById('diagnostic-pager').hidden;
+          setDiagnosticTab('codes');checks.diagnosticControlsRestored=!document.getElementById('diagnostic-actions').hidden&&!document.getElementById('diagnostic-pager').hidden;
           checks.gforcesMerged=document.getElementById('gplot').closest('#race-motion')!==null && document.querySelectorAll('.main-nav [data-page]').length===4;
           checks.noGpsControls=!document.getElementById('lap-gate')&&!document.getElementById('lap-auto');
           const before = state.theme;
@@ -482,7 +556,7 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
               return fitting;
             }
             function touchFits(){return [...document.querySelectorAll('button,a')].filter(el=>el.getClientRects().length>0).every(el=>el.getBoundingClientRect().height>=58);}
-            for (const page of ['vehicle','race','diagnostics','recordings']) {
+            for (const page of ['vehicle','race','diagnostics','navigation']) {
               setPage(page);
               fits=screenFits()&&fits;touch=touchFits()&&touch;
               if(page==='race'){
@@ -503,7 +577,7 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
                 setDiagnosticTab('detail');fits=screenFits()&&fits;touch=touchFits()&&touch;document.getElementById('diagnostic-next').click();checks.codeDetails=document.getElementById('diagnostic-page').textContent.startsWith('2 /');
                 document.getElementById('code-detail-back').click();
               }
-              if(page==='recordings'){for(const tab of ['vehicle','motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
+              if(page==='diagnostics'){setDiagnosticTab('recordings');for(const tab of ['vehicle','motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
             }
             checks[`palette_${theme.id}`]=!!colour && document.documentElement.dataset.theme===theme.id;
             checks[`layout_${theme.id}`]=fits;

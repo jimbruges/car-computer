@@ -80,6 +80,14 @@ workarounds; enables the display/telemetry services and switches the boot target
 to the kiosk. Each board generates and retains its own Wi-Fi password. Cloud
 remains disabled until provisioned.
 
+The display launcher also enables the Navigation picture-in-picture relay,
+which wraps the original compositor through LIVI's supported binary override.
+No extra hardware or Python package is needed. On existing boards, deploy the
+updated repository and restart `unoq-car-display.service` on the UNO Q to enable
+it; updating App Lab assets alone does not start the relay. The separate app's
+Recordings now lives inside Diagnostics. See [relay recovery](maintenance.md#projection-relay-recovery)
+for the `UNOQ_PROJECTION_PIP=0` rollback.
+
 Audio setup includes S16LE playback and PipeWire real-time limits for the
 headless user session, adapted from Humdrum's measured UNO Q fixes.
 For an existing board, [apply the audio update](use-and-troubleshooting.md#audio-glitches-and-humdrum-findings)

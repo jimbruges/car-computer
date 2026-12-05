@@ -27,7 +27,8 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | Display-speaker audio | Music verified with the included 16-bit PipeWire workaround. |
 | Vehicle Console | Four fixed main screens plus header Settings; opens from LIVI’s camera icon and returns to projection. |
 | OBD setup and diagnostics | ELM327 connection and a diagnostic scan confirmed in the car. Five readings recovered from its log; automatic/custom instruments, offline code descriptions and guarded code clearing added. |
-| Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Recordings; timestamped CSV with gaps and source labels. |
+| Navigation picture | Full projection view added beside vehicle readings, using the stock compositor through a placement relay. Live phone verification pending. |
+| Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Diagnostics → Recordings; timestamped CSV with gaps and source labels. |
 | Bluetooth audio | Car pairing confirmed; media connection failed. Reconnect handling improved, with real-output verification; another car test is needed. |
 | Modulino Movement | Real MCU → RouterBridge samples, stationary calibration and CSV recording verified on the bench. |
 | Race Monitor | Independent automatic/custom OBD/CAN instruments, G forces, shift cue, estimated 0–100 / 0–60 / distance runs and manual laps; real car timing acceptance pending. |
@@ -40,7 +41,7 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 coprocessor or LIVI Link; CarPlay is disabled under this project’s
 no-additional-hardware constraint.
 
-Checks were made on December 2–4, 2026, using a 4 GB UNO Q, Debian 13.2 and
+Checks were made on December 2–5, 2026, using a 4 GB UNO Q, Debian 13.2 and
 LIVI 10.6.0. [Validation](docs/validation.md) distinguishes board tests from
 features still awaiting the car or Cloud provisioning.
 
@@ -99,15 +100,20 @@ end active sessions and keep saved logs.
 
 Phone route guidance can appear above the instruments: next turn, distance,
 road and ETA when supplied by Android Auto. Toggle it in **Settings → Appearance →
-Phone navigation**. This uses LIVI’s existing IPC without a fork; it is not a
-full map or phone GPS feed. A live Pixel route test is still pending.
+Phone navigation**. The separate **Navigation** bottom tab shows the full
+phone picture beside speed, RPM and calibrated horizontal G. Select Maps in
+LIVI before opening it. This first version is view only; use **Return to LIVI**
+for map controls. The native window reuses the existing decoded video through
+a small compositor relay, keeping LIVI unmodified. Browser access shows a
+placeholder. A live Pixel route test is still pending; neither view supplies
+phone GPS coordinates to telemetry.
 
 | Console page | Purpose |
 | --- | --- |
 | Vehicle | Fresh, vehicle-supported OBD values with trip averages and peaks/minima. |
 | Race Monitor | Instruments, G forces with calibration/recording, Performance and manual Laps. |
-| Diagnostics | Standard stored/pending/permanent engine codes and readiness. |
-| Recordings | Motion CSV exports and recent race results, with Previous/Next pages. |
+| Diagnostics | Fault codes, readiness and a Recordings sub-tab with vehicle/motion CSV exports and race results. |
+| Navigation | Full phone projection beside speed, RPM and calibrated horizontal G; view only. |
 | Header Settings | OBD pairing, audio, instrument choices, Modulino mounting, appearance and race setup. |
 
 For OBD, plug the ELM327 into the car, turn ignition on and close competing

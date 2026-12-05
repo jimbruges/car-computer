@@ -28,7 +28,7 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Imported app | `arduino-app-cli app ps` / the path returned by import |
 | Console settings / recordings | `APP_DIR/data/settings.json` / `APP_DIR/data/motion.sqlite` |
 | Race Monitor history | `APP_DIR/data/race-results.json` (20 results; active timers do not resume) |
-| Vehicle / OBD recordings | `APP_DIR/data/vehicle.sqlite` (20 sessions; CSV from Recordings → Vehicle / OBD) |
+| Vehicle / OBD recordings | `APP_DIR/data/vehicle.sqlite` (20 sessions; CSV from Diagnostics → Recordings → Vehicle / OBD) |
 | Native CSV downloads | `~/Downloads/VehicleConsole/` |
 | Saved diagnostic scan | `~/.local/state/unoq-car-computer/diagnostics.json` |
 | Last pre-clear scan | `~/.local/state/unoq-car-computer/diagnostics-before-clear.json` |
@@ -73,6 +73,47 @@ This switches Race Monitor views for 30 seconds while live samples refresh.
 `--check-ui --check-return` also checks all themes, pagination, large values and
 minimum touch sizes using temporary browser state; fixture data never enters
 telemetry or saved recordings.
+
+## Projection relay recovery
+
+The base display launcher enables the full Navigation view using
+`scripts/livi-compositor-relay.py`; no LIVI binary is replaced. The private
+control socket is `/run/user/1000/livi/vehicle-projection.sock`. Native stock
+control uses `compositor-native.ctrl` behind the relay; do not attach a second
+client to either stock control endpoint. Use the app or its private rectangle
+protocol. Restarting the display interrupts phone projection but does not
+restart the App Lab recorder or MCU.
+
+If Navigation reports the relay is unavailable after an update, restart the
+board display service once:
+
+```sh
+sudo systemctl restart unoq-car-display.service
+```
+
+To return to the direct stock compositor, on the **UNO Q** run
+`sudo systemctl edit unoq-car-display.service` and add:
+
+```ini
+[Service]
+Environment=UNOQ_PROJECTION_PIP=0
+```
+
+Then run `sudo systemctl restart unoq-car-display.service`. The Navigation tab
+shows an unavailable-view placeholder; Vehicle Console's other pages remain
+usable. Remove that environment override and restart to re-enable the relay.
+A separately configured `LIVI_COMPOSITOR_BIN` takes precedence and needs its
+own compatibility check.
+
+Close the existing native window before running this aperture check:
+
+```sh
+python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --check-projection-alpha /tmp/navigation-alpha.png
+```
+
+This uses a temporary transparent rectangle only inside the test window and
+checks alpha/opaque borders. It sends no projection placement commands and
+stores no fake phone/vehicle samples. It does not validate a live moving map.
 
 ## Stop services and return to the desktop
 

@@ -20,8 +20,8 @@ and selects projection. App Lab’s browser WebUI on port 7000 also works.
 | --- | --- |
 | Vehicle | Fresh speed, RPM, temperatures and other supported OBD values. |
 | Race Monitor | Instruments, G forces, Performance and manual Laps; calibration/recording included. |
-| Diagnostics | Standard engine/emissions fault codes and readiness. |
-| Recordings | Motion logs with CSV export, and race results; paginated lists. |
+| Diagnostics | Fault codes, emissions readiness and Recordings (vehicle/motion CSV logs and race results). |
+| Navigation | Full phone projection beside live speed, RPM and calibrated horizontal G; view only. |
 | Header Settings | OBD, audio, Modulino mounting, appearance and race setup; beside Theme. |
 
 Four large buttons along the bottom switch main screens and remain visible
@@ -259,7 +259,7 @@ a different offset and should not be substituted.
    The app gathers two seconds of fresh samples and rejects movement.
 4. Open **Race Monitor → G forces** and start recording. It stops manually, after two minutes /
    15,000 samples, or when fresh sensor data/calibration is lost.
-5. Export from Recordings. Up to 20 sessions are retained. The native window
+5. Export from Diagnostics → Recordings. Up to 20 sessions are retained. The native window
    saves to `~/Downloads/VehicleConsole/`; App Lab’s browser uses its downloads.
 
 **Return to LIVI** closes the native window, not the App Lab backend. Motion
@@ -321,7 +321,7 @@ ABS/airbag/UCH clearing, ECU coding or actuator control.
 
 ### Vehicle / OBD recordings
 
-Tap **Record vehicle** on Vehicle or **Recordings → Vehicle / OBD**, then
+Tap **Record vehicle** on Vehicle or **Diagnostics → Recordings → Vehicle / OBD**, then
 **Stop vehicle log** when finished. The app records all available decoded
 vehicle signals, independent of the chosen instruments. Returning to LIVI or
 changing pages does not stop a log. **Export CSV** downloads to
@@ -391,8 +391,8 @@ session or route ends, and disappears on a host/backend outage. Repeated IPC
 snapshots provide current core state, not a guarantee that the phone has sent
 a new instruction each second. Fields omitted by a navigation app stay absent.
 
-This is turn-by-turn guidance, not a full moving map, screen capture or GPS
-coordinate feed. LIVI’s pinned Android Auto discovery advertises a navigation
+The strip is turn-by-turn guidance; the separate Navigation tab displays the
+full projection picture, as described below. Neither provides a GPS coordinate feed. LIVI’s pinned Android Auto discovery advertises a navigation
 image channel, and its core publishes instruction/distance/ETA fields even when
 the main screen is LIVI/camera. Its configuration IPC has no map-video subscription.
 CarPlay route guidance uses the same state boundary if authentication is
@@ -405,6 +405,52 @@ The interface was checked against LIVI commit
 `native/crates/livi-core/src/projection/sessions.rs` and
 `native/crates/livi-core-proto/src/message.rs`. Live phone-route behavior still
 needs testing with the Pixel; layout fixtures are not evidence of phone delivery.
+
+### Full picture-in-picture Navigation tab
+
+![Recordings inside Diagnostics](screenshots/vehicle-console-recordings.png)
+
+![Navigation tab without a connected phone](screenshots/vehicle-console-navigation.png)
+
+*Actual UNO Q app captures; the car and phone were disconnected.*
+
+**Navigation** replaces the former Recordings bottom button. Saved data lives
+under **Diagnostics → Recordings**, with Vehicle / OBD, Motion logs and Race
+results sub-tabs. Recording lifetime and CSV export behavior are unchanged.
+
+Connect wireless Android Auto, open Maps in LIVI, then open Vehicle Console
+and tap Navigation. The full selected phone projection fits beside fresh
+speed, RPM and calibrated horizontal G. It preserves the phone image's aspect
+ratio; it displays whatever the phone has selected, rather than a separate
+map API. The picture is **view only**. Return to LIVI to interact with Maps or
+change the phone app. Missing readings stay blank and uncalibrated G is blank.
+This board's CarPlay remains disabled without authentication hardware.
+
+The base launch script uses LIVI's supported `LIVI_COMPOSITOR_BIN` override to
+run `scripts/livi-compositor-relay.py`. It locates and launches the original
+compositor from the mounted LIVI resources, without modifying the AppImage.
+Stock `compositor.ctrl` accepts one controller, so the relay keeps LIVI's
+control/event stream and exposes a separate private `vehicle-projection.sock`
+for placement. Vehicle Console never takes over the native compositor socket.
+The stock compositor fits its existing decoded video into the requested
+rectangle; GTK/WebKit opens a matching transparent aperture. There is no second
+video decoder, phone screen scraping or video feed over the App Lab HTTP server.
+
+The native helper renews a two-second placement lease. Leaving Navigation,
+returning to LIVI, endpoint loss or window closure restores LIVI's latest
+normal geometry/visibility; a window crash expires the lease automatically.
+Repeated renewals do not reconfigure an unchanged plane. If the relay is missing,
+no phone video is active, or this is a browser window, an explanatory placeholder
+appears. The native recovery/Return controls remain available independently
+of the App Lab endpoint.
+
+The control format was checked against the pinned compositor's `ctrl.rs`,
+`layout.rs` and `shell.rs`, and core resource/process startup. Tests cover real
+Unix-socket forwarding, initial notifications, fragmented commands, connection
+loss, restoration, bounded placement and repeated leases. The native aperture
+and fixed layout can be verified without a phone; actual Maps delivery still
+requires a live Pixel test. See [validation](validation.md) for observed results
+and [maintenance](maintenance.md#projection-relay-recovery) for rollback.
 
 ## Source boundaries and future CAN
 

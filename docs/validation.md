@@ -433,3 +433,42 @@ The Python-only App Lab update preserved existing logs/settings and the MCU
 sketch. Subsequent layout fixes changed only assets and the native launcher;
 they did not restart the recording backend. Both portable App Lab packages
 were rebuilt. JavaScriptCore syntax and whitespace checks passed.
+
+## Diagnostics recordings and full projection view · December 5, 2026
+
+Recordings now lives under Diagnostics, with its Vehicle / OBD, Motion logs and
+Race results selectors and paginated CSV lists. Navigation occupies the fourth
+bottom button and fits the full selected phone picture beside speed, RPM and
+calibrated horizontal G. It is view only; Maps must be selected in LIVI before
+opening the app. Browser access and disconnected phones show placeholders.
+
+The supported compositor-binary override launches the stock compositor through
+a Python relay. The real board resumed its core/UI/output/compositor processes
+and IPC protocol 11. Its LIVI AppImage SHA-256 still matched the pinned release
+`f6351eab214cf928fdce4c2403730558359d9ebf0eef7a3ba72667ef465da3ee`.
+Both relay control sockets and the native upstream control socket are mode 600.
+No LIVI source/binary was changed. The final host/app reports the relay ready,
+with no active phone video; the saved 1,339-sample Movement recording was retained.
+
+The complete board suite ran 157 tests: 156 passed and one optional Cloud SDK
+skip. New real Unix-socket tests cover forwarding initial notifications and
+fragmented commands, independent placement without replacing the stock client,
+aspect/rounded geometry, restoring the latest stock visibility/geometry,
+lease expiry, reconnection, backpressure and avoiding reconfiguration on renewals.
+Native helper tests check stop-on-exit and avoiding repeated LIVI page commands
+when placement fails. Actual WebKit passed 133 checks across all eight themes,
+including merged tab visibility, old Recordings entry compatibility, pagination,
+main-screen fit, touch sizes and native Return to LIVI.
+
+The dedicated native aperture check sent no commands to the real relay and
+used no fake vehicle/phone samples. Its WebKit snapshot had alpha zero at all
+nine interior test points and alpha 255 at the surrounding sides; the native
+WebKit background was transparent and the window used an RGBA visual. The
+separate disconnected Navigation screenshot is a real app capture, not a map
+preview. The Pixel/car were unavailable: actual phone video rendering in the
+aperture, Maps behavior and live route guidance remain acceptance tests.
+
+The final relay was restarted on the board and the normal console launcher
+restored. Existing logs/settings and Movement firmware were preserved. Both
+portable App Lab ZIPs, setup/recovery documentation and the new UI screenshots
+were updated. Python/JavaScript syntax and whitespace checks passed.
