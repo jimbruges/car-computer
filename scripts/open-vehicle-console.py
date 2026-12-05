@@ -498,6 +498,10 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           }
           checks.deviceSettings = state.data?.settings?.available === true;
           checks.bluetoothStatus = state.data?.settings?.bluetooth?.available === true;
+          // Exercise cancel-only receiver controls even away from the car.
+          const realDevices=state.data.settings.bluetooth.devices;
+          state.data.settings.bluetooth.devices=[...realDevices,{address:'AA:BB:CC:DD:EE:FF',name:'UI test receiver',paired:true,connected:false,audio:true,serial:false,phone:false}];
+          render(state.data);
           checks.deviceReleaseControls=[...document.querySelectorAll('[data-device-forget]')].length>=2&&[...document.querySelectorAll('[data-device-disconnect]')].length>=2;
           setPage('settings');setSetting('obd');
           const settingsBefore=JSON.stringify(state.data.settings);
@@ -507,6 +511,7 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           checks.forgetCancelUnchanged=document.getElementById('forget-dialog').hidden&&forgetDevice===null&&JSON.stringify(state.data.settings)===settingsBefore;
           setSetting('audio');document.querySelector('#audio-devices [data-device-forget]').click();
           checks.forgetAudioTarget=forgetDevice?.purpose==='audio';document.getElementById('forget-cancel').click();
+          state.data.settings.bluetooth.devices=realDevices;render(state.data);
           setSetting('vehicle');
           checks.vehicleCapabilities=state.data.vehicle?.catalog?.length>=9&&state.data.vehicle.catalog.every(item=>state.data.readings.catalog.some(reading=>reading.id===item.id));
           checks.vehicleCards=document.querySelectorAll('#vehicle-cards [data-signal]').length===state.data.vehicle.fields.length;
@@ -633,6 +638,8 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           const fixture=JSON.parse(JSON.stringify(liveData));
           fixture.livi={available:true,dark:true,navigation_enabled:true,navigation:{active:true,status:'active',source:'androidauto',instruction:'At the roundabout take the third exit toward the motorway',road:'A very long road name to verify that navigation text fits above the instruments',distance:'999.9 km',eta:'23:59',remaining:'1,065 km'}};
           fixture.vehicle.fields=['speedKph','rpm','coolantC','batteryV','fuelPct','throttlePct'];
+          fixture.vehicle.page_fields=[...new Set([...fixture.vehicle.fields,...fixture.readings.catalog.filter(item=>item.kind==='signal').map(item=>item.id)])];
+          vehiclePage=0;
           fixture.vehicle.connected=true;
           fixture.race_instruments.fields=['speedKph','rpm','throttlePct','coolantC'];
           for(const [name,value] of Object.entries({speedKph:350,rpm:15000,coolantC:215,batteryV:40,fuelPct:100,throttlePct:100}))fixture.signals[name]={value,source:'bluetooth-obd',fresh:true,age_ms:0};
@@ -650,7 +657,7 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
           fixture.vehicle_runs=Array.from({length:20},(_,i)=>({id:String(i),started:1796313600,count:100000,ended:true,reason:'time-limit'}));
           fixture.runs=Array.from({length:20},(_,i)=>({id:String(i),started:1796313600,count:15000,peak_g:3.99,ended:true,reason:'sensor-calibration-lost'}));
           fixture.race.rpm=15000;fixture.race.speed_kph=350;fixture.race.speed_source='bluetooth-obd';
-          fixture.race.launch={status:'running',can_arm:false,elapsed_s:119.9,distance_m:999.9,peak_g:3.99,message:'Measuring from timestamped speed samples.',times:Object.fromEntries(['0_100_kph','0_60_mph','distance'].map(key=>[key,{seconds:119.9,sampling_window_s:3.9}]))};
+          fixture.race.launch={status:'running',can_arm:false,elapsed_s:119.9,distance_m:999.9,peak_g:3.99,average_speed_kph:350,top_speed_kph:350,message:'Measuring from timestamped speed samples.',times:Object.fromEntries(['0_30_mph','0_30_kph','0_50_kph','0_100_kph','0_60_mph','100_m','200_m','eighth_mile','400_m','quarter_mile','distance'].map(key=>[key,{seconds:119.9,sampling_window_s:3.9}]))};
           fixture.race.laps={active:true,mode:'manual',elapsed_s:7199.9,distance_m:999999,distance_complete:true,completed:[{seconds:7199.9}]};
           fixture.race.results=Array.from({length:20},()=>({kind:'launch',status:'invalid',reason:'Speed source changed, jumped or missed samples; run invalid.'}));
           render(fixture);
@@ -694,6 +701,20 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
             for (const page of ['vehicle','race','diagnostics','navigation']) {
               setPage(page);
               fits=screenFits()&&fits;touch=touchFits()&&touch;
+              if(page==='vehicle'){
+                const seen=new Set();
+                do{
+                  render(fixture);fits=screenFits()&&fits;touch=touchFits()&&touch;
+                  for(const value of document.querySelectorAll('#vehicle-cards [data-signal]'))seen.add(value.dataset.signal);
+                  if(document.getElementById('vehicle-next').disabled)break;
+                  document.getElementById('vehicle-next').click();
+                }while(vehiclePage<50);
+                checks[`vehiclePaging_${theme.id}`]=seen.size===fixture.vehicle.page_fields.length;
+                const pageSlot=[...readoutSlots.values()].find(entry=>entry.slot.startsWith('vehicle-sensor-'));
+                checks[`vehiclePageSlots_${theme.id}`]=!!pageSlot&&[...readoutSlots.values()].filter(entry=>entry.card===pageSlot.card).length===1;
+                if(pageSlot){openSlotPicker(pageSlot);checks[`vehiclePagePicker_${theme.id}`]=!!document.querySelector('[data-reading-default]')&&!!document.querySelector('[data-reading-option="timeQuarter"]');closeReadingPicker();}
+                vehiclePage=0;render(fixture);
+              }
               if(page==='race'){
                 for(const tab of ['monitor','motion','timing','laps']){setRaceTab(tab);fits=screenFits()&&fits;touch=touchFits()&&touch;}
                 setRaceTab('monitor');
@@ -711,6 +732,13 @@ if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot
                 codeDetail={code:'P0300',title:'Random/Multiple Cylinder Misfire Detected',description:'A diagnostic code records the condition detected by the engine control module. '.repeat(15),reference:'OBDex · generic reference'};
                 setDiagnosticTab('detail');fits=screenFits()&&fits;touch=touchFits()&&touch;document.getElementById('diagnostic-next').click();checks.codeDetails=document.getElementById('diagnostic-page').textContent.startsWith('2 /');
                 document.getElementById('code-detail-back').click();
+                clearConfirmation='ui-test-only';document.getElementById('clear-engine-check').hidden=false;document.getElementById('clear-engine-off').checked=false;
+                document.getElementById('clear-engine-note').hidden=false;document.getElementById('clear-engine-note').textContent='The ECU reports 244 RPM with engine-off pressure/load. Confirm the engine is physically off; fresh checks must remain unchanged for five seconds.';
+                document.getElementById('clear-dialog').hidden=false;renderDiagnostics(fixture.diagnostics);
+                const clearBox=document.querySelector('#clear-dialog article'),clearBounds=clearBox.getBoundingClientRect();
+                checks[`clearHeldConfirm_${theme.id}`]=document.getElementById('clear-confirm').disabled&&clearBounds.top>=0&&clearBounds.bottom<=innerHeight&&clearBox.scrollHeight<=clearBox.clientHeight+1;
+                document.getElementById('clear-engine-off').click();checks[`clearHeldCheckbox_${theme.id}`]=!document.getElementById('clear-confirm').disabled;
+                document.getElementById('clear-cancel').click();
               }
               if(page==='diagnostics'){setDiagnosticTab('recordings');for(const tab of ['vehicle','motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
             }

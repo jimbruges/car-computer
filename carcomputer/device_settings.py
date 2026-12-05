@@ -33,6 +33,14 @@ def command(*args):
     return result.stdout
 
 
+def output_label(identifier, fallback):
+    if identifier == 'alsa_output.platform-sound.HiFi__LineOut__sink':
+        return 'Display speakers · Lineout (mono)'
+    if identifier == 'alsa_output.platform-sound.HiFi__Headphones__sink':
+        return 'Aux / headphones · stereo jack'
+    return fallback
+
+
 def failure(error):
     if isinstance(error, ValueError):
         return str(error)
@@ -73,6 +81,9 @@ class DeviceSettings:
         self.cancelled = threading.Event()
         self.revision = 0
         self.next_audio_retry = 0
+        self.audio_retry_attempted = set()
+        self.projection_active = False
+        self.last_analog_route = None
         self.bluetooth = None
         self.factory = bluetooth_factory
         self.obd_address = config.get("obd_address", "")
@@ -99,6 +110,14 @@ class DeviceSettings:
     def selection(self):
         with self.lock:
             return self.obd_address if self.obd_enabled else '', self.obd_channel, self.revision
+
+    def obd_retry_allowed(self, failed):
+        with self.lock:
+            deferred = bool(failed and self.projection_active)
+            self.state['obd']['retry_deferred'] = deferred
+            if deferred:
+                self.state['obd']['message'] = 'OBD unavailable · automatic retries paused during phone projection. Tap Reconnect when the adapter is powered.'
+            return not deferred
 
     def obd_status(self, connected, message=None, revision=None):
         with self.lock:
@@ -140,10 +159,13 @@ class DeviceSettings:
             mac = match[1].replace('_', ':').upper()
             if mac in self.audio_paused:
                 return
+            if self.projection_active and mac in self.audio_retry_attempted:
+                return
             device = next((d for d in self.state['bluetooth'].get('devices', []) if d['address'] == mac), None)
         if device and device['paired'] and device['audio'] and not device['phone']:
             try:
                 self.action('device_pair', {'address': mac, 'pin': '0000', 'purpose': 'audio'})
+                with self.lock: self.audio_retry_attempted.add(mac)
             except ValueError:
                 pass # A user operation may have claimed the queue since the check.
 
@@ -168,6 +190,8 @@ class DeviceSettings:
             ipc = ipc_client()
             with ipc.connect("Vehicle Console audio status") as (_, welcome):
                 config = welcome["state"]["config"]
+                with self.lock:
+                    self.projection_active = (welcome['state'].get('sessions') or {}).get('video') is True
                 selected = config.get("audioOutputDevice") or ""
                 outputs = [{"id": d["id"], "name": d["name"], "offline": bool(d.get("offline"))}
                            for d in welcome["state"].get("system", {}).get("audioSinks", []) if d["id"] != 'auto_null'][:64]
@@ -181,17 +205,25 @@ class DeviceSettings:
                            for s in by_id.values() if s['name'] not in known)
             for output in outputs:
                 output["offline"] = output["id"] not in by_id
+                output['name'] = output_label(output['id'], output['name'])
             target = by_id.get(selected or default)
+            if target: self._analog_route(target['name'])
             volume = None
             if target and target.get("volume"):
                 volume = round(sum(c["value"] for c in target["volume"].values()) / len(target["volume"]) / 65536 * 100)
             result = {"available": bool(by_id), "outputs": outputs, "selected": selected, "default": default,
                       "volume": volume, "muted": bool(target and target.get("mute")), "disabled": disabled,
                       "error": None if by_id else "No real audio output detected. Check board audio or connect a Bluetooth receiver.", "selected_available": target is not None}
+            mac=self._sink_address(selected)
+            with self.lock:
+                result['retry_deferred'] = bool(mac and not target and self.projection_active and mac in self.audio_retry_attempted)
+            if result['retry_deferred']:
+                result['error'] = 'Receiver unavailable · automatic retries paused during phone projection. Use Connect & use when it is powered.'
             with self.lock:
                 self.state["audio"] = result
         except Exception:
             with self.lock:
+                self.projection_active = False
                 self.state["audio"].update(available=False, error="Audio service unavailable. Start LIVI and PipeWire.")
 
     def _save_obd(self, mac, channel, enabled=True):
@@ -251,15 +283,39 @@ class DeviceSettings:
         ipc = ipc_client()
         with ipc.connect("Vehicle Console audio output") as (connection, _):
             ipc.action(connection, 1, {"kind": "setConfig", "patch": {
-                "audioOutputDevice": identifier, "audioOutputDeviceLabel": sink["description"] if identifier else "System default",
+                "audioOutputDevice": identifier, "audioOutputDeviceLabel": output_label(sink['name'],sink["description"]) if identifier else "System default",
                 "disableAudioOutput": False}})
         # LIVI watches this setting and moves its live streams without a phone restart.
         if identifier:
             command("pactl", "set-default-sink", sink["name"])
+        self._analog_route(sink['name'])
+        # Existing button-sound streams may remain on a previous sink after
+        # setting the default. Move only this project's projection/UI streams.
+        streams = json.loads(command('pactl','-f','json','list','sink-inputs'))
+        for stream in streams:
+            props = stream.get('properties') or {}
+            if props.get('application.name') == 'livi-video' or props.get('application.process.binary') in ('WebKitWebProcess','open-vehicle-console.py'):
+                command('pactl','move-sink-input',str(stream['index']),sink['name'])
         mac = self._sink_address(sink['name'])
         if mac:
             self._pause_audio(mac, False)
         self.refresh_audio()
+
+    def _analog_route(self, sink):
+        # The mono Lineout connector feeds the built-in speakers. The codec's
+        # LO DAC can remain enabled while the headphone PCM is active, causing
+        # speaker bleed. Disable that DAC for stereo aux or Bluetooth output.
+        enabled = sink == 'alsa_output.platform-sound.HiFi__LineOut__sink'
+        if not (sink.startswith('alsa_output.platform-sound.') or sink.startswith('bluez_output.')):
+            return
+        # UCM can re-enable the LO DAC when another stream starts. Inspect the
+        # actual switch so a route remains isolated after suspend/reconnect.
+        current = command('amixer','-c','0','sget','LO_RDAC')
+        if ('[on]' if enabled else '[off]') in current:
+            self.last_analog_route = enabled
+            return
+        command('amixer','-c','0','sset','LO_RDAC','on' if enabled else 'off')
+        self.last_analog_route = enabled
 
     def _tone(self, identifier):
         sink = self._live_sink(identifier)
@@ -347,6 +403,8 @@ class DeviceSettings:
             if operation in ("device_pair", "device_scan", 'device_disconnect', 'device_forget') and self.bluetooth is None:
                 raise ValueError("Bluetooth service unavailable")
             self.cancelled.clear()
+            if operation=='device_pair' and payload['purpose']=='audio':
+                self.audio_retry_attempted.discard(payload['address'])
             identifier = uuid.uuid4().hex
             self.state["job"] = {"id": identifier, "status": "running", "operation": operation,
                                   "address": payload.get("address"), "prompt": None, "message": "Working…"}

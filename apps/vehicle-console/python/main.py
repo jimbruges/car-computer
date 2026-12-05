@@ -1,5 +1,6 @@
 """App Lab entry point. The WebUI brick owns HTTP; the app owns vehicle state."""
 import atexit
+import json
 import os
 from pathlib import Path
 import secrets
@@ -36,6 +37,12 @@ def session():
     return {"token": token}
 
 
+def state_response():
+    # Avoid FastAPI walking the large nested state a second time. The WebUI
+    # brick supports native responses; sensors/recording remain on App Lab.
+    return Response(json.dumps(console.snapshot(), allow_nan=False), media_type='application/json')
+
+
 async def do_action(name: str, request: Request):
     # Body is bounded; never accept arbitrary bridge methods or shell commands.
     body = await request.body()
@@ -65,7 +72,7 @@ def download(identifier: str):
 
 
 web.expose_api("GET", "/api/session", session)
-web.expose_api("GET", "/api/state", console.snapshot)
+web.expose_api("GET", "/api/state", state_response)
 web.expose_api("POST", "/api/actions/{name}", do_action)
 web.expose_api("GET", "/api/recordings/{identifier}.csv", download)
 

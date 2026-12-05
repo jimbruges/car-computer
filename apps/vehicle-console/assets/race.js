@@ -93,20 +93,17 @@ function renderRace(data){
   if(key!==raceConfigKey){raceConfigKey=key;form.elements.distance.value=String(config.distance_m);form.elements.shift.value=String(config.shift_rpm);syncPickers();}
   const busy=['armed','running'].includes(l.status)||laps.active;
   form.querySelectorAll('select,button').forEach(control=>control.disabled=!online||busy);syncPickers();
-  document.getElementById('distance-title').textContent=config.distance_m===402.336?'¼ mile':`${config.distance_m} m`;
   document.getElementById('launch-status').textContent=l.message;
   document.getElementById('launch-arm').disabled=!online||!l.can_arm||['armed','running'].includes(l.status);
   document.getElementById('launch-cancel').disabled=!online||!['armed','running'].includes(l.status);
   const last=[...(r.results||[])].reverse().find(item=>item.kind==='launch');
   const run=['armed','running','complete'].includes(l.status)?l:last;
-  for(const [suffix,target] of [['100','0_100_kph'],['60','0_60_mph'],['distance','distance']]){
+  for(const [suffix,target] of [['100','0_30_mph'],['60','0_60_mph'],['distance','quarter_mile']]){
     const result=run?.times?.[target];
-    document.getElementById(`time-${suffix}`).textContent=result?`~${format(result.seconds,1)}`:'--';
-    document.getElementById(`quality-${suffix}`).textContent=result?`${run.status==='invalid'?'INVALID RUN · ':''}sample bracket ${format(result.sampling_window_s,1)} s`:'Awaiting target crossing';
+    document.getElementById(`time-${suffix}`).textContent=result?`~${format(result.seconds,2)}`:'--';
+    document.getElementById(`quality-${suffix}`).textContent=result?`${run.status==='invalid'?'INVALID · ':''}bracket ${format(result.sampling_window_s,1)} s`:suffix==='distance'&&config.distance_m<402.336?'Set distance to ¼ mile or longer':'Awaiting target crossing';
   }
-  document.getElementById('launch-elapsed').textContent=format(l.elapsed_s,1);
-  document.getElementById('launch-distance').textContent=format(run?.distance_m);
-  document.getElementById('launch-peak').textContent=format(run?.peak_g,2);
+  // Performance cards use the shared renderer and can all be reassigned.
   document.getElementById('lap-status').textContent=laps.active?'Lap timer running · tap Mark lap at the line':'Start laps, then mark each finish-line crossing.';
   const completed=laps.completed||[],best=completed.length?Math.min(...completed.map(item=>item.seconds)):null;
   document.getElementById('lap-current').textContent=lapTime(laps.elapsed_s);

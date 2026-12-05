@@ -25,6 +25,14 @@ class Console:
         self.config_path = self.directory / "settings.json"
         settings = json.loads(self.config_path.read_text()) if self.config_path.exists() else {}
         self.settings = settings
+        if settings.get('performance_version', 0) < 2:
+            # Replace the old 400 m default once; an explicit later choice of
+            # 400 m remains valid. Other selected distances are preserved.
+            if settings.get('race', {}).get('distance_m') == 400:
+                settings['race'] = {**settings['race'], 'distance_m':402.336}
+            settings['performance_version'] = 2
+            if self.config_path.exists():
+                self._save_settings()
         self.can_enabled = settings.get("can_enabled") is True
         self.motion = Motion(settings.get("axes", [1, 2, 3]))
         self.signals = Signals()
@@ -221,7 +229,7 @@ class Console:
                     'profile': copy.deepcopy(self.obd_profile), 'raw_pids': copy.deepcopy(self.obd_raw or (self.obd_profile or {}).get('raw_pids', {}))}
 
     def _host_loop(self):
-        next_livi, next_lease = 0., 0.
+        next_livi, next_lease, next_full = 0., 0., 0.
         while not self.stop_event.is_set():
             with self.lock:
                 performance = (time.monotonic() < self.race.view_until or self.race.launch_status in ('armed','running') or self.race.lap is not None)
@@ -229,7 +237,9 @@ class Console:
                 if performance and time.monotonic() >= next_lease:
                     self.host.request('performance_poll')
                     next_lease = time.monotonic()+5
-                data = self.host.request("snapshot")
+                full = not performance or time.monotonic() >= next_full
+                data = self.host.request('snapshot' if full else 'snapshot_fast')
+                if full: next_full = time.monotonic()+1
                 if self.stop_event.is_set():
                     return
                 with self.lock:
@@ -237,15 +247,18 @@ class Console:
                     if identity != self.obd_identity:
                         self.signals.values = {k: v for k, v in self.signals.values.items() if k[1] != "bluetooth-obd"}
                         self.obd_identity = identity
+                        self.obd_profile = None
+                        self.obd_raw = {}
                         self.vehicle_seen.clear()
                     ingest_obd(self.signals, data.get("snapshot"))
-                    self.obd_profile = (data.get('snapshot') or {}).get('obd_profile')
-                    self.obd_raw = (data.get('snapshot') or {}).get('obd_raw', {})
+                    if full:
+                        self.obd_profile = (data.get('snapshot') or {}).get('obd_profile')
+                        self.obd_raw = (data.get('snapshot') or {}).get('obd_raw', {})
                     self.obd_connected = (data.get('snapshot') or {}).get('obd_connected') is True
                     self.gps = gps_fix(data.get('snapshot'))
-                    self.diagnostics = data.get("diagnostics", {"status": "unavailable", "report": None})
+                    if full: self.diagnostics = data.get("diagnostics", {"status": "unavailable", "report": None})
                     self.errors["host"] = None
-                    self.device_settings = data.get("settings", {"available": False})
+                    if full: self.device_settings = data.get("settings", {"available": False})
             except (OSError, ValueError, KeyError, TypeError):
                 with self.lock:
                     self.errors["host"] = "Vehicle service unavailable; readings expire automatically"

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from contextlib import contextmanager
 
 from carcomputer.bluetooth import Bluetooth, SPP, A2DP_SINK, address, describe
-from carcomputer.device_settings import DeviceSettings, failure
+from carcomputer.device_settings import DeviceSettings, failure, output_label
 from carcomputer.console_host import ConsoleHost
 
 MAC = "AA:BB:CC:DD:EE:FF"
@@ -51,6 +51,64 @@ class FakeBluetooth:
 
 
 class SettingsTests(unittest.TestCase):
+    def test_failed_obd_retries_wait_for_projection_end_but_manual_reconnect_still_selects(self):
+        self.pair();self.finish()
+        self.settings.projection_active=True
+        self.assertTrue(self.settings.obd_retry_allowed(False)) # Initial/user attempt.
+        self.assertFalse(self.settings.obd_retry_allowed(True))
+        self.assertIn('Tap Reconnect',self.settings.snapshot()['obd']['message'])
+        revision=self.settings.selection()[2]
+        self.settings.action('obd_reconnect',{});self.finish()
+        self.assertGreater(self.settings.selection()[2],revision)
+        self.assertTrue(self.settings.obd_retry_allowed(False))
+        self.settings.projection_active=False
+        self.assertTrue(self.settings.obd_retry_allowed(True))
+        self.assertFalse(self.settings.snapshot()['obd']['retry_deferred'])
+
+    def test_absent_receiver_is_not_paged_repeatedly_during_projection(self):
+        self.settings.state['audio'].update(selected=SINK,selected_available=False)
+        self.settings.state['bluetooth']['devices']=[{'address':MAC,'paired':True,'audio':True,'phone':False}]
+        self.settings.projection_active=True
+        with patch.object(self.settings,'action') as action:
+            self.settings._retry_saved_audio()
+            self.assertEqual(action.call_count,1)
+            self.settings.next_audio_retry=0
+            self.settings._retry_saved_audio()
+            self.assertEqual(action.call_count,1)
+            self.settings.projection_active=False;self.settings.next_audio_retry=0
+            self.settings._retry_saved_audio()
+            self.assertEqual(action.call_count,2)
+
+    def test_analog_route_is_enforced_after_ucm_reenables_speaker_dac(self):
+        headphones='alsa_output.platform-sound.HiFi__Headphones__sink'
+        lineout='alsa_output.platform-sound.HiFi__LineOut__sink'
+        with patch('carcomputer.device_settings.command',return_value='Mono: Playback [on]') as cmd:
+            self.settings._analog_route(headphones)
+            self.settings._analog_route(headphones)
+            self.assertEqual(sum(c.args[-2:]==('LO_RDAC','off') for c in cmd.call_args_list),2)
+        with patch('carcomputer.device_settings.command',return_value='Mono: Playback [off]') as cmd:
+            self.settings._analog_route(SINK)
+            self.assertEqual(cmd.call_count,1)
+            self.settings._analog_route(lineout)
+            self.assertEqual(cmd.call_args.args[-2:],('LO_RDAC','on'))
+        self.assertIn('mono',output_label(lineout,''))
+        self.assertIn('stereo',output_label(headphones,''))
+
+    def test_selection_moves_existing_project_audio_and_preserves_other_app_streams(self):
+        @contextmanager
+        def connect(_):yield None,{}
+        class IPC:
+            pass
+        ipc=IPC();ipc.connect=connect;ipc.action=lambda *args:None
+        streams=[{'index':1,'properties':{'application.name':'livi-video'}},
+                 {'index':2,'properties':{'application.process.binary':'WebKitWebProcess'}},
+                 {'index':3,'properties':{'application.name':'unrelated-player'}}]
+        def cmd(*args):return json.dumps(streams) if args[-1]=='sink-inputs' else ''
+        with patch.object(self.settings,'_live_sink',return_value={'name':SINK,'description':'Car'}), patch.object(self.settings,'_analog_route'), patch('carcomputer.device_settings.ipc_client',return_value=ipc), patch('carcomputer.device_settings.command',side_effect=cmd) as command:
+            self.settings._audio_select(SINK)
+            moved=[c.args[2] for c in command.call_args_list if c.args[1]=='move-sink-input']
+            self.assertEqual(moved,['1','2'])
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.path = Path(self.directory.name) / "config.json"

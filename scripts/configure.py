@@ -33,6 +33,7 @@ data["kiosk"] = {"cluster": False, "aux": False,
                  **data.get("kiosk", {}), "main": True}
 data["displayRotation"] = {"main": 90, "cluster": 0, "aux": 0}
 data["displayConnector"] = {"main": "DSI-1", "cluster": "", "aux": ""}
+data["dashboard"] = {"main":False, "cluster":False, "aux":False}
 data.setdefault("audioOutputDevice", "alsa_output.platform-sound.HiFi__LineOut__sink")
 data.setdefault("audioOutputDeviceLabel", "Built-in Audio Lineout playback")
 if not data.get("wifiPassword"):

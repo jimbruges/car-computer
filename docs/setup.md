@@ -88,10 +88,23 @@ it; updating App Lab assets alone does not start the relay. The separate app's
 Recordings now lives inside Diagnostics. See [relay recovery](maintenance.md#projection-relay-recovery)
 for the `UNOQ_PROJECTION_PIP=0` rollback.
 
-Audio setup includes S16LE playback and PipeWire real-time limits for the
-headless user session, adapted from Humdrum's measured UNO Q fixes.
+Audio setup includes S16LE playback and real-time limits for both the
+headless PipeWire session and LIVI's separate system service. Stereo PCM
+music passes through a 1,000 ms buffer using LIVI's supported output override;
+the stock binary remains unchanged. Video and mono navigation/call audio
+are forwarded immediately. The installer also enables the CPU performance
+governor while LIVI runs, with the former governor restored when it stops.
+Kernel frequency/thermal limits remain active. LIVI's native dashboard is
+disabled to avoid advertising a second phone video stream; Vehicle Console
+continues receiving OBD data independently.
 For an existing board, [apply the audio update](use-and-troubleshooting.md#audio-glitches-and-humdrum-findings)
 after deploying the new source. It uses board sudo only.
+
+The tested board was updated separately to Arduino kernel `7.0.14-arduino1+`.
+Display, touch, soundcard and WebUI passed a counted trial boot, with the
+previous kernel/device trees retained. This is optional and is not performed
+by the base installer; it has not resolved projection stutter. See the
+[pinned package and fallback workflow](maintenance.md#radio-kernel-update).
 
 After reboot, pair the Android phone with **UNO Q Car Computer** in **LIVI’s
 device settings**. Check touch at the centre/corners and start Android Auto.
@@ -178,8 +191,8 @@ systemctl --user start unoq-vehicle-launcher
 | Appearance | Choose Renault LCD/Night, Arduino, Rally, Ice or the classic amber themes. |
 
 An ELM327 connection and diagnostic scan were confirmed in the car. Bluetooth
-audio paired but failed media connection; the revised connection handling still
-needs another car test. Start exportable logs with **Vehicle → Record vehicle**,
+audio subsequently played but was choppy; the latest playback changes still
+need another car test. Start exportable logs with **Vehicle → Record vehicle**,
 and tap a diagnostic code for its offline description. Code clearing is a
 separate confirmed operation while parked with engine off and ignition on.
 [Device setup](vehicle-console.md#device-settings) explains status and retries.
@@ -249,11 +262,21 @@ Only apply these separately when display/audio configuration changes:
 ```sh
 bash ~/unoq-car-computer/scripts/restart-display.sh
 bash ~/unoq-car-computer/scripts/configure-audio.sh --restart
+sudo python3 ~/unoq-car-computer/scripts/configure-audio-realtime.py --apply
+sudo python3 ~/unoq-car-computer/scripts/projection-performance.py install --apply
 ```
 
 These briefly interrupt projection/audio. A full installer rerun also works
 but restores its original projection baseline. It preserves paired devices,
 Wi-Fi credentials and audio output/volume settings.
+
+The December 5 update needs the real-time/performance commands above as well
+as the App Lab update. The real-time command also restarts active LIVI to load
+the music relay. For existing installations, disable LIVI's native dashboard
+in its Display settings; this prevents the auxiliary phone video feed. Keep
+the main projection at 1280×800 / 30 fps. New installations configure this
+automatically. [Playback comparison and rollback](use-and-troubleshooting.md#projection-audio-buffering)
+describes the 1,000 ms music delay and what still needs a car test.
 
 The installation is repeatable, with pinned LIVI/MCU assets and a per-board
 package inventory; Debian/Python repositories are still used, so it is not a

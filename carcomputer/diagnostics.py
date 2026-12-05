@@ -116,6 +116,24 @@ def scan(elm):
     # Keep detailed reference text out of the frequently-polled socket snapshot.
     result['descriptions'] = {code: describe(code)['title'] for codes in result['codes'].values()
                               for code in (codes.get('values') or [])}
+    result['fault_time'] = 'Standard OBD does not report the calendar time a fault occurred. Console observation times are not ECU fault dates.'
+    if hasattr(elm, 'freeze_many'):
+        frame = elm.freeze_many(2)
+        trigger = frame.get('freezeDtc')
+        if trigger:
+            values = {}
+            # Frame 0 is the standard stored freeze frame. Values remain
+            # historical; they never enter the live signal/timing registry.
+            for pid in (0x0C,0x0D,0x05,0x0B,0x04,0x0F,0x11,0x06,0x07,0x0E):
+                values.update(elm.freeze_many(pid))
+            result['freeze_frame'] = {'status':'available', 'frame':0,
+                                      'code':dtc_code(int(trigger).to_bytes(2,'big')), 'values':values}
+        else:
+            result['freeze_frame'] = {'status':'unavailable', 'values':{}}
+    result['counters'] = {}
+    for pid in (0x21,0x30,0x31,0x4D,0x4E):
+        if pid in getattr(elm, 'supported_pids', ()):
+            result['counters'].update(elm.read_many(pid))
     return result
 
 

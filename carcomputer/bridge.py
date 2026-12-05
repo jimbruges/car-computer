@@ -49,6 +49,8 @@ def main():
     signal.signal(signal.SIGINT, stop)
     elm = None
     retry_at = 0
+    retry_delay = 10
+    retry_failed = False
     last_error_log = -60
     selection_revision = -1
     schedule = PollSchedule()
@@ -66,11 +68,15 @@ def main():
                 schedule = PollSchedule()
                 with console.lock:
                     console.pending = False
+                    console.pending_engine_off = False
                     console.clear_confirmation = None
                     console.latest = None
                 retry_at, selection_revision = 0, revision
+                retry_delay = 10
+                retry_failed = False
                 console.devices.obd_status(False, revision=revision)
-            if config["obd_address"] and elm is None and time.monotonic() >= retry_at:
+            if (config["obd_address"] and elm is None and time.monotonic() >= retry_at and
+                    console.devices.obd_retry_allowed(retry_failed)):
                 try:
                     elm = ELM(config["obd_address"], config["obd_channel"], config["obd_timeout_seconds"])
                     state.values.clear()
@@ -83,8 +89,12 @@ def main():
                 except (OSError, ValueError, AttributeError) as error:
                     logging.warning("ELM327 connection failed: %s", error)
                     console.devices.obd_status(False, "Adapter connection failed; check ignition, range, PIN and RFCOMM channel. Retrying automatically.", revision=revision)
-                    retry_at = time.monotonic() + 10
+                    retry_at = time.monotonic() + retry_delay
+                    retry_delay = min(60, retry_delay*2)
+                    retry_failed = True
                 else:
+                    retry_delay = 10
+                    retry_failed = False
                     console.devices.obd_status(True, revision=revision)
             performance = console.performance_active()
             if elm:
@@ -110,6 +120,7 @@ def main():
                     elm = None
                     console.devices.obd_status(False, "Adapter disconnected; retrying automatically. Check power and range.", revision=revision)
                     retry_at = time.monotonic() + 10
+                    retry_failed = False # Allow one recovery of a previously working connection.
             if console.devices.selection()[2] != revision:
                 continue # Close the old owner before publishing or scanning again.
             gps = read_gps(config["gps_file"], config["stale_seconds"])

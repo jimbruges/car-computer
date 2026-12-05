@@ -28,11 +28,13 @@ class Signals:
 
     def snapshot(self, now=None):
         now = time.monotonic() if now is None else now
+        by_field = {}
+        for (field, source), (value, observed, ttl) in self.values.items():
+            if 0 <= now-observed <= ttl:
+                by_field.setdefault(field, []).append((PRIORITIES[source], source, value, observed))
         result = {}
         for name, unit in UNITS.items():
-            candidates = [(PRIORITIES[source], source, value, observed) for (field, source),
-                          (value, observed, ttl) in self.values.items()
-                          if field == name and 0 <= now - observed <= ttl]
+            candidates = by_field.get(name, ())
             if candidates:
                 _, source, value, observed = max(candidates)
                 result[name] = {"value": value, "unit": unit, "source": source,

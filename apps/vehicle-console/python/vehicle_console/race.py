@@ -12,8 +12,11 @@ import time
 from .signals import finite
 
 MAX_GAP = 2.0
-DISTANCES = (100, 200, 400, 402.336, 1000)
-TARGETS = {'0_60_mph': 96.56064, '0_100_kph': 100.0}
+DISTANCES = (100, 200, 201.168, 400, 402.336, 1000)
+TARGETS = {'0_30_kph':30., '0_50_kph':50., '0_30_mph':48.28032,
+           '0_60_mph':96.56064, '0_100_kph':100.}
+DISTANCE_TARGETS = {'100_m':100., '200_m':200., 'eighth_mile':201.168,
+                    '400_m':400., 'quarter_mile':402.336, '1000_m':1000.}
 
 
 def validate_config(payload):
@@ -37,7 +40,7 @@ def speed_sample(signals, gps, now):
 class RaceMonitor:
     def __init__(self, directory, config=None, gate=None):
         self.path = Path(directory) / 'race-results.json'
-        self.config = validate_config(config or {'distance_m':400, 'shift_rpm':0})
+        self.config = validate_config(config or {'distance_m':402.336, 'shift_rpm':0})
         self.gate = gate
         try:
             results = json.loads(self.path.read_text())
@@ -164,23 +167,33 @@ class RaceMonitor:
                 dt = at-interval_start
                 distance = dt*(v0+v1)/2
                 old_distance = run['distance_m']
+                old_top = run.get('top_speed_kph', 0)
                 run['distance_m'] += distance
+                run['top_speed_kph'] = max(run.get('top_speed_kph', 0), value)
                 for key, target in TARGETS.items():
                     if key not in run['times'] and previous[1] < target <= value:
                         crossing = previous[0]+gap*(target-previous[1])/(value-previous[1])
                         run['times'][key] = {'seconds':crossing-run['started'], 'sampling_window_s':gap+run['start_window_s']}
-                if old_distance < self.config['distance_m'] <= run['distance_m']:
-                    required = self.config['distance_m']-old_distance
+                for key,target in {**DISTANCE_TARGETS, 'distance':self.config['distance_m']}.items():
+                    if key in run['times'] or not old_distance < target <= run['distance_m']:
+                        continue
+                    required = target-old_distance
                     lo, hi = 0., dt
                     for _ in range(32):
                         mid = (lo+hi)/2
                         if v0*mid+(v1-v0)*mid*mid/(2*dt) < required: lo=mid
                         else: hi=mid
-                    run['times']['distance'] = {'seconds':interval_start+(lo+hi)/2-run['started'], 'sampling_window_s':gap+run['start_window_s']}
+                    run['times'][key] = {'seconds':interval_start+(lo+hi)/2-run['started'], 'sampling_window_s':gap+run['start_window_s']}
+                if 'distance' in run['times']:
                     # A target crossed later in this same sample interval is
                     # outside the selected-distance run and must remain absent.
                     finish = run['times']['distance']['seconds']
                     run['times'] = {key:item for key,item in run['times'].items() if item['seconds'] <= finish}
+                    run['distance_m'] = self.config['distance_m']
+                    finish_at = run['started']+finish
+                    finish_speed = previous[1]+(value-previous[1])*(finish_at-previous[0])/gap
+                    run['top_speed_kph'] = max(old_top, v0*3.6, finish_speed)
+                    run['average_speed_kph'] = run['distance_m']/finish*3.6 if finish>0 else None
                     self._store({**run, 'kind':'launch', 'status':'complete', 'target_m':self.config['distance_m']})
                     self.launch_status = 'complete'
                     self.launch_message = 'Estimated run saved. Re-arm at standstill for another run.'
@@ -303,9 +316,13 @@ class RaceMonitor:
         rpm = signals.get('rpm', {})
         rpm_value = rpm.get('value') if rpm.get('fresh') and (rpm.get('age_ms') or 0) <= 1500 else None
         shift = self.config['shift_rpm']
+        launch = copy.deepcopy(self.launch or {})
+        if self.launch_status == 'running':
+            elapsed = now-launch['started']
+            launch['average_speed_kph'] = launch['distance_m']/elapsed*3.6 if elapsed>0 else None
         return {'config':self.config.copy(), 'speed_kph':speed[1] if speed else None, 'speed_source':speed[2] if speed else None,
                 'rpm':rpm_value, 'shift':bool(shift and finite(rpm_value) and rpm_value>=shift),
-                'launch':{**copy.deepcopy(self.launch or {}), 'status':self.launch_status, 'message':self.launch_message,
+                'launch':{**launch, 'status':self.launch_status, 'message':self.launch_message,
                           'elapsed_s':max(0,now-self.launch['started']) if self.launch_status=='running' else None,
                           'can_arm':bool(speed and speed[1]<=1 and self.still_since is not None and speed[0]-self.still_since>=2 and self.still_samples>=2)},
                 'laps':{'active':self.lap is not None, 'mode':self.lap_mode, 'message':self.lap_message,

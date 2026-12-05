@@ -12,6 +12,16 @@ from the retained car log, their capability status and automatic/custom layout
 controls. The car was disconnected during capture, so live values are blank.
 These are real app captures; no historical reading is presented as live data.
 
+`vehicle-console-vehicle.png` and `vehicle-console-race-performance.png` were
+refreshed again on **December 5, 2026** for supported-value paging and expanded
+performance readings. The saved Twingo profile has 19 data PIDs, 28 advertised
+components and 27 previously populated readings; the car is disconnected, so
+current vehicle/timing values are blank. The Performance capture preserves the
+user's Forward G override, alongside 0–60 mph, ¼ mile, trip average/top speed and
+peak G. G figures are real stationary/mounted sensor readings, labelled raw when
+calibration is absent. Earlier settings captures reflect their capture-time
+capability catalog.
+
 `vehicle-console-rs-monitor.png`, `vehicle-console-race-motion.png`,
 `vehicle-console-race-performance.png` and `vehicle-console-race-laps.png`
 show the current fixed-screen navigation and original orange-on-black theme.

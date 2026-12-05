@@ -27,7 +27,10 @@ and selects projection. App Lab’s browser WebUI on port 7000 also works.
 Four large buttons along the bottom switch main screens and remain visible
 while using Settings. All main screens and Race Monitor views fit without
 scrolling at 1280×800; diagnostic/recording lists use Previous/Next pages.
-Settings may scroll.
+Settings may scroll. Vehicle’s header arrows reveal six supported readings
+per additional page. Page one retains the saved layout; every additional card
+supports the same three-second picker and Original restore. Unsupported
+values stay out of automatic pages; explicitly chosen values may remain blank.
 
 Missing readings stay blank; loss of a source never creates simulated values.
 Before calibration, G forces displays live raw readings explicitly labelled as
@@ -332,13 +335,25 @@ the installer uses the bundled data.
 
 **Clear codes…** is a separate engine/emissions Mode 04 operation. Read codes
 on the current connection first. Park with ignition on and engine off; fresh
-zero speed and RPM are required. Review the effects and confirm within 30
-seconds. The single ELM owner rechecks both readings before sending the command,
+zero speed and RPM normally confirm readiness. This Twingo ECU held exactly
+206/244 RPM with atmospheric MAP and 100% load when the engine was off. For
+that narrow pattern, the dialog requires a physical engine-off confirmation;
+the ELM owner checks unchanged RPM, zero speed, pressure and load three times
+over five seconds. Other nonzero/stale/missing readings block the request.
+The raw RPM is preserved. Review the effects and confirm within 30 seconds. The single ELM owner rechecks both readings before sending the command,
 saves the pre-clear report and rescans afterwards. Confirmation is one-use and
 expires on disconnect; an ambiguous acknowledgement never becomes success or
 an automatic retry. Clearing also erases freeze frames and resets emissions
 readiness. Permanent codes cannot be erased this way. This is not Renault
 ABS/airbag/UCH clearing, ECU coding or actuator control.
+
+Code details also show first/last **console observations**, persisted by adapter
+and code group in `fault-history.json`. These are not ECU occurrence dates.
+Standard OBD supplies no fault calendar timestamp. A matching Mode 02 frame
+zero can provide historical RPM, speed, temperatures, pressure, load, throttle,
+trims and advance. Advertised MIL/clear counters provide context, not code age;
+maximum/saturated counters are labelled. Failed scans never mark codes absent.
+Observation dates depend on the board clock.
 
 ### Vehicle / OBD recordings
 

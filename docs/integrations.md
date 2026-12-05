@@ -5,10 +5,10 @@
 ## Bluetooth ELM327 mini
 
 **Current hardware status:** an ELM327 connection and diagnostic scan were
-confirmed in the car on December 4, 2026. The old log retained five successful
-readings but no complete support masks. The Twingo II RS 133 expansion adds
-broad standard decoding; its exact additional supported set awaits the next
-car connection. [Implemented sensors and verification steps](twingo-rs-obd.md).
+confirmed in the car. The December 5 saved evidence contains 19 data PIDs,
+28 supported components and 27 populated readings. Vehicle pages expose that
+supported set; the wider standard catalog also supports other cars.
+[Implemented sensors and verification steps](twingo-rs-obd.md).
 
 Before pairing, plug the adapter into the vehicle, turn ignition on, bring the UNO Q within Bluetooth range, and close any phone app using the adapter.
 
@@ -62,7 +62,13 @@ Enable mobile data and Bluetooth tethering on the phone, then on the board:
 python3 ~/unoq-car-computer/scripts/connect-phone-internet.py PHONE_BT_MAC --autoconnect
 ```
 
-The helper preserves the projection AP and checks HTTPS reachability. Cloud credentials and a location source are still needed. With no working uplink, Cloud stays offline and local history continues. [Vehicle Console data notes](vehicle-console.md#data-updates-and-validation).
+The helper preserves the projection AP and checks HTTPS reachability. Failed
+automatic tethering attempts are limited to one per NetworkManager retry cycle;
+the December 5 logs showed repeated phone-rejected attempts. Use the same
+command to retry after enabling tethering. This limits connection churn but
+has not been shown to fix projection stutter. Cloud credentials and a location
+source are still needed. With no working uplink, Cloud stays offline and local
+history continues. [Vehicle Console data notes](vehicle-console.md#data-updates-and-validation).
 
 Likewise, a projected navigation map is not a generic phone-GPS API. LIVI documents GPS input from the vehicle toward the phone. The current bridge accepts an explicit local GPS file via `gps_file`; obtaining a fix from a phone companion app, a separate receiver, or a vehicle-specific CAN decoder is not implemented. No location is fabricated or uploaded without a fresh fix.
 

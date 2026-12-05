@@ -13,6 +13,7 @@ from .diagnostics import scan, clear
 from .dtc import describe
 from .state import atomic_json
 from .projection_navigation import navigation
+from .fault_history import FaultHistory
 
 
 class ConsoleHost:
@@ -33,7 +34,9 @@ class ConsoleHost:
             except (OSError, ValueError):
                 pass
         self.connection_epoch = 0
+        self.fault_history = FaultHistory(self.report_path.with_name('fault-history.json') if self.report_path else None)
         self.clear_confirmation = None
+        self.pending_engine_off = False
         self.devices = None
         self.performance_until = 0
         if config_path is not None:
@@ -61,11 +64,47 @@ class ConsoleHost:
             raise ValueError('Connect the vehicle with ignition on before clearing codes')
         if report.get('obd_address') != snapshot.get('obd_address') or report.get('scanned_at', 0) < self.connection_epoch:
             raise ValueError('Read fault codes on this connection before clearing them')
+        values = snapshot.get('telemetry') or {}
         for field in ('speedKph', 'rpm'):
             age = snapshot.get('field_ages', {}).get(field)
             value = snapshot.get('telemetry', {}).get(field)
-            if type(age) not in (int, float) or not 0 <= age+elapsed <= 5 or type(value) not in (int,float) or value != 0:
+            if type(age) not in (int, float) or not 0 <= age+elapsed <= 5 or type(value) not in (int,float):
                 raise ValueError('Park with ignition on and engine off; fresh zero speed and RPM are required')
+        if values['speedKph'] != 0:
+            raise ValueError('Park the vehicle before clearing codes')
+        if values['rpm'] == 0:
+            return {'engine_off_confirmation_required':False, 'reported_rpm':0}
+        if self._held_rpm_candidate(values):
+            for field in ('mapKpa','loadPct'):
+                age = snapshot.get('field_ages', {}).get(field)
+                if type(age) not in (int,float) or not 0 <= age+elapsed <= 15:
+                    raise ValueError('Wait for fresh manifold pressure and engine load before confirming engine off')
+            return {'engine_off_confirmation_required':True, 'reported_rpm':values['rpm']}
+        raise ValueError('Switch the engine off before clearing codes; reported RPM does not match the held engine-off pattern')
+
+    @staticmethod
+    def _held_rpm_candidate(values):
+        # This ECU held 206/244 RPM at key-on, 100% load and atmospheric MAP.
+        # This is a candidate for human confirmation, never an RPM correction.
+        return all(type(values.get(key)) in (int,float) for key in ('rpm','mapKpa','loadPct')) and (
+            150 <= values['rpm'] <= 300 and 90 <= values['mapKpa'] <= 115 and 99 <= values['loadPct'] <= 100)
+
+    def _check_engine_off(self, elm, confirmed):
+        speed, rpm = elm.read(0x0D), elm.read(0x0C)
+        if speed == ('speedKph',0) and rpm == ('rpm',0): return
+        if not confirmed:
+            raise ValueError('Vehicle is moving, engine is running or readings are unavailable; codes were not cleared')
+        first_rpm = rpm[1] if rpm and rpm[0]=='rpm' else None
+        for index in range(3):
+            if index:
+                time.sleep(2.5)
+                speed, rpm = elm.read(0x0D), elm.read(0x0C)
+            pressure, load = elm.read(0x0B), elm.read(0x04)
+            values = {'rpm':rpm[1] if rpm and rpm[0]=='rpm' else None,
+                      'mapKpa':pressure[1] if pressure and pressure[0]=='mapKpa' else None,
+                      'loadPct':load[1] if load and load[0]=='loadPct' else None}
+            if (speed != ('speedKph',0) or not self._held_rpm_candidate(values) or values['rpm'] != first_rpm):
+                raise ValueError('Engine-off evidence changed or is unavailable; codes were not cleared')
 
     def perform_scan(self, elm):
         with self.lock:
@@ -73,6 +112,7 @@ class ConsoleHost:
                 return
             operation = self.pending
             self.pending = False
+            engine_off, self.pending_engine_off = self.pending_engine_off, False
             self.diagnostics['status'] = 'running'
             previous = copy.deepcopy(self.diagnostics)
         result = {**previous, "status": "unavailable"}
@@ -82,8 +122,7 @@ class ConsoleHost:
                     with self.lock:
                         self._clear_ready()
                     # Fresh adapter queries at execution close the queue-time safety gap.
-                    if elm.read(0x0D) != ('speedKph', 0) or elm.read(0x0C) != ('rpm', 0):
-                        raise ValueError('Vehicle is moving, engine is running or readings are unavailable; codes were not cleared')
+                    self._check_engine_off(elm, engine_off)
                     if self.report_path and previous.get('report'):
                         atomic_json(self.report_path.with_name('diagnostics-before-clear.json'), previous['report'])
                     result['clear'] = {**clear(elm), 'status': 'acknowledged',
@@ -92,6 +131,7 @@ class ConsoleHost:
                         self.diagnostics['clear'] = result['clear']
                 report = scan(elm)
                 report['obd_address'] = (self.latest or {}).get('obd_address')
+                self.fault_history.observe(report, previous.get('report'))
                 if self.report_path:
                     atomic_json(self.report_path, report)
                 result.update(status='complete', report=report, error=None)
@@ -113,17 +153,23 @@ class ConsoleHost:
                 raise ValueError('Choose a fault code')
             return describe(request['payload']['code'])
         if request['op'] == 'clear_codes':
-            if set(request) != {'op','payload'} or not isinstance(request['payload'], dict) or set(request['payload']) != {'confirmation'}:
+            if (set(request) != {'op','payload'} or not isinstance(request['payload'], dict) or
+                    set(request['payload']) not in ({'confirmation'}, {'confirmation','engine_off'}) or
+                    'engine_off' in request['payload'] and type(request['payload']['engine_off']) is not bool):
                 raise ValueError('Confirm clearing codes in Diagnostics')
             with self.lock:
                 confirmation, self.clear_confirmation = self.clear_confirmation, None
                 supplied = request['payload']['confirmation']
                 if not confirmation or not isinstance(supplied, str) or not secrets.compare_digest(supplied, confirmation['token']) or time.monotonic() > confirmation['expires']:
                     raise ValueError('Clear confirmation expired. Review and confirm again')
-                self._clear_ready()
+                readiness = self._clear_ready()
+                confirmed = request['payload'].get('engine_off') is True
+                if readiness['engine_off_confirmation_required'] and not confirmed:
+                    raise ValueError('Physically confirm the engine is off; the ECU is holding a nonzero RPM value')
                 if self.pending or self.diagnostics['status'] in ('requested','running'):
                     raise ValueError('Wait for the current diagnostic operation')
                 self.pending = 'clear'
+                self.pending_engine_off = confirmed
                 self.diagnostics.update(status='requested', error=None)
                 return copy.deepcopy(self.diagnostics)
         if set(request) != {"op"}:
@@ -137,6 +183,10 @@ class ConsoleHost:
                 result = {"snapshot": copy.deepcopy(self.latest), "diagnostics": copy.deepcopy(self.diagnostics)}
             result["settings"] = self.devices.snapshot() if self.devices else {"available": False}
             return result
+        if request['op'] == 'snapshot_fast':
+            with self.lock:
+                latest = {k:v for k,v in (self.latest or {}).items() if k not in ('obd_profile','obd_raw')}
+                return {'snapshot':copy.deepcopy(latest)}
         if request["op"] == "scan":
             with self.lock:
                 if self.diagnostics["status"] not in ("requested", "running"):
@@ -145,12 +195,12 @@ class ConsoleHost:
                 return copy.deepcopy(self.diagnostics)
         if request['op'] == 'clear_prepare':
             with self.lock:
-                self._clear_ready()
+                readiness = self._clear_ready()
                 if self.pending or self.diagnostics['status'] in ('requested','running'):
                     raise ValueError('Wait for the current diagnostic operation')
                 token = secrets.token_urlsafe(24)
                 self.clear_confirmation = {'token': token, 'expires': time.monotonic()+30}
-                return {'confirmation': token, 'expires_in': 30}
+                return {'confirmation': token, 'expires_in': 30, **readiness}
         if request["op"] in ("projection", "settings", "livi_status"):
             return self.livi(request["op"])
         raise ValueError("Unknown host operation")

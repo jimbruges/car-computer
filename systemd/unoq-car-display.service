@@ -16,6 +16,8 @@ StandardOutput=journal
 StandardError=inherit
 Environment=LIVI_KIOSK=1
 Environment=LIBSEAT_BACKEND=seatd
+# Stock LIVI requests FIFO priority 10 for its PCM audio threads.
+LimitRTPRIO=20
 ExecStart=__ROOT__/scripts/launch.sh
 Restart=on-failure
 RestartSec=5

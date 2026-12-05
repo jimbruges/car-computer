@@ -59,7 +59,37 @@ class RaceTests(unittest.TestCase):
         for i,speed in enumerate([20,40,60,80,80,80,100],start=1):
             self.race.tick(signals(2.5+i,speed),now=2.5+i)
         self.assertEqual(self.race.launch_status,'complete')
-        self.assertEqual(set(self.race.results[-1]['times']),{'distance'})
+        run=self.race.results[-1]
+        self.assertNotIn('0_100_kph',run['times'])
+        self.assertNotIn('0_60_mph',run['times'])
+        self.assertIn('0_30_mph',run['times'])
+        self.assertEqual(run['distance_m'],100)
+        self.assertLess(run['top_speed_kph'],100)
+        self.assertAlmostEqual(run['average_speed_kph'],100/run['times']['distance']['seconds']*3.6)
+
+    def test_all_milestones_use_separate_thresholds_and_quarter_is_exact(self):
+        self.race.config={'distance_m':402.336,'shift_rpm':0}
+        self.stationary();self.race.arm(2.5)
+        for i in range(1,20):self.race.tick(signals(2.5+i,i*10),now=2.5+i)
+        run=self.race.results[-1];times=run['times']
+        self.assertAlmostEqual(times['0_30_mph']['seconds'],4.828032)
+        self.assertAlmostEqual(times['0_30_kph']['seconds'],3)
+        self.assertAlmostEqual(times['0_50_kph']['seconds'],5)
+        self.assertLess(times['0_60_mph']['seconds'],times['0_100_kph']['seconds'])
+        self.assertLess(times['eighth_mile']['seconds'],times['quarter_mile']['seconds'])
+        self.assertAlmostEqual(times['quarter_mile']['seconds'],math.sqrt(402.336*.72),places=5)
+        self.assertAlmostEqual(run['top_speed_kph'],10*times['quarter_mile']['seconds'],places=5)
+        self.assertNotIn('1000_m',times)
+
+    def test_legacy_default_migrates_once_and_later_distance_choices_persist(self):
+        path=Path(self.directory.name)/'settings.json'
+        path.write_text(json.dumps({'race':{'distance_m':400,'shift_rpm':6500},'axes':[1,-2,3]}))
+        c=Console(self.directory.name)
+        self.assertEqual(c.race.config['distance_m'],402.336)
+        self.assertEqual(c.settings['axes'],[1,-2,3])
+        c.action('race_config',{'distance_m':400,'shift_rpm':6500});c.close()
+        c=Console(self.directory.name)
+        self.assertEqual(c.race.config['distance_m'],400);c.close()
 
     def test_accelerometer_identifies_onset_but_does_not_create_speed(self):
         self.stationary();self.race.arm(2.5)

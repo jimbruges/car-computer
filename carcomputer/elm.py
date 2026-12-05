@@ -17,13 +17,13 @@ PIDS = {pid: (item['fields'][0]['id'], item['size'],
         for pid, item in PID_DEFINITIONS.items()}
 
 
-def payloads(reply, pid, size):
+def payloads(reply, pid, size, freeze=False):
     found = []
     for line in re.split(r"[\r\n>]", reply.upper()):
         line = re.sub(r"\s+", "", line)
-        prefix = f"41{pid:02X}"
+        prefix = f"42{pid:02X}00" if freeze else f"41{pid:02X}"
         if re.fullmatch(prefix + r"[0-9A-F]{" + str(size * 2) + r"}", line):
-            found.append(bytes.fromhex(line[4:]))
+            found.append(bytes.fromhex(line[len(prefix):]))
     return found
 
 
@@ -32,11 +32,11 @@ def decode(reply, pid):
     return next(iter(readings.items())) if readings else None
 
 
-def decode_many(reply, pid):
+def decode_many(reply, pid, freeze=False):
     item = PID_DEFINITIONS.get(pid)
     if not item:
         return {}
-    candidates = set(payloads(reply, pid, item['size']))
+    candidates = set(payloads(reply, pid, item['size'], freeze))
     if len(candidates) != 1:
         return {}  # No data, truncation or conflicting ECUs cannot invent values.
     data = candidates.pop()
@@ -96,7 +96,7 @@ class ELM:
 
     def command(self, cmd):
         if not (cmd in ("ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP0", "ATDPN", "03", "07", "0A")
-                or re.fullmatch(r"01[0-9A-F]{2}", cmd)):
+                or re.fullmatch(r"01[0-9A-F]{2}|02[0-9A-F]{2}00", cmd)):
             raise ValueError("Only ELM initialization, current data and read-only diagnostics are allowed")
         return self._exchange(cmd)
 
@@ -127,6 +127,9 @@ class ELM:
     def read_many(self, pid):
         self.last_reply = self.command(f'01{pid:02X}')
         return decode_many(self.last_reply, pid)
+
+    def freeze_many(self, pid):
+        return decode_many(self.command(f'02{pid:02X}00'), pid, freeze=True)
 
     def close(self):
         self.sock.close()

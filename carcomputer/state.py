@@ -96,7 +96,11 @@ class State:
         atomic_json(self.directory / "latest.json", snapshot)
         with self.db:
             self.db.execute("INSERT INTO samples(payload) VALUES (?)", (json.dumps(snapshot, allow_nan=False),))
-            self.db.execute("DELETE FROM samples WHERE id NOT IN (SELECT id FROM samples ORDER BY id DESC LIMIT ?)",
+            # Delete only the oldest rowid range. NOT IN scanned every retained
+            # payload on every save (about 170 MB on the tested board), even
+            # when there was just one expired sample. OFFSET uses the PK index
+            # and also handles gaps in IDs or a changed retention limit.
+            self.db.execute("DELETE FROM samples WHERE id <= (SELECT id FROM samples ORDER BY id DESC LIMIT 1 OFFSET ?)",
                             (self.limit,))
 
     def close(self):

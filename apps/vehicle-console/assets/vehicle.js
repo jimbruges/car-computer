@@ -1,5 +1,5 @@
 'use strict';
-let vehicleCardsKey='',vehicleOptionsKey='',vehicleCapabilitiesKey='',vehicleDraft=false,vehicleMode='auto',vehicleSaving=false;
+let vehicleCardsKey='',vehicleOptionsKey='',vehicleCapabilitiesKey='',vehicleDraft=false,vehicleMode='auto',vehicleSaving=false,vehiclePage=0;
 let instrumentTarget='vehicle';const instrumentDrafts={};
 function instrumentState(data){return data?.[instrumentTarget]||{};}
 function setInstrumentTarget(target){
@@ -12,6 +12,9 @@ function setInstrumentTarget(target){
   renderVehicleSettings(state.data);
 }
 function initVehicle(){
+  for(const [id,step] of [['vehicle-prev',-1],['vehicle-next',1]])$(id).addEventListener('click',()=>{
+    cancelReadingHold();closeReadingPicker();vehiclePage+=step;render(state.data);
+  });
   document.querySelectorAll('[data-instrument-target]').forEach(button=>button.addEventListener('click',()=>setInstrumentTarget(button.dataset.instrumentTarget)));
   $('vehicle-layout').querySelectorAll('select').forEach(select=>select.addEventListener('change',()=>{vehicleDraft=true;vehicleMode='custom';renderVehicleSettings(state.data);}));
   document.querySelectorAll('[data-vehicle-mode]').forEach(button=>button.addEventListener('click',()=>{vehicleDraft=true;vehicleMode=button.dataset.vehicleMode;renderVehicleSettings(state.data);}));
@@ -26,8 +29,13 @@ function initVehicle(){
   });
 }
 function renderVehicle(data){
-  const vehicle=data.vehicle||{},catalog=vehicle.catalog||[],fields=vehicle.fields||[];
-  const key=JSON.stringify(fields);
+  const vehicle=data.vehicle||{},catalog=vehicle.catalog||[],allFields=vehicle.page_fields||vehicle.fields||[];
+  // The saved layout occupies page one, even when it has fewer than six cards.
+  const first=vehicle.fields||[],remaining=allFields.filter(field=>!first.includes(field));
+  const pages=[first,...Array.from({length:Math.ceil(remaining.length/6)},(_,i)=>remaining.slice(i*6,i*6+6))];
+  vehiclePage=Math.max(0,Math.min(vehiclePage,pages.length-1));
+  const fields=pages[vehiclePage]||[];
+  const key=JSON.stringify([vehiclePage,fields]);
   if(key!==vehicleCardsKey){
     vehicleCardsKey=key;
     const cards=fields.map(field=>{
@@ -36,13 +44,17 @@ function renderVehicle(data){
       title.textContent=item.label;reading.className='reading';reading.dataset.signal=field;reading.textContent='--';unit.textContent=item.unit;source.dataset.source=field;
       graph.className='trip-graph';graph.dataset.tripGraph=field;graph.setAttribute('aria-label','Trip summary');graph.innerHTML='<span class="trip-fill"></span><i class="trip-average" hidden></i><i class="trip-peak" hidden></i>';
       graph.hidden=!item.summary;
-      summary.className='trip-summary';summary.dataset.tripSummary=field;card.append(title,reading,unit,source,graph,summary);bindReadingHold(card,'vehicle',fields.indexOf(field));return card;
+      summary.className='trip-summary';summary.dataset.tripSummary=field;card.append(title,reading,unit,source,graph,summary);
+      bindReadingHold(card,'vehicle',fields.indexOf(field),vehiclePage>0?`vehicle-sensor-${field.toLowerCase()}`:null);
+      return card;
     });
     if(!cards.length){const empty=document.createElement('p');empty.className='empty-state';empty.textContent='Connect the car to discover its readings, or choose a custom layout in Settings → Readings.';cards.push(empty);}
     $('vehicle-cards').replaceChildren(...cards);
     $('vehicle-cards').dataset.count=fields.length;
   }
-  $('vehicle-layout-status').textContent=`${vehicle.mode==='custom'?'Custom':'Automatic'} · ${fields.length} instrument${fields.length===1?'':'s'}`;
+  $('vehicle-layout-status').textContent=vehiclePage===0?`${vehicle.mode==='custom'?'Custom':'Automatic'} · ${fields.length} instruments`:'Supported readings';
+  $('vehicle-page').textContent=`${vehiclePage+1} / ${pages.length}`;
+  $('vehicle-prev').disabled=vehiclePage===0;$('vehicle-next').disabled=vehiclePage>=pages.length-1;
   $('vehicle-data-status').textContent=vehicle.connected?'Connected to car':fields.length?'Last car layout · waiting for live readings':'No car capabilities recorded yet';
   const recording=data.vehicle_recording||{},canRecord=Object.values(data.signals).some(s=>s.fresh);
   for(const id of ['vehicle-record','vehicle-record-saved']){const button=$(id);button.dataset.action=recording.active?'vehicle_record_stop':'vehicle_record_start';button.textContent=recording.active?'Stop vehicle log':'Record vehicle';button.disabled=!state.online||(!recording.active&&!canRecord);}

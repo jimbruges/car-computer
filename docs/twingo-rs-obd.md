@@ -3,11 +3,25 @@
 [Device setup](vehicle-console.md#device-settings) · [Install/update](setup.md) · [Timing limits](race-monitor.md)
 
 The target car is the Mk2 Twingo RS 133 1.6. Support is determined by its ECU's
-responses, not a model-name preset. The earlier December 4 car log established
-five successful readings: speed, RPM, coolant, intake air and throttle. The
-saved profile and retained journal contain no complete supported-PID masks.
-The car was unavailable during this expansion, so the additional readings below
-are implemented candidates, **not a verified list of this car's sensors**.
+responses, not a model-name preset. Saved car tests inspected on December 5,
+2026 contain **19 data PIDs, 28 supported components and 27 populated readings**:
+`01 03 04 05 06 07 0B 0C 0D 0E 0F 11 13 14 15 1C 21 30 31`.
+The `20` support-page marker is excluded from the data-PID count.
+
+Verified readings include speed/RPM, load, coolant/intake temperatures, MAP,
+throttle, advance, bank-one fuel trims, fuel-system status, two narrowband
+oxygen voltages/trims, MIL/code count/readiness masks, sensor mask, OBD standard
+and MIL/clear counters. Fuel-system 2 is advertised but has no valid value.
+MAF, oil temperature, fuel level, battery voltage and engine run time were not
+advertised. Warm-ups `255` and distance since clear `65535` are saturated,
+not exact fault ages.
+
+Stationary ignition-only captures held exactly 206 or 244 RPM, MAP 102–103 kPa
+and load 100%. The decoder is correct (`410C03D0` means 244 RPM); the value is
+retained. Diagnostics has a guarded physical engine-off confirmation for this
+pattern. The saved scan contained P0325, with MIL off and permanent-code service
+unavailable. Standard OBD does not date the fault. These observations describe
+this tested ECU, not every Twingo RS revision.
 
 The old collector decoded eight Mode 01 PIDs. The new collector decodes **97
 PIDs into 142 individually named values**, plus the existing future CAN gear

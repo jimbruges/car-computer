@@ -13,7 +13,9 @@ Run socket/HTTP tests on the UNO Q if your host sandbox disallows listening sock
 Tests cover OBD decoding and ownership, source expiry, motion calibration and
 recording, estimated race timing, source-loss invalidation, manual laps, host
 device settings, endpoint recovery, Cloud freshness, native theme rollback, console appearance persistence and data-preserving app updates.
-They do not certify projection, vehicle communication or audio.
+They also cover output-relay framing/pacing, real Unix socket forwarding,
+pause/route recovery, half-second delivery stalls and CPU governor restoration.
+They do not certify projection, vehicle communication or audible audio quality.
 
 Physical acceptance: pair a phone, establish wireless Android Auto, verify reconnect after power cycling and touch alignment, play media and test calls, pair/read the real ELM327 with ignition on, test all Bluetooth roles concurrently, verify actual internet routing, and finally verify fresh Cloud properties with valid credentials/location. Driver AP capability alone is not a successful projection test.
 
@@ -22,6 +24,7 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Item | Location or command |
 | --- | --- |
 | Display service | `systemctl status unoq-car-display.service` |
+| Projection CPU policy | `systemctl status unoq-projection-performance.service` |
 | Telemetry service | `systemctl --user status unoq-car-telemetry.service` |
 | App Lab backend | `systemctl --user status unoq-vehicle-console` |
 | Native console launcher | `systemctl --user status unoq-vehicle-launcher` |
@@ -32,6 +35,7 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Native CSV downloads | `~/Downloads/VehicleConsole/` |
 | Saved diagnostic scan | `~/.local/state/unoq-car-computer/diagnostics.json` |
 | Last pre-clear scan | `~/.local/state/unoq-car-computer/diagnostics-before-clear.json` |
+| Fault first/last console observations | `~/.local/state/unoq-car-computer/fault-history.json` |
 | Last car capabilities per adapter | `~/.local/state/unoq-car-computer/obd-profiles.json` |
 | App update code backups | `~/.local/state/unoq-car-computer/app-updates/` |
 | Cloud service | `systemctl --user status unoq-car-cloud.service` (disabled until provisioned) |
@@ -104,6 +108,68 @@ shows an unavailable-view placeholder; Vehicle Console's other pages remain
 usable. Remove that environment override and restart to re-enable the relay.
 A separately configured `LIVI_COMPOSITOR_BIN` takes precedence and needs its
 own compatibility check.
+
+Stereo music buffering uses a separate `LIVI_OUTPUT_BIN` relay. For its
+pass-through/stock rollback controls, see
+[projection audio buffering](use-and-troubleshooting.md#projection-audio-buffering).
+To disable the projection CPU policy and restore the previous governors, run
+on the board:
+
+```sh
+sudo systemctl disable --now unoq-projection-performance.service
+```
+
+Re-enable it with `sudo systemctl enable --now unoq-projection-performance.service`.
+This policy uses the supported governor; it does not override thermal limits
+or overclock the board.
+
+## Radio kernel update
+
+The connected board booted Arduino `7.0.14-arduino1+` successfully on December 5,
+2026. The Waveshare DSI panel, Goodix touch, soundcard and Console WebUI passed
+health checks. The update addresses the radio defect reported by Humdrum, but
+audio/map stutter remains; it is not a demonstrated projection-performance fix.
+
+For another board still running Arduino **7.0.0**, first install/start Vehicle
+Console and stop recordings/timers. Download this exact official ARM64 package
+on the board, or download it on your computer and copy it to the same board path:
+
+```sh
+curl -fL 'https://apt-repo.arduino.cc/pool/main/l/linux-upstream/linux-image-7.0.14-arduino1%2B_7.0.14-gf2e5cd16ede5-1_arm64.deb' -o /tmp/unoq-radio-kernel.deb
+sudo python3 ~/unoq-car-computer/scripts/upgrade-radio-kernel.py prepare --package /tmp/unoq-radio-kernel.deb
+sudo reboot
+```
+
+The helper checks SHA-256
+`c155f95ad39e69800ded3ba0f52e8bd7654d5f03f8e4875d7016a6d7a486f7d3`,
+backs up the loader configuration/device trees and retains the previous kernel.
+It reloads the existing carrier/display setup and prepares a one-attempt boot
+entry. Boot counting works even with this board's read-only EFI variables.
+The temporary health check explicitly selects the previous kernel and restores
+its device trees before rebooting on a failed display/touch/audio/app check.
+It disables itself after success. Preparation does not reboot or reflash the MCU
+and refuses newer kernels, active timers/recordings and repeat trials with an
+existing backup. Inspect that backup before attempting another trial.
+Failed installation hooks restore the saved loader and device trees before
+returning an error. Missing driver files count as failed health checks, allowing
+the boot guard to recover rather than exiting early.
+If boot counting selects the old kernel before the new boot reaches the guard,
+the guard restores the old shared device trees and reboots once with itself
+disabled, so the retained kernel uses its original hardware definitions.
+
+Backups and `health.json` are under
+`/var/lib/unoq-car-computer/radio-kernel/`. After a successful boot, a manual
+rollback uses the retained entry and device trees:
+
+```sh
+sudo python3 ~/unoq-car-computer/scripts/upgrade-radio-kernel.py rollback
+sudo reboot
+```
+
+The original connected-board trial used the same package, boot counting and
+health checks; its backup was subsequently copied to this standard path.
+The reusable helper's boot selection/recording guards have regression tests;
+its entire preparation workflow has not been rerun on a second board.
 
 Close the existing native window before running this aperture check:
 

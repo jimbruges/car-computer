@@ -104,6 +104,7 @@ EOF
 sudo systemctl enable --now seatd.service
 sudo systemctl daemon-reload
 sudo systemctl enable unoq-car-display.service
+sudo python3 "$ROOT/scripts/projection-performance.py" install
 if [[ ! -f "$HOME/.local/state/unoq-car-computer/previous-boot-target.txt" ]]; then
   systemctl get-default > "$HOME/.local/state/unoq-car-computer/previous-boot-target.txt"
 fi

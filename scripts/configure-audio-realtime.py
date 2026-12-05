@@ -32,6 +32,9 @@ def main():
     if platform.system() != 'Linux' or platform.machine() != 'aarch64' or os.getuid() != 0:
         raise SystemExit('Run as root on the UNO Q only, using board sudo')
     user = pwd.getpwnam('arduino')
+    # LIVI is a system service, so it does not inherit user@1000's limits.
+    write_managed(Path('/etc/systemd/system/unoq-car-display.service.d/90-unoq-audio-realtime.conf'),
+                  '[Service]\nLimitRTPRIO=20\n')
     write_managed(Path(f'/etc/systemd/system/user@{user.pw_uid}.service.d/90-unoq-audio-realtime.conf'), LIMITS)
     # The real-time module can fall back to RTKit; allow this board user even
     # without a desktop seat. Keep the existing PipeWire CPU-time safety limits.
@@ -57,7 +60,9 @@ def main():
         environment = os.environ | {'XDG_RUNTIME_DIR':f'/run/user/{user.pw_uid}', 'DBUS_SESSION_BUS_ADDRESS':f'unix:path=/run/user/{user.pw_uid}/bus'}
         for command in (['daemon-reload'], ['restart','pipewire','pipewire-pulse','wireplumber']):
             subprocess.run(['runuser','-u','arduino','--','systemctl','--user',*command], env=environment, check=True)
-        print('Live audio limits applied. Verify PipeWire data-loop threads show FF priority with ps -eLo pid,tid,comm,cls,rtprio,ni.')
+        if subprocess.run(['systemctl','is-active','--quiet','unoq-car-display.service']).returncode == 0:
+            subprocess.run(['systemctl','restart','unoq-car-display.service'], check=True)
+        print('Audio limits applied. Reconnect projection; PipeWire should show FF88 and LIVI audio FF10 with ps -eLo pid,tid,comm,cls,rtprio,ni.')
     else:
         print('Real-time limits installed; apply with --apply or reboot to activate.')
 

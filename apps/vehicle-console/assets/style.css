@@ -435,6 +435,9 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 
 /* Vehicle discovery and controls keep the six instruments within one screen. */
 .vehicle-head>div{flex:1;min-width:0}.vehicle-head button{min-width:174px;font-size:19px}
+.vehicle-head .vehicle-pager{flex:0 0 auto;display:flex;align-items:center;gap:10px}
+.vehicle-head .vehicle-pager button{min-width:64px;min-height:60px;padding:8px;font-size:30px}
+.vehicle-pager span{min-width:65px;text-align:center;font-size:20px;white-space:nowrap}
 .vehicle-head .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .vehicle-metrics[data-count="1"],.vehicle-metrics[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 .vehicle-metrics[data-count="3"]{grid-template-rows:minmax(0,1fr)}
@@ -487,6 +490,8 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .reading-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:62vh;overflow:auto}
 .reading-filters{flex:0 0 auto;margin:0}.reading-options{min-height:0;flex:0 1 auto}
 :root[data-theme] .reading-filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+#clear-engine-check{display:flex;align-items:center;gap:20px;min-height:64px;padding:12px;border:1px solid var(--line)}
+#clear-engine-off{width:32px;height:32px;flex:0 0 auto;accent-color:var(--ink)}
 .reading-options button{min-height:72px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:20px}
 .reading-options small{font-size:14px!important;line-height:1.15;margin:0}
 .reading-options button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}

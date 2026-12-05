@@ -23,15 +23,15 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | Feature | Status |
 | --- | --- |
 | Landscape display and touch | Verified at 1280×800. |
-| Wireless Android Auto | Verified with a Pixel 7a; animation remains jerky. |
+| Wireless Android Auto | Connects with a Pixel 7a using full-resolution hardware decoding. Map movement and scrolling remain sluggish in current tests. |
 | Display-speaker audio | Music verified with the included 16-bit PipeWire workaround. |
 | Vehicle Console | Four fixed main screens plus header Settings; opens from LIVI’s camera icon and returns to projection. |
-| OBD setup and diagnostics | ELM327 and scan confirmed in the car. Five readings retained; 97 standard PID decoders added for Twingo RS discovery. Extra sensor availability awaits the next car test. |
+| OBD setup and diagnostics | ELM327 and scan confirmed in the car. Saved car tests confirm 19 data PIDs and 27 populated readings. Vehicle pages show every supported value; 97 standard PID decoders cover other cars. |
 | Navigation picture | Full projection view added beside vehicle readings, using the stock compositor through a placement relay. Live phone verification pending. |
 | Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Diagnostics → Recordings; timestamped CSV with gaps and source labels. |
-| Bluetooth audio | Car pairing confirmed; media connection failed. Reconnect handling improved, with real-output verification; another car test is needed. |
+| Bluetooth audio | Car pairing/playback tested. Bench audio is more stable after retry/buffer changes; sustained car playback is still pending. |
 | Modulino Movement | Real MCU → RouterBridge samples, stationary calibration and CSV recording verified on the bench. |
-| Race Monitor | Independent automatic/custom OBD/CAN instruments, G forces, shift cue, estimated 0–100 / 0–60 / distance runs and manual laps; real car timing acceptance pending. |
+| Race Monitor | Independent automatic/custom OBD/CAN instruments, G forces, shift cue, estimated 0–30 / 0–60 / 0–100, ⅛/¼ mile and distance runs, trip average/top speed and manual laps; real car timing acceptance pending. |
 | Console themes | Eight presets, including original orange-on-black R.S. Monitor, Renault LCD/Night, Arduino, Rally and Ice. |
 | Phone internet | Bluetooth tethering verified alongside wireless projection. |
 | Arduino Cloud / GPS | Publisher prepared; credentials and a fresh location source still needed. |
@@ -42,7 +42,8 @@ coprocessor or LIVI Link; CarPlay is disabled under this project’s
 no-additional-hardware constraint.
 
 Checks were made on December 2–5, 2026, using a 4 GB UNO Q, Debian 13.2 and
-LIVI 10.6.0. [Validation](docs/validation.md) distinguishes board tests from
+LIVI 10.6.0. The tested board now runs Arduino kernel `7.0.14-arduino1+`, with
+the former kernel retained. [Validation](docs/validation.md) distinguishes board tests from
 features still awaiting the car or Cloud provisioning.
 
 ## Install
@@ -110,7 +111,7 @@ phone GPS coordinates to telemetry.
 
 | Console page | Purpose |
 | --- | --- |
-| Vehicle | Fresh, vehicle-supported OBD values with trip averages and peaks/minima. |
+| Vehicle | Paged supported OBD values, editable cards, trip averages and peaks/minima. |
 | Race Monitor | Instruments, G forces with calibration/recording, Performance and manual Laps. |
 | Diagnostics | Fault codes, readiness and a Recordings sub-tab with vehicle/motion CSV exports and race results. |
 | Navigation | Full phone projection beside speed, RPM and calibrated horizontal G; view only. |
@@ -121,12 +122,28 @@ phone apps. Open **Settings → OBD adapter → Search for devices**, choose the
 adapter and pair; common PINs are `1234` and `0000`. Pairing selects the adapter
 and reconnects telemetry automatically.
 
-For audio, open **Settings → Audio output**. Choose **Lineout playback** for the
-display speakers, **Headphones playback** for aux, or pair/connect an A2DP
-receiver and select its output. Start at a low volume.
+For audio, open **Settings → Audio output**. Choose **Display speakers · Lineout (mono)** for the
+speakers, **Aux / headphones · stereo jack** for the MIC-IN/HPH jack, or pair/connect an A2DP
+receiver and select its output. Start at a low volume. The speaker Line Out
+connection and display speakers share a mono route; use the stereo jack for
+aux playback with the speakers switched off.
+
+The launcher buffers stereo PCM music by 1,000 ms to absorb measured delivery
+pauses. It keeps video and mono call/navigation audio on their original paths.
+CPU performance policy, audio real-time limits and lighter backend work are
+included in the installer. [Audio/projection troubleshooting](docs/use-and-troubleshooting.md)
+explains the delay, validation limits and rollback controls.
 
 Paired adapters/receivers have **Disconnect** to pause reconnects and
 **Forget…** to remove pairing after confirmation. Logs and scans are retained.
+After a failed connection, automatic OBD/receiver retries wait while phone
+projection is active, avoiding repeated paging of an absent device on the
+shared radio. **Reconnect / Connect & use** always requests a new attempt.
+
+A [wired Android Auto trial](docs/projection-options.md) is prepared with
+network SSH verification and automatic USB/ADB rollback. Activation and actual
+phone USB playback remain untested. The guide also compares a targeted LIVI
+fork with replacing the projection receiver.
 
 The four large bottom buttons remain visible on every screen. Main screens
 fit the display without scrolling; longer lists use pages. Settings may scroll.
@@ -142,7 +159,9 @@ chime and Off, with a separate volume slider and preview. The choice is saved
 on the board. Sounds play locally through the device showing the app.
 
 Movement shows raw readings including gravity until stationary calibration
-succeeds. Race Monitor adds estimated 0–100 km/h / 0–60 mph and distance times;
+succeeds. Vehicle’s header arrows page through all supported readings, with
+three-second editing on every card. Race Monitor adds 0–30, 0–60, 0–100,
+⅛/¼ mile and distance estimates plus trip average/top speed;
 manual laps work without vehicle data. Phone GPS is not exposed by LIVI, so
 location and automatic-lap controls are absent. [Timing limits](docs/race-monitor.md).
 

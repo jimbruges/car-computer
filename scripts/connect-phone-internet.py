@@ -30,7 +30,8 @@ def main():
         subprocess.run(["nmcli", "connection", "add", "type", "bluetooth", "con-name", selected,
                         "bluetooth.type", "panu", "bluetooth.bdaddr", address], check=True)
     subprocess.run(["nmcli", "connection", "modify", selected, "connection.autoconnect",
-                    "yes" if args.autoconnect else "no", "ipv4.route-metric", "750"], check=True)
+                    "yes" if args.autoconnect else "no", "connection.autoconnect-retries", "1",
+                    "ipv4.route-metric", "750"], check=True)
     subprocess.run(["nmcli", "connection", "up", selected], check=True)
     subprocess.run(["ip", "route", "show", "default"], check=True)
     request = Request("https://api2.arduino.cc", method="HEAD")

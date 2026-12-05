@@ -17,9 +17,17 @@ CATALOG += [dict(id=key, label=label, unit='g', group='Movement', kind='motion',
                                    ('horizontalG','Acceleration',None)]]
 CATALOG += [dict(id='gyro'+axis, label=label, unit='°/s', group='Movement', kind='gyro', axis=index, digits=1)
             for index,(axis,label) in enumerate([('X','Rotation X'),('Y','Rotation Y'),('Z','Rotation Z')])]
-CATALOG += [dict(id=key, label=label, unit='s · estimate', group='Performance', kind='launch-target', target=target, digits=1)
+CATALOG += [dict(id=key, label=label, unit='s · estimate', group='Performance', kind='launch-target', target=target, digits=2)
             for key,label,target in [('time100','0–100 km/h','0_100_kph'),('time60','0–60 mph','0_60_mph'),
-                                      ('timeDistance','Distance time','distance')]]
+                                      ('time30','0–30 mph','0_30_mph'),('time30Kph','0–30 km/h','0_30_kph'),
+                                      ('time50Kph','0–50 km/h','0_50_kph'),('time100m','100 m','100_m'),
+                                      ('time200m','200 m','200_m'),('timeEighth','⅛ mile','eighth_mile'),
+                                      ('time400m','400 m','400_m'),('timeQuarter','¼ mile','quarter_mile'),
+                                      ('time1000m','1,000 m','1000_m'),('timeDistance','Distance time','distance')]]
+CATALOG += [dict(id=key,label=label,unit='km/h',group='Trip',kind='trip',target=target,digits=1)
+            for key,label,target in [('averageSpeed','Average speed','average'),('topSpeed','Top speed','max')]]
+CATALOG += [dict(id=key,label=label,unit='km/h',group='Performance',kind='launch-stat',target=target,digits=1)
+            for key,label,target in [('runAverageSpeed','Run average','average_speed_kph'),('runTopSpeed','Run top speed','top_speed_kph')]]
 CATALOG += [dict(id=key, label=label, unit=unit, group='Performance', kind=kind, digits=digits)
             for key,label,unit,kind,digits in [('launchElapsed','Elapsed','s','launch-elapsed',1),
                                               ('launchDistance','Distance','m · estimate','launch-distance',0),

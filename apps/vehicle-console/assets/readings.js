@@ -17,8 +17,8 @@ function signalText(id,value){
   }
   return format(value,item?.digits||0);
 }
-function bindReadingHold(card,target,index){
-  card.dataset.readingSlot=`${target.replaceAll('_','-')}-${index}`;
+function bindReadingHold(card,target,index,slot=null){
+  card.dataset.readingSlot=slot||`${target.replaceAll('_','-')}-${index}`;
   card.dataset.readingTarget=target;card.dataset.readingIndex=String(index);
   const value=card.querySelector('.reading');
   if(value)value.dataset.readingMetric=value.dataset.signal||value.dataset.raceReading||value.dataset.readingMetric;
@@ -202,6 +202,10 @@ function readoutValue(item,data){
   else if(item.kind==='launch-elapsed')value=launch.elapsed_s;
   else if(item.kind==='launch-distance')value=run?.distance_m;
   else if(item.kind==='launch-peak')value=run?.peak_g;
+  else if(item.kind==='launch-stat')value=run?.[item.target];
+  else if(item.kind==='trip'){
+    const stats=data.trip?.vehicle?.speedKph;value=stats?.samples?stats[item.target]:null;
+  }
   else if(item.kind==='lap'){
     const completed=laps.completed||[];
     value=item.target==='current'?laps.elapsed_s:item.target==='last'?completed.at(-1)?.seconds:completed.length?Math.min(...completed.map(l=>l.seconds)):null;

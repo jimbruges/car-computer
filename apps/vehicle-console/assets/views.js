@@ -4,6 +4,7 @@ let codeDetail=null,clearConfirmation=null,clearBusy=false,diagnosticNotice='';
 function setDiagnosticTab(name){cancelReadingHold();diagnosticTab=name;diagnosticPage=0;diagnosticKey='';renderDiagnostics(state.data?.diagnostics||{status:'idle'});if(name==='recordings')renderSaved();renderReadings(state.data);}
 function setRecordingsTab(name){recordingsTab=name;recordingsPage=0;renderedRuns=renderedRaceRuns=renderedVehicleRuns='';renderSaved();}
 function initViews(){
+  $('clear-engine-off').addEventListener('change',()=>renderDiagnostics(state.data?.diagnostics||{}));
   document.querySelectorAll('[data-diagnostic-tab]').forEach(button=>button.addEventListener('click',()=>setDiagnosticTab(button.dataset.diagnosticTab)));
   document.querySelectorAll('[data-recordings-tab]').forEach(button=>button.addEventListener('click',()=>setRecordingsTab(button.dataset.recordingsTab)));
   for(const [id,step] of [['diagnostic-prev',-1],['diagnostic-next',1]])document.getElementById(id).addEventListener('click',()=>{diagnosticPage+=step;renderDiagnostics(state.data.diagnostics);});
@@ -12,13 +13,16 @@ function initViews(){
   $('clear-cancel').addEventListener('click',()=>{clearConfirmation=null;$('clear-dialog').hidden=true;$('clear-open').focus();});
   $('clear-open').addEventListener('click',async()=>{
     if(clearBusy)return;clearBusy=true;
-    try{const result=await requestAction('clear_prepare');clearConfirmation=result.confirmation;$('clear-dialog').hidden=false;$('clear-cancel').focus();setTimeout(()=>{if(clearConfirmation===result.confirmation){clearConfirmation=null;$('clear-confirm').disabled=true;toast('Clear confirmation expired. Keep codes and open it again.');}},result.expires_in*1000);}
+    try{const result=await requestAction('clear_prepare');clearConfirmation=result.confirmation;
+      $('clear-engine-off').checked=false;$('clear-engine-check').hidden=!result.engine_off_confirmation_required;$('clear-engine-note').hidden=!result.engine_off_confirmation_required;
+      $('clear-engine-note').textContent=`The ECU reports ${result.reported_rpm} RPM with engine-off pressure/load. This can be a held value. Confirm the engine is physically off; fresh checks must remain unchanged for five seconds.`;
+      $('clear-dialog').hidden=false;$('clear-cancel').focus();setTimeout(()=>{if(clearConfirmation===result.confirmation){clearConfirmation=null;$('clear-confirm').disabled=true;toast('Clear confirmation expired. Keep codes and open it again.');}},result.expires_in*1000);}
     catch(error){toast(error.message);}
     finally{clearBusy=false;renderDiagnostics(state.data?.diagnostics||{});}
   });
   $('clear-confirm').addEventListener('click',async()=>{
     if(clearBusy||!clearConfirmation)return;clearBusy=true;const confirmation=clearConfirmation;clearConfirmation=null;
-    try{await requestAction('clear_codes',{confirmation});$('clear-dialog').hidden=true;toast('Clear requested. Checking the vehicle before sending it…');}
+    try{await requestAction('clear_codes',{confirmation,engine_off:$('clear-engine-off').checked});$('clear-dialog').hidden=true;toast('Clear requested. Checking the vehicle before sending it…');}
     catch(error){toast(error.message);$('clear-dialog').hidden=true;}
     finally{clearBusy=false;renderDiagnostics(state.data?.diagnostics||{});}
   });
@@ -32,6 +36,24 @@ async function showCodeDetail(code,title){
   codeDetail={code,title,description:'Loading offline reference…',reference:'Local code database'};setDiagnosticTab('detail');
   try{const result=await requestAction('code_description',{code});if(codeDetail?.code===code){codeDetail={code,...result};renderDiagnostics(state.data.diagnostics);}}
   catch(error){if(codeDetail?.code===code){codeDetail.description='The reference service is unavailable. The saved code and title remain above.';renderDiagnostics(state.data.diagnostics);}}
+}
+function faultContext(report,code){
+  const lines=['ECU fault date/time: not supplied by standard OBD.'];
+  const observed=Object.values(report?.observations?.[code]||{});
+  if(observed.length){
+    lines.push(`First seen by this console: ${new Date(Math.min(...observed.map(i=>i.first_observed_at))*1000).toLocaleString()}.`);
+    lines.push(`Last seen by this console: ${new Date(Math.max(...observed.map(i=>i.last_observed_at))*1000).toLocaleString()}.`);
+  }else if(report?.scanned_at)lines.push(`Seen in the saved console scan: ${new Date(report.scanned_at*1000).toLocaleString()}. Earlier occurrence time is unknown.`);
+  const frame=report?.freeze_frame;
+  if(frame?.status==='available'&&frame.code===code){
+    lines.push('ECU freeze frame (historical conditions when this code was captured): '+Object.entries(frame.values||{}).map(([id,value])=>`${readingMetric(id)?.label||id} ${signalText(id,value)} ${readingMetric(id)?.unit||''}`).join('; ')+'.');
+  }else lines.push('No matching standard freeze-frame conditions were returned.');
+  for(const [id,value] of Object.entries(report?.counters||{})){
+    const item=readingMetric(id),limit=item?.range?.[1];
+    lines.push(`${item?.label||id}: ${signalText(id,value)} ${item?.unit||''}${value===limit?' (counter limit)':''}.`);
+  }
+  lines.push('These counters describe engine/emissions history, not the age of this individual fault. Times use the board clock.');
+  return lines.join(' ');
 }
 function pageControls(prefix,page,count){
   document.getElementById(`${prefix}-page`).textContent=`${page+1} / ${count}`;
@@ -52,7 +74,7 @@ function renderDiagnostics(diagnostic){
   document.querySelectorAll('[data-diagnostic-tab]').forEach(button=>button.setAttribute('aria-current',button.dataset.diagnosticTab===diagnosticTab?'page':'false'));
   const monitors=(readiness?.monitors||[]).filter(item=>item.supported);
   const codeCount=Math.max(0,...['stored','pending','permanent'].map(kind=>report?.codes?.[kind]?.values?.length||0));
-  const details=referencePages(codeDetail?.description);
+  const details=referencePages(codeDetail?faultContext(report,codeDetail.code)+' '+codeDetail.description:'');
   const count=diagnosticTab==='detail'?details.length:Math.max(1,Math.ceil(diagnosticTab==='codes'?codeCount/2:monitors.length/8));
   diagnosticPage=Math.max(0,Math.min(diagnosticPage,count-1));
   const key=JSON.stringify([report,diagnosticTab,diagnosticPage]);
@@ -78,7 +100,7 @@ function renderDiagnostics(diagnostic){
   const busy=['requested','running'].includes(diagnostic.status);
   document.getElementById('scan').disabled=busy||!connected||!!state.data?.sources?.host||!state.online;
   $('clear-open').disabled=busy||clearBusy||!report||!connected||!state.online;
-  $('clear-confirm').disabled=clearBusy||!clearConfirmation||!state.online;
+  $('clear-confirm').disabled=clearBusy||!clearConfirmation||!state.online||(!$('clear-engine-check').hidden&&!$('clear-engine-off').checked);
   const notice=diagnostic.error||diagnostic.clear?.message;
   if(notice&&notice!==diagnosticNotice){diagnosticNotice=notice;toast(notice);}
 }

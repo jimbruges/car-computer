@@ -71,6 +71,18 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.state.db.execute("SELECT COUNT(*) FROM samples").fetchone()[0], 3)
         self.assertEqual(json.loads((Path(self.temp.name) / "latest.json").read_text())["sequence"], 7)
 
+    def test_history_prunes_gapped_ids_and_reduced_limits_without_scanning_retained_payloads(self):
+        self.state.db.executemany('INSERT INTO samples(id,payload) VALUES (?,?)',
+                                 [(10,'{}'),(20,'{}'),(40,'{}'),(90,'{}')])
+        self.state.db.commit()
+        self.state.save({'sequence':1})
+        self.assertEqual([row[0] for row in self.state.db.execute('SELECT id FROM samples ORDER BY id')],[40,90,91])
+        self.state.limit=1
+        self.state.save({'sequence':2})
+        self.assertEqual(self.state.db.execute('SELECT id FROM samples').fetchall(),[(92,)])
+        plan=self.state.db.execute('EXPLAIN QUERY PLAN DELETE FROM samples WHERE id <= (SELECT id FROM samples ORDER BY id DESC LIMIT 1 OFFSET ?)',(1,)).fetchall()
+        self.assertTrue(any('SEARCH samples USING INTEGER PRIMARY KEY' in row[-1] for row in plan),plan)
+
     def test_gps_freshness_validation_including_equator(self):
         path = Path(self.temp.name) / "gps.json"
         path.write_text(json.dumps({"lat": 0, "lng": 12, "ts": 100}))

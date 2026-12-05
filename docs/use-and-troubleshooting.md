@@ -12,7 +12,15 @@ bash ~/unoq-car-computer/scripts/restart-display.sh
 
 The linear-buffer setting addresses observed Mesa 26.1.6/kernel compatibility errors. It can increase memory bandwidth use. Revalidate it after graphics stack updates; an explicit `FD_MESA_DEBUG` environment setting overrides the default.
 
-Android Auto animation remains jerky in the user's testing. Full-resolution 60 fps was worse; a lower-resolution 30 fps stream gave similar lag and a softer image. The current baseline remains 30 fps at the original resolution. To run a reversible comparison through LIVI's local settings API, use the board terminal:
+The current baseline is 1280×800 at 30 fps with hardware decoding. Earlier
+60 fps testing was worse; a lower-resolution 30 fps stream gave similar lag
+and a softer image. The latest update removes the auxiliary phone feed,
+reduces backend work and enables the supported CPU performance governor
+while LIVI runs. The user still reports sluggish scrolling/map movement after
+these changes. A stock-compositor/output trial with the diagnostics app stopped
+also remained sluggish. Hardware H.264 did not resolve it; the HEVC baseline
+was restored. To change
+the frame rate through LIVI's local settings API, use the board terminal:
 
 ```sh
 python3 ~/unoq-car-computer/scripts/set-projection-fps.py 60 --apply
@@ -22,14 +30,26 @@ python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full -
 
 `--apply` briefly reconnects the phone. `--resolution low` selects an 800×500 canvas and the 800×480 Android Auto tier; the physical display and touch calibration are unchanged. These choices are saved locally. Installer reruns restore the original projection baseline.
 
-LIVI also advertises an Android Auto instrument-cluster stream when its dashboard is enabled on the main screen. The initial auxiliary settings were 1280×720 at 60 fps. A trial reduced that auxiliary stream while keeping the main image sharp; a smoother result has not yet been confirmed. To reproduce it, or restore the original auxiliary settings:
+LIVI advertises an Android Auto instrument-cluster feed when its native
+dashboard is enabled, even on this single-display setup. The installer now
+disables that dashboard; new session logs confirm **cluster not advertised**.
+Vehicle Console's OBD pages and its Navigation picture use the independent
+backend and existing main video, so they remain available.
+
+For an existing board, the projection CPU policy can be installed/applied
+without a reboot or display restart:
 
 ```sh
-python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --cluster light --apply
-python3 ~/unoq-car-computer/scripts/set-projection-fps.py 30 --resolution full --cluster original --apply
+sudo python3 ~/unoq-car-computer/scripts/projection-performance.py install --apply
 ```
 
-This keeps LIVI's dashboard available for OBD data; it changes the phone's auxiliary video configuration rather than disabling the dashboard.
+It avoids CPU governor ramp-up during short bursts. The kernel retains its
+frequency and thermal limits; the former governor is restored when LIVI
+stops. Disable/restore with
+`sudo systemctl disable --now unoq-projection-performance.service`.
+The backend update also avoids repeatedly scanning the full history database
+and sending static capability data at the race polling rate. Recording and
+timing keep their existing inputs and lifetime.
 
 ## Audio
 
@@ -37,9 +57,15 @@ The Waveshare display has two built-in speakers. Its Line Out speaker connection
 
 In **Vehicle Console → Settings → Audio output** (or **LIVI Settings → Audio → Audio Output**), choose:
 
-- **Built-in Audio Lineout playback** for the display speakers.
-- **Built-in Audio Headphones playback** for the stereo MIC-IN/HPH jack.
+- **Display speakers · Lineout (mono)** for the display speakers.
+- **Aux / headphones · stereo jack** for the stereo MIC-IN/HPH jack.
 - The car's Bluetooth output after it has been paired and connected for A2DP.
+
+LIVI's own labels remain **Built-in Audio Lineout / Headphones playback**.
+The mono Line Out speaker connection feeds the display speakers too. Use
+the MIC-IN/HPH stereo jack for aux without the built-in speakers; Console's
+Headphones/Bluetooth selection switches the speaker amplifier off and moves
+existing projection audio streams to the selected output.
 
 Keep **Disable Audio** off. Start with **Head Unit** volume around 20%, then adjust. The output choice is optional and can be changed in the same menu. Android Auto music through the display speakers was confirmed by the user on December 2, 2026. Jack playback and calls still need separate listening tests.
 
@@ -65,13 +91,16 @@ the real-time limits. To update an existing board, run **on the UNO Q**:
 sudo python3 ~/unoq-car-computer/scripts/configure-audio-realtime.py --apply
 ```
 
-This updates the user manager's live limits and restarts PipeWire/Pulse/
-WirePlumber, briefly interrupting audio. Reconnect projection if needed. Verify
+This updates the user manager's live limits, grants the separate display
+service `LimitRTPRIO=20`, and restarts PipeWire/Pulse/WirePlumber and active
+LIVI, briefly interrupting audio/projection. Reconnect if needed. Verify
 PipeWire's data-loop thread has `FF` scheduling and a real-time priority with
 `ps -eLo pid,tid,comm,cls,rtprio,ni`; `pw-top -b -n 10` shows current node errors.
-The default graph quantum and buffers are kept; Humdrum specifically found
-forcing smaller live quanta could cause severe Bluetooth errors. Its Python DSP,
-jitter-buffer and UI/GIL fixes do not apply to LIVI's separate audio process.
+LIVI's PCM output threads should also show `FF` priority 10. The default
+PipeWire graph quantum is kept; Humdrum specifically found
+forcing smaller live quanta could cause severe Bluetooth errors. Its Python DSP
+and UI/GIL fixes are not copied into LIVI's separate audio process. Console's
+HTTP/state work is reduced independently.
 
 The Bluetooth override disables seat gating for this headless user and avoids
 HFP/HSP fallback, retaining both A2DP directions. Humdrum's receiver-only role,
@@ -81,11 +110,109 @@ to the car. Android Auto projection audio is a LIVI/Pulse stream over the
 projection connection, rather than Humdrum's incoming Bluetooth music stream.
 
 Humdrum also found a Bluetooth UART RX-DMA defect on the older `7.0.0` kernel,
-fixed by Arduino's `7.0.14-arduino1+` package. This board was still running
-`7.0.0-g122c2c22d838` on December 4, 2026. A kernel update needs the Waveshare
-display/device-tree setup checked and a reboot; the audio update above does
-neither. Subsequent upstream reports describe a separate remaining controller
-failure, so a kernel update is not proof that every Bluetooth fault is solved.
+fixed by Arduino's `7.0.14-arduino1+` package. This board booted that official
+package on December 5, 2026; display, touch, soundcard and WebUI passed its
+trial checks. The old kernel/device trees remain available. The user still
+reports projection stutter. [Package pin and rollback](maintenance.md#radio-kernel-update).
+The audio updater above does not update the kernel.
+
+Direct Wi-Fi pings to the Pixel ranged from 2.7 to 273 ms in a stock-LIVI
+comparison with the diagnostics app stopped. Strong signal and spare board CPU
+capacity do not establish a low-latency link. Immediate TCP acknowledgements,
+priority-marked packets and live AP power-saving trials did not establish a
+usable improvement. The user found Android Auto's **Unrestricted** battery
+setting helped audio somewhat; frequent interruptions and UI lag remained.
+
+### Projection audio buffering
+
+The December 5 comparison found stereo PCM arrival pauses of 485–886 ms
+before GStreamer playback. PipeWire's short monitor runs had no xruns;
+granting LIVI real-time priority alone did not remove the user's choppiness.
+These measurements locate delivery stalls, but do not establish whether
+their cause is the phone, radio or upstream processing.
+
+The launcher now uses `scripts/livi-output-relay.py` through LIVI's supported
+`LIVI_OUTPUT_BIN`. It buffers/paces **fed stereo S16 PCM music at 44.1/48 kHz**
+with a 1,000 ms prefill. Video/control, microphone, compressed audio and mono
+navigation/call audio pass through. Pause, route change and disconnect clear
+pending music; queues are bounded and a long interruption triggers refill.
+After an underrun the relay rebuilds its reserve from actual queued samples.
+A full backlog resumes immediately; sparse arrivals wait for enough samples
+to cover the next burst. A delivery gap preserves music still in the queue.
+The stock output binary is still used. Music gains roughly one second of
+delay in addition to native output buffers.
+
+A 19.9-second wired sink capture had no digital-silence gaps after its 21 ms
+startup. The longer 46.8-second capture contained gaps up to 1,328 ms; the
+kernel and H.264 trials also had gaps around 650–680 ms. The earlier buffer
+recovery contributed extra silence after an underrun and has been corrected.
+These findings and user listening reports mean sustained audio quality remains
+unresolved. Car Bluetooth listening cannot be verified in the bench session.
+
+After deploying this repository, restart the board display once to load the
+relay; an App Lab update alone does not restart it:
+
+```sh
+sudo systemctl restart unoq-car-display.service
+```
+
+For a pass-through comparison, run `sudo systemctl edit unoq-car-display.service`
+on the UNO Q and add:
+
+```ini
+[Service]
+Environment=UNOQ_AUDIO_BUFFER_MS=0
+```
+
+Restart the display after saving. Values 80, 120, 160, 200, 320, 500, 750 and 1000 are
+also supported. Remove the override to restore the 1,000 ms default. To bypass
+the relay entirely, use `Environment=UNOQ_AUDIO_RELAY=0` instead, then restart.
+An independently configured `LIVI_OUTPUT_BIN` takes precedence.
+
+`~/.config/LIVI/log/output.log` contains `[unoq-audio]` packet counts, maximum
+arrival gaps, queued duration, refill/trim counts and separate underrun, long-gap
+and backward-timestamp reset counts. The relay logs no media
+payload or connection secrets. Compare those counters and `pw-top` errors
+over a continuous music session before attributing a fault to the output device.
+Video arrival gaps include intentionally static screens; they are not by
+themselves a measurement of dropped frames or map animation rate.
+
+For a short timing-only video trace, set `Environment=UNOQ_VIDEO_TRACE_TIMING=1`
+in a temporary display override. It records arrival times, sender timestamps,
+local stream numbers and byte counts, without encoded video contents. Remove
+the override and restart after measuring; normal operation leaves tracing off.
+Compare sender cadence with arrival cadence during known map movement rather
+than treating idle-map updates as a frame-rate benchmark.
+
+For a repeatable codec comparison, set `Environment=UNOQ_VIDEO_CODEC=h264`
+in the same display-service override and restart the display. The relay limits
+only the stock capability report and requires a native hardware H.264 decoder;
+it does not substitute a software decoder. `auto` restores the original report.
+The December 5 H.264 trial remained poor, so `auto` is the baseline.
+
+A 5 GHz/channel 40 trial was refused and fell back to 2.4 GHz/channel 6.
+The working 2.4 GHz request was restored. This board's Wi-Fi power saving
+was already off; changing it was not a fix.
+
+Repeated attempts to reach an absent Bluetooth device can interrupt the shared
+radio. In a timing-only trace, missing audio timestamps and a 1,204 ms arrival
+gap coincided with the unavailable ELM327's retry. A subsequent 75-second sample
+with only OBD retries stopped had no large timestamp jumps and a maximum
+568 ms arrival gap. These samples support the retry change; they are not a
+car listening or animation acceptance test.
+
+One initial OBD connection attempt is allowed. After failure, automatic retries
+wait while LIVI reports active phone video. A previously connected adapter gets
+one recovery attempt after loss. **Settings → OBD adapter → Reconnect** always
+allows a new attempt, and ordinary retries resume after projection disconnects.
+An absent saved Bluetooth receiver is also tried once before its automatic
+retries wait for projection to end; **Connect & use** remains available. Pairing,
+the selected devices and logs are retained. Explicit device searches/pairing can
+still interrupt the radio while they run.
+
+For a USB comparison or a replacement receiver, see
+[projection options](projection-options.md). The wired trial is staged without
+switching the board's current ADB role.
 
 Use **Settings → OBD adapter / Audio output → Disconnect** to pause an adapter
 without losing pairing. **Forget…** removes pairing after confirmation; logs

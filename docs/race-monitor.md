@@ -63,7 +63,7 @@ Each axis sign can be changed independently, with distinct X/Y/Z channels.
 Calibration is repeated after an app/MCU restart or a mounting change.
 
 **Record motion** requires successful calibration. Saved CSV logs are in
-**Recordings → Motion logs**, three per page.
+**Diagnostics → Recordings → Motion logs**, three per page.
 
 G cards also show **Avg abs** and **Peak** since the trip's G session began.
 The plot's dotted lines/square show signed mean position; its dashed envelope
@@ -84,8 +84,9 @@ averages (dotted) and maxima (solid).
 
 ## Acceleration and distance timing
 
-1. Select a distance: 100, 200, 400 or 1,000 metres, or a quarter mile
-   (402.336 metres). Save it before timing.
+1. Select a finish distance in **Settings → Race setup**: 100, 200, 400 or
+   1,000 metres, an eighth mile (201.168 metres), or a quarter mile
+   (402.336 metres, the default). Save it before timing.
 2. Confirm mounting and calibrate Movement at rest. Calibration is optional
    for speed-only timing, but required for launch onset detection and peak G.
 3. Open **Performance**. Fresh speed must confirm standstill
@@ -94,9 +95,23 @@ averages (dotted) and maxima (solid).
    0.08 g for 0.1 seconds can identify onset; a fresh speed reading above
    2 km/h must confirm movement. Otherwise onset uses the speed standstill
    bracket.
-5. The run measures **0–100 km/h**, **0–60 mph** (96.56064 km/h) and the
-   selected distance. It saves when the distance is reached. Targets not
-   reached before that finish remain blank.
+5. Each run records every milestone reached before its selected finish:
+   **0–30 mph**, **0–30 / 0–50 / 0–100 km/h**, **0–60 mph**, 100 / 200 /
+   400 / 1,000 metres and **⅛ / ¼ mile**. It saves at the selected distance;
+   later milestones remain blank. A short finish distance cannot produce
+   timings for distances beyond it.
+
+The six Performance panels start with **0–30 mph, 0–60 mph, ¼ mile, average
+speed, top speed and peak G**. Average/top speed refer to the current trip.
+Hold any panel for three seconds to select another timing, trip statistic,
+run average/top speed, elapsed time, distance, G value or OBD sensor.
+**Original** restores that panel's default. Existing panel overrides are kept.
+The former 400 m default migrates once to ¼ mile; a subsequent explicit 400 m
+choice remains saved.
+
+**0–60 mph is 96.56064 km/h**, so it crosses before **0–100 km/h**. These
+are separate interpolated thresholds, displayed to two decimal places with
+an estimate marker. Sparse OBD observations can still limit their accuracy.
 
 Speed crossings use linear interpolation between timestamped measurements.
 Distance uses trapezoidal speed integration, with interpolation at the target.

@@ -541,3 +541,228 @@ The updated native picker/settings captures show the disconnected real board.
 Both portable ZIPs include the catalog and current assets, exclude local data,
 and preserve the Python-only versus MCU-sketch packaging boundary. See the
 [Twingo RS guide](twingo-rs-obd.md) for the next-connection/export procedure.
+
+## Car-test fixes and projection performance · December 5, 2026
+
+The newly saved car evidence establishes **19 data PIDs, 28 supported
+components and 27 populated readings**. The support-page marker 0120 is not
+a data sensor. Fuel status 2 is advertised but had no value. The ECU supplied
+no MAF, oil temperature, fuel-level, voltage or engine-run-time observations.
+The [Twingo guide](twingo-rs-obd.md) records the actual mask and limits.
+Vehicle now pages through every supported/observed value after the saved
+first-page layout. All pages retain the three-second hold picker and Original.
+
+Saved engine-off sessions contain constant 206/244 RPM with zero speed,
+100% load and approximately atmospheric MAP; `410C03D0` decodes to 244 RPM.
+The raw reading is preserved. Code clearing now permits this pattern only
+after explicit physical engine-off confirmation and fresh owner-thread
+queries that remain unchanged for five seconds. Moving/running/stale or
+changing evidence is rejected. No actual car codes were cleared in testing.
+
+The retained scan contains P0325. Standard diagnostic responses contain no
+calendar occurrence date. The app now persists first/last *console*
+observations, keeps the previous scan, reads supported Mode 02 frame-zero
+freeze data and shows MIL/clear-distance/warm-up counters when supplied.
+255 warm-ups and 65,535 km are marked saturated rather than interpreted as
+precise ages. Freeze-frame context is associated only when its code matches.
+
+Performance gains 0–30 mph, 0–30/50 km/h, separate 0–60 mph/0–100 km/h
+crossings, 100/200/400/1,000 m and exact ⅛/¼-mile milestones. A result is
+clamped to its selected finish, excluding targets crossed afterwards.
+Trip/run average and top speed are offered through the shared reading catalog.
+Defaults are 0–30 mph, 0–60 mph, ¼ mile, trip average/top speed and peak G;
+existing readout overrides remain. The previous 400 m default migrates once.
+All figures remain estimates from timestamped OBD speed, not GPS verification.
+
+Audio labels distinguish the mono display-speaker Lineout route from the
+MIC-IN/HPH stereo jack. Headphones/Bluetooth selection disables the speaker
+amplifier and moves existing projection streams. Wired Line Out and the
+built-in speakers share a route; selecting another software label cannot
+separate that physical connection. Car receiver listening is unavailable in
+this bench session.
+
+LIVI's PCM threads previously reported real-time priority denied. Its system
+service did not inherit the user manager's audio limits. `LimitRTPRIO=20`
+now permits its output threads to run FIFO 10; PipeWire remains FIFO 88.
+The user reported that this change alone was still choppy. Short `pw-top`
+checks showed zero xruns and S16LE / 48 kHz playback.
+
+The output relay first ran in byte-exact pass-through mode and measured
+485–558 ms stereo music arrival gaps before native playback. The 500 ms
+comparison later observed gaps up to 886 ms and refill/trim events. It keeps
+video/control, microphone, compressed and mono audio immediate, bounds
+music queues and resets them on stop/route/disconnect. A 19.9-second wired
+sink capture had no digital-silence gaps after its 21 ms startup; that short
+result does not establish sustained or car Bluetooth listening quality. A
+later 46.8-second capture contained silence gaps up to 1,328 ms.
+The relay logs packet counters only. Stock LIVI remains unchanged.
+
+Main projection retains 1280×800, the 1280×720 Android Auto tier and
+`v4l2h265dec` hardware decoding with NV12 DMABufs. The native dashboard is
+disabled on every output; logs confirm **cluster not advertised**. A 5 GHz
+channel-40 request was refused and fell back to channel 6; the working
+2.4 GHz settings were restored. Wi-Fi power saving was already off and the
+phone's signal was about −48 dBm. GPU clock policy was unchanged; the
+subsequent official kernel comparison is recorded below.
+
+The history prune query scanned the whole approximately 170 MB database
+on each save. A read-only comparison took 103.5 ms for the old query and
+29.1 ms for the rowid-range replacement. Fast race snapshots omit static
+capabilities/settings, and HTTP avoids a second recursive serialization.
+The supported CPU performance governor is now used while LIVI runs, with
+the original policy saved for restoration. Kernel thermal/frequency limits
+remain active; sampled temperatures were 44.8–48.6 °C. Eight-second samples
+before/after the combined changes reported telemetry/app CPU use of
+14.7%/7.2% and 7.2%/4.0% of one core, respectively; these are short runtime
+samples, not a controlled animation benchmark.
+
+The final board suite ran **203 tests: 202 passed, one optional Cloud SDK
+test skipped**. Native WebKit passed **205 checks** across all eight themes,
+including every catalog page, per-panel hold/picker restoration, large
+Performance metrics, the engine-off confirmation dialog and fixed layouts.
+Vehicle-capability fixtures exercised UI coverage only and never entered
+the backend or recordings. Sustained audio and scrolling/animation remain unacceptable according to
+the user; car A2DP, real Mode 04 clearing and real timing acceptance require
+separate vehicle tests.
+
+
+## Kernel and isolated projection comparisons · December 5, 2026
+
+Installed the official Arduino `linux-image-7.0.14-arduino1+` package,
+version `7.0.14-gf2e5cd16ede5-1`, after verifying its pinned SHA-256. The
+previous kernel remained installed, and loader/device-tree backups were kept.
+Read-only EFI variables prevented one-shot EFI settings; systemd-boot recognised
+the counted entry correctly (one try). The trial boot passed connected DSI,
+Goodix touch, soundcard and schema-1 WebUI checks, and the normal app launcher
+was restored. The temporary guard explicitly selects/restores the retained
+kernel/device trees on failure; it was disabled after the successful boot.
+The backup was copied to the reusable helper's standard root-owned path.
+
+The kernel trial still showed 733 ms music arrival gaps and 650–670 ms output
+silences in a 46.8-second capture. The user reported improved resting audio,
+but glitches while moving Maps and sluggish UI. A hardware `v4l2h264dec`
+comparison retained 1280×720 NV12 DMA buffers and 30 fps; its 46.9-second capture
+had several 660–680 ms silences, and the user reported it was still poor.
+The native codec report was restored. LIVI 10.6.0 remained the deployed baseline; the later temporary release comparison is recorded below.
+
+Temporarily stopped Vehicle Console, telemetry and the launcher, and used
+stock LIVI output/compositor without either relay. CPU busy time was 6.9%
+over eight seconds, with no observed memory/thermal pressure. The user still
+reported sluggish map movement and audio glitches. A 41.9-second native sink
+capture had no long digital-silence gaps, which does not contradict subjective
+stutter or prove the phone's media content was continuous. The normal services
+and relays were restored afterward; settings, recordings and MCU firmware
+were preserved.
+
+Direct Wi-Fi ping latency was 2.7–273 ms (112 ms average, 25 packets) in the
+native comparison. A subsequent sample reached 298 ms. Repeated TCP quick-ack
+requests and priority-marked ping packets did not establish an improvement.
+NetworkManager logs showed five failed Bluetooth PAN automatic activations in
+a short interval. Failed reconnect attempts are now limited to one per retry
+cycle; successful pairing and internet preferences remain. Neither this change
+nor the AP U-APSD/DTIM experiments is claimed as a projection fix. No AP
+power-saving override was retained. Android Auto's Unrestricted battery setting
+helped audio somewhat according to the user; frequent stutter still remained.
+
+The music relay's recovery was corrected: a short underrun resumes incoming
+backlog immediately instead of adding another complete prefill delay. Optional
+750/1,000 ms reserves and a hardware-only H.264 comparison are available.
+At that stage thirteen relay tests passed, including real Unix socket forwarding
+and recovery. The subsequent reserve recovery and its tests are recorded below. A 46.8-second capture of the corrected 1,000 ms reserve had
+no digital-silence gaps. This is a bounded monitor capture, not proof of sustained
+car playback or a fix for animation. The user subsequently reported frequent interruptions with that reserve. The
+reusable kernel helper's initial boot-entry and active recording/timer guards
+passed two tests; a second full package installation was not performed on this
+already-updated board.
+
+
+## Shared-radio retries and reserve recovery · December 5, 2026
+
+Timing-only capture measured 2,086 music packets over 90.8 seconds, with 89.0
+seconds of PCM over a 91.0-second timestamp span. Timestamp steps of roughly
+427, 469, 556 and 728 ms clustered around a failed ELM327 connection attempt.
+A 1,204 ms delivery pause and direct Wi-Fi ping delays up to 711 ms occurred
+in the same interval. Buffering cannot recreate samples missing upstream.
+
+With only the telemetry worker paused, an unchanged phone session delivered
+1,753 packets over 75 seconds, with no timestamp steps over 100 ms and a
+maximum arrival pause of 568 ms. The worker was restored automatically. An
+earlier TCP isolation trial used a socket duplicated before phone reconnect;
+that stale-socket sample is invalid and is not used as evidence.
+
+After one failed OBD attempt, automatic retries now wait during active phone
+projection. Previously working adapters get one recovery attempt; manual
+Reconnect and normal retries outside projection remain. Unavailable saved
+audio receivers use the same projection-aware deferral after their initial
+attempt. The user's selected devices, pairing and enabled preferences remain.
+Twenty-five device-setting contracts passed, including manual retry behavior.
+
+The music reserve now defaults to 1,000 ms. Recovery after an underrun requires
+actual queued samples, preserving a full reserve through delivery pauses and
+resuming an already-complete backlog immediately. Fifteen relay tests passed.
+The reserve adds about one second of music latency; navigation/calls/video
+retain immediate forwarding. Timing tracing is disabled in normal operation.
+
+A subsequent 90-second live check contained 18 counter reports and about
+85.3 seconds of additional PCM between its first/last reports, with no
+underruns, refills, trims or timestamp resets. OBD retry deferral remained true
+throughout, with no new failed-connection journal events; Movement remained
+roughly 87–90 Hz. All normal display/telemetry/app/launcher services were active.
+The user then reported more stable audio, but a painfully slow map. Sustained
+car audio and map responsiveness are still acceptance work.
+
+A temporary stock 10.5.0 comparison did not establish a release regression: its
+measurement window included reconnect and the first statistics read belonged
+to the previous log. Original 10.6.0 binary/helper/config were restored, and its
+pinned AppImage digest matched. The user confirmed the briefly rotated screen
+returned to normal. No release change is retained. A separate channel-40 trial
+was refused after the driver reinstated NO-IR; working channel 6 was restored.
+
+The kernel helper now treats missing driver files as unhealthy and restores the
+loader/device trees after failed package hooks. Five contracts passed on the
+UNO Q. The host's Python 3.9 cannot run tarfile's data-filter extraction; those
+rollback tests are verified with the board's newer Python, without weakening
+archive filtering. The kernel installation was not repeated.
+
+The wired controller passed prepare/status on the live board, leaving USB in
+device mode and ADB active. Six contracts cover independent SSH, power gating,
+timer ordering, repeated preparation and failed recovery retaining its timeout
+while requesting both ADB/display restart. No actual host-role switch was made.
+Independent SSH, power during cable swap and real wired Android Auto remain
+untested; see [projection options](projection-options.md).
+
+The full board suite ran **216 tests: 215 passed, one optional Cloud SDK skip**.
+These checks do not establish audible car playback, map responsiveness, Mode 04
+code clearing or measured vehicle timing accuracy.
+
+
+## Map frame timing · December 5, 2026
+
+A temporary native GStreamer latency trace collected **811 display-sink
+records over 94.5 seconds**. Median decoder-input-to-sink latency was 9.2 ms,
+95th percentile 15.6 ms and maximum 62.7 ms. A focused moving-map window
+measured roughly 8–11 frames/second; matching parser, decoder and sink counts
+showed no decoded-queue drops in that sample. These are sink-arrival timings,
+not physical display-presentation or touch-to-phone response measurements.
+
+Six bounded Goodix swipes were sent without changing touch calibration or
+orientation, then released. A second, metadata-only relay trace recorded 74
+video packets over 7.8 seconds during the swipes. Receiver inter-arrival gaps
+reached 687 ms and sender timestamp steps reached 889 ms. Configuration still
+requested full-resolution 30 fps. This points upstream of the observed decoder
+work, without distinguishing phone generation, shared-radio transport or
+unreported receiver drops. It does not prove that the phone alone is at fault.
+
+The hardware advertises HT40, but a temporary channel-6/40 MHz request remained
+at 20 MHz with a 72.2 Mbit/s phone link. No wider-band benefit is claimed. The
+20 MHz saved setting was restored. Both video traces had automatic cleanup;
+all temporary tracing overrides were removed after measurement. Anonymous
+timing evidence stayed outside Git, with no map/media payload saved.
+
+Final checks also cover boot counting selecting the retained kernel before the
+new kernel reaches its guard: the original shared device trees are restored,
+the guard is disabled and one recovery reboot is requested. This path was tested
+with temporary boot files; it was not induced on the working board. A real native
+Race Monitor open/Return to LIVI passed after deployment. The two App Lab archives
+passed ZIP/content/privacy checks; Python/shell syntax and 104 local documentation
+links passed. Existing recordings and MCU firmware were retained.

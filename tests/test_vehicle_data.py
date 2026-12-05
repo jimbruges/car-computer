@@ -22,6 +22,19 @@ def reading(at, value=10, source='bluetooth-obd'):
 
 
 class CapabilityTests(unittest.TestCase):
+    def test_pages_include_every_supported_component_without_inventing_absent_sensors(self):
+        profile=Capabilities.empty()
+        for field in ('rpm','speedKph','coolantC','loadPct','mapKpa','iatC','throttlePct','milLive','o2B1S1V','o2B1S1TrimPct','distanceClearKm'):
+            profile['fields'][field].update(supported=True,status='supported')
+        signals=Signals().snapshot()
+        result=layout({},signals,profile,False,set())
+        self.assertLessEqual(len(result['fields']),6)
+        self.assertEqual(len(result['page_fields']),11)
+        self.assertIn('milLive',result['page_fields'])
+        self.assertNotIn('batteryV',result['page_fields'])
+        custom=layout({'vehicle':{'mode':'custom','fields':['mapKpa','rpm']}},signals,profile,False,set())
+        self.assertEqual(custom['page_fields'][:2],['mapKpa','rpm'])
+        self.assertEqual(set(custom['page_fields']),set(result['page_fields']))
     def test_old_history_is_evidence_of_readings_not_an_unsupported_mask(self):
         with tempfile.TemporaryDirectory() as directory:
             state = State(directory)

@@ -50,7 +50,12 @@ def layout(settings, signals, profile, connected, seen, target='vehicle'):
                       'pid': capability.get('pid')})
     available = {item['id'] for item in items if item['available'] and (item['summary'] or item['id']=='gear')}
     chosen = config['fields'] if config['mode'] == 'custom' else [field for field in order if field in available][:maximum]
+    # Page one keeps the saved layout and old slot IDs. Further pages expose
+    # all offered/observed values, including status and counters without means.
+    offered = {item['id'] for item in items if item['available'] or item['supported'] is True}
+    page_fields = list(dict.fromkeys([*chosen, *(field for field in order if field in offered)]))
     return {'mode': config['mode'], 'configured': config['fields'], 'fields': chosen,
+            'page_fields': page_fields if target == 'vehicle' else chosen,
             'supported_pids': (profile or {}).get('supported_pids', []),
             'raw_only_pids': (profile or {}).get('raw_only_pids', []),
             'maximum': maximum,
