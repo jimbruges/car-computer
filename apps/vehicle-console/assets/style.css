@@ -470,9 +470,14 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .race-values .empty-state{font-size:22px}
 .bar-instrument h2{overflow-wrap:anywhere}
 :root[data-theme="renaultsport"] .bar-instrument h2{font-size:22px!important;line-height:1.05}
-.editable-reading{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.editable-reading{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .editable-reading:focus-visible{outline:2px solid var(--ink);outline-offset:-5px}
 .reading-held{outline:2px dotted var(--ink);outline-offset:-5px}
+.reading-held::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;background:var(--ink);transform-origin:left;animation:reading-hold 3s linear forwards;pointer-events:none}
+@keyframes reading-hold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#readout-layout{display:flex;flex-direction:column;gap:12px;margin:14px 0 18px}
+#readout-layout label{width:100%}
+#readout-layout select{max-width:100%}
 .reading-modal article{width:min(920px,94vw);max-height:94vh;padding:20px;display:flex;flex-direction:column;gap:16px}
 .reading-modal .section-head{flex:0 0 auto;align-items:center;gap:12px}
 .reading-modal h2{margin:0;font-size:25px!important;flex:1}
@@ -487,3 +492,6 @@ article span{font-size:17px}small{font-size:14px;line-height:1.4;margin-top:8px}
 .device-row{flex-wrap:wrap;gap:12px}.device-row>p{flex:1 1 180px}
 .device-controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}.device-controls button{min-height:60px;padding:10px 14px;font-size:17px}
 :root[data-theme="renaultsport"] .device-controls button{font-size:22px}
+
+[data-reading-custom="true"] h2{white-space:normal;overflow-wrap:anywhere;letter-spacing:0}
+[data-reading-custom="true"] .reading{min-width:0;white-space:nowrap}

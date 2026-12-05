@@ -121,13 +121,26 @@ Monitor choices are saved separately. Draft edits survive switching between
 these two targets. Timing, distance, shift lights, G forces and logging continue
 to use their required sources regardless of the display choices.
 
-For a quick change, hold any Vehicle or Race Monitor instrument for **three
-seconds**. Its popup lists replacement readings with units and availability.
-Choosing an existing instrument swaps their positions; **Remove reading** is
-available when more than one instrument is shown. Selection saves a custom
-layout immediately; **Cancel** and choosing the current reading leave it
-unchanged. Short taps and moving your finger cancel the hold. Keyboard users
-can focus an instrument and press Enter. Restore **Automatic** in Settings.
+For a quick change, hold any numeric reading for **three seconds**. A progress
+line fills under the panel, then the popup opens. This works on Vehicle, Race
+instruments (including the optional gear value), G forces, Performance, Laps,
+Diagnostics and Navigation. The shared catalog includes every built-in reading:
+OBD/CAN values, acceleration axes, horizontal G, rotation, launch/distance times,
+lap times and diagnostic counts. Units and car availability appear beside choices.
+
+**Original: [panel name]** is the first option and restores the panel's underlying
+reading, title, units and graph/summary. Original metrics are also present in the
+normal catalog, so replacing a timer or lap value cannot make it unreachable.
+Each panel saves an independent override on the board; duplicates are allowed.
+Timing, logging and the automatic/custom layout continue using their original
+sources. A replacement hides the original graph/summary to avoid attaching it
+to a different value. **Cancel** and choosing the current reading leave settings
+unchanged. Short taps, finger movement, extra touches and leaving the screen
+cancel the hold. Keyboard users can focus a panel and press Enter.
+
+**Settings → Readings → All screen readings** offers the same panel/metric editor
+and **Restore default** button without a hold. Vehicle/Race layout controls above
+it still handle automatic selection, order and removal of base instruments.
 
 ![Three-second reading picker on the UNO Q](screenshots/vehicle-console-reading-picker.png)
 
@@ -498,6 +511,32 @@ fallback when CAN expires. CAN polling is an independent optional worker,
 enabled with `can_enabled: true` in the app settings or `VEHICLE_CAN_ENABLED=1`.
 The physical driver and vehicle map are future work. Feeding CAN to LIVI/Cloud
 also requires extending the host publisher; motion CSV upload is not implemented.
+
+### Adding editable readings
+
+All numeric panels share `assets/readings.js`; pages do not need their own
+gesture handlers or save endpoints. Add a new panel inside a `section.screen`
+with a stable readout ID and a catalog key:
+
+```html
+<article><h2>Engine</h2><p id="new-screen-engine" class="reading"
+  data-reading-metric="rpm">--</p><span>rpm</span></article>
+```
+
+Discovery adds the hold gesture, picker and Settings entry automatically. Static
+panels with a catalog key also receive live values through the shared renderer.
+Use stable IDs across versions; saved overrides are keyed by slot ID in
+`settings.json` under `reading_overrides`. Dynamic instrument cards use stable
+layout-slot IDs through `bindReadingHold`. Changing or removing a base field
+does not remove that slot's saved override; **Original** returns to its current
+base field. Avoid index-derived fallback IDs for new static panels.
+
+Register a new source metric in `python/vehicle_console/readings.py` and add its
+value/freshness handling in `readoutValue` when it introduces a new metric kind.
+The one catalog then exposes it to every panel and settings picker. The
+validated `reading_slot` action accepts `{slot, metric}`; `metric: null` removes
+only that slot's override. Source polling, statistics and recordings are
+independent of these display settings.
 
 ## Data, updates and validation
 

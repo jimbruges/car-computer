@@ -1,7 +1,7 @@
 'use strict';
 let diagnosticTab='codes',diagnosticPage=0,recordingsTab='vehicle',recordingsPage=0,renderedRuns='',renderedRaceRuns='',renderedVehicleRuns='',diagnosticKey='';
 let codeDetail=null,clearConfirmation=null,clearBusy=false,diagnosticNotice='';
-function setDiagnosticTab(name){diagnosticTab=name;diagnosticPage=0;diagnosticKey='';renderDiagnostics(state.data?.diagnostics||{status:'idle'});if(name==='recordings')renderSaved();}
+function setDiagnosticTab(name){cancelReadingHold();diagnosticTab=name;diagnosticPage=0;diagnosticKey='';renderDiagnostics(state.data?.diagnostics||{status:'idle'});if(name==='recordings')renderSaved();renderReadings(state.data);}
 function setRecordingsTab(name){recordingsTab=name;recordingsPage=0;renderedRuns=renderedRaceRuns=renderedVehicleRuns='';renderSaved();}
 function initViews(){
   document.querySelectorAll('[data-diagnostic-tab]').forEach(button=>button.addEventListener('click',()=>setDiagnosticTab(button.dataset.diagnosticTab)));

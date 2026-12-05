@@ -153,8 +153,12 @@ statistics after confirmation. They accumulate while other screens or LIVI
 are open. App restart begins a new trip; G averages require calibration.
 [How the averages work](docs/vehicle-console.md#trip-averages-and-peaks).
 
-Choose instruments independently in **Settings → Readings**, or hold a Vehicle
-or Race Monitor reading for **three seconds** to change it from a popup.
+Choose instruments independently in **Settings → Readings**, or hold any numeric
+reading for **three seconds** to change it from a popup. The same picker serves
+Vehicle, every Race Monitor view, Diagnostics and Navigation. It includes OBD/CAN,
+G forces, rotation, performance and lap metrics; **Original** always restores
+the panel's underlying reading. **All screen readings** in Settings offers the
+same choices without a hold. Each panel saves its own choice on the board.
 Race Monitor uses one main value and up to three bars. Automatic mode follows
 the car’s available data; display choices leave timing and logging inputs intact.
 

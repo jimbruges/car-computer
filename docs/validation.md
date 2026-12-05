@@ -472,3 +472,35 @@ The final relay was restarted on the board and the normal console launcher
 restored. Existing logs/settings and Movement firmware were preserved. Both
 portable App Lab ZIPs, setup/recovery documentation and the new UI screenshots
 were updated. Python/JavaScript syntax and whitespace checks passed.
+
+## Actual touchscreen holds and restorable readings · December 5, 2026
+
+The earlier PointerEvent checks did not reproduce the physical touchscreen's
+input sequence. A stationary Goodix contact passed through libinput and LIVI's
+Wayland compositor delivered `touchstart`, then `touchend` and a mouse context
+menu, with no initial `pointerdown`. The shared handler now starts directly on
+Touch Events, prevents the native context gesture and retains mouse/Pointer
+support. Short release, movement, extra touches, cancellation and leaving a
+page cancel the hold. A progress line fills for three seconds.
+
+All current numeric panels use one discovered-slot picker and saved override
+API: Vehicle, Race instruments, G axes, Performance, Laps, Diagnostics and
+Navigation. Future panels with stable IDs and catalog keys inherit discovery
+and live rendering. Every built-in metric is in the shared catalog; the first
+**Original** option always removes the override and restores the underlying
+title, units and graph/summary. Settings includes the same all-screen editor.
+Overrides leave base layouts, recordings, mounting and timing inputs intact.
+
+The real Goodix/Wayland/WebKit input check passed all four hold assertions for
+26 currently present readouts without changing settings. A final focused
+Vehicle check also passed. Native WebKit passed 160 assertions across all eight
+themes, including every catalog metric in compact panels, original restoration,
+future discovery/live rendering, popup opacity, fixed-screen fit and touch
+sizes. A separate 18-assertion integration check used real per-panel API saves,
+verified persistence and restored the original overrides; base layouts did not
+change. The complete board suite passed 160 tests with one optional Cloud SDK
+skip. These input probes do not claim physical finger confirmation by the user.
+
+The picker/settings captures, portable ZIPs and extension instructions were
+refreshed. The normal native launcher was restored with existing recordings,
+settings and Movement firmware preserved.

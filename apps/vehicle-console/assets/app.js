@@ -40,14 +40,14 @@ function toast(message){$('toast').textContent=message;$('toast').hidden=false;c
 function pageTitle(page){return page==='race'&&state.theme==='renaultsport'?'R.S. Monitor':{vehicle:'Vehicle',race:'Race Monitor',diagnostics:'Diagnostics',navigation:'Navigation',settings:'Settings'}[page];}
 function setPage(page){
   if(page==='recordings'){page='diagnostics';setDiagnosticTab('recordings');}
-  state.page=page;document.body.dataset.page=page;
+  cancelReadingHold();state.page=page;document.body.dataset.page=page;
   ['vehicle','race','diagnostics','navigation','settings'].forEach(name=>{
     $(name).hidden=name!==page;
     document.querySelector(`button[data-page="${name}"]`).setAttribute('aria-current',name===page?'page':'false');
   });
   $('page-title').textContent=pageTitle(page);
   if(page==='race'){drawPlot();raceViewLease();}
-  renderNavigation(state.data);renderProjection(state.data);
+  renderNavigation(state.data);renderProjection(state.data);renderReadings(state.data);
 }
 document.querySelectorAll('button[data-page]').forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));
 async function requestAction(name,payload={}){
@@ -126,9 +126,9 @@ function render(data){
   ['settings-axes'].forEach(id=>{if(savedAxesKey!==axesKey)['forward','left','up'].forEach((name,index)=>{$(id).elements[name].value=String(m.axes[index]);});$(id).querySelector('button[type="submit"]').disabled=!state.online||!!data.recording.active;$(id).querySelectorAll('select').forEach(select=>select.disabled=!state.online||!!data.recording.active);});
   savedAxesKey=axesKey;
   $('footer-sources').textContent=`OBD ${Object.values(data.signals).some(s=>s.source==='bluetooth-obd')?'OK':'--'} / MCU ${m.fresh?'OK':'--'} / LIVI ${data.livi.available?'OK':'--'}`;
-  renderDiagnostics(data.diagnostics);renderSaved();renderSettings(data);renderRace(data);renderTrip(data);renderFeedback(data);renderNavigation(data);renderProjection(data);syncPickers();if(state.page==='race')drawPlot();
+  renderDiagnostics(data.diagnostics);renderSaved();renderSettings(data);renderRace(data);renderTrip(data);renderFeedback(data);renderNavigation(data);renderProjection(data);renderReadings(data);syncPickers();if(state.page==='race')drawPlot();
 }
-function offline(){state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('up').textContent='--';$('motion-mode').textContent='Motion connection lost';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';$('trip-reset').disabled=true;$('trip-confirm').disabled=true;if(state.data)state.data.motion.fresh=false;renderNavigation(state.data);renderProjection(state.data);drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data){renderSettings(state.data);renderTrip({...state.data,signals:{}});renderRace({...state.data,signals:{},race:{...state.data.race,speed_kph:null,rpm:null,shift:false}});}}
+function offline(){cancelReadingHold();state.online=false;state.token=null;$('connection').textContent='Console disconnected. Reconnecting…';document.querySelectorAll('[data-signal]').forEach(el=>el.textContent='--');document.querySelectorAll('[data-source]').forEach(el=>el.textContent='Unavailable');$('forward').textContent='--';$('left').textContent='--';$('up').textContent='--';$('motion-mode').textContent='Motion connection lost';$('motion-status').textContent='Motion connection lost';$('footer-sources').textContent='OFFLINE';$('trip-reset').disabled=true;$('trip-confirm').disabled=true;if(state.data)state.data.motion.fresh=false;renderNavigation(state.data);renderProjection(state.data);renderReadings(state.data);drawPlot();document.querySelectorAll('[data-action]').forEach(button=>button.disabled=true);if(state.data){renderSettings(state.data);renderTrip({...state.data,signals:{}});renderRace({...state.data,signals:{},race:{...state.data.race,speed_kph:null,rpm:null,shift:false}});}}
 async function poll(){try{if(!state.token){const session=await fetch('/api/session',{signal:AbortSignal.timeout(2000)});if(!session.ok)throw Error();state.token=(await session.json()).token;}const response=await fetch('/api/state',{signal:AbortSignal.timeout(2000)});if(!response.ok)throw Error();render(await response.json());}catch{offline();renderFeedback(state.data);}finally{setTimeout(poll,state.online?200:1000);}}
 function updateClock(){$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...((state.theme.startsWith('renault-')||state.theme==='renaultsport')?{hour12:false}:{})});}
 setInterval(updateClock,1000);
@@ -280,4 +280,4 @@ document.querySelectorAll('select').forEach(select=>{
 });
 $('option-cancel').addEventListener('click',closePicker);
 syncPickers();
-initRace();initViews();initTrip();initFeedback();initVehicle();
+initRace();initViews();initTrip();initFeedback();initVehicle();initReadings();

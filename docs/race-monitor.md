@@ -26,9 +26,13 @@ Intake/ambient temperatures, ECU voltage, fuel and future CAN gear use the same
 catalog, availability status and trip summaries as Vehicle. A selected unavailable
 reading shows `--`; gear has no trip average.
 
-The hold picker saves a custom layout immediately, and choosing a reading
-already on screen swaps their positions. Cancel leaves the layout unchanged.
-Automatic/custom controls and the full layout editor stay in Settings.
+The hold picker saves an independent choice for that panel immediately; it also
+works on G forces, Performance and Laps. Its catalog includes all built-in
+timers, lap values, Movement and OBD/CAN metrics. **Original** is always first
+and restores the underlying value, units and graph/summary. Cancel leaves settings
+unchanged. Settings → Readings → **All screen readings** provides the same
+choices and restore control. Automatic/custom controls and the full instrument
+layout editor remain in Settings.
 
 ![Reading replacement popup on the UNO Q](screenshots/vehicle-console-reading-picker.png)
 

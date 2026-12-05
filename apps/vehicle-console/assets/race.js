@@ -2,10 +2,11 @@
 let raceTab='monitor',raceConfigKey='',raceViewAt=0,raceBusy=false;
 let raceInstrumentsKey='';
 function setRaceTab(name){
-  raceTab=name;
+  cancelReadingHold();raceTab=name;
   document.querySelectorAll('[data-race-panel]').forEach(panel=>panel.hidden=panel.dataset.racePanel!==name);
   document.querySelectorAll('[data-race-tab]').forEach(button=>button.setAttribute('aria-current',button.dataset.raceTab===name?'page':'false'));
   if(name==='monitor'||name==='motion')drawPlot();
+  renderReadings(state.data);
 }
 function initRace(){
   document.querySelectorAll('[data-race-tab]').forEach(button=>button.addEventListener('click',()=>setRaceTab(button.dataset.raceTab)));

@@ -15,6 +15,8 @@ from livi_ipc import open_page
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
+parser.add_argument('--touch-check-slot', help='limit the native touch check to one reading slot')
+parser.add_argument('--check-native-touch-holds', action='store_true', help='check every readout using real Goodix events through Wayland/WebKit, without changing settings')
 parser.add_argument('--check-projection-alpha', type=Path, help='capture and check a transparent video aperture without sending any projection commands')
 parser.add_argument('--snapshot-loading', type=Path, help='capture the native window before its first page load, then exit')
 parser.add_argument('--reading-picker', action='store_true', help='show the first Vehicle/Race instrument replacement popup in a snapshot')
@@ -24,7 +26,7 @@ parser.add_argument("--setting", choices=("obd", "audio", "sensor", "vehicle", "
 parser.add_argument('--settings-scroll', type=int, default=0, help='scroll Settings by this many pixels for a screenshot')
 parser.add_argument("--check-stability", action="store_true", help="exercise real navigation clicks across asynchronous renders for 30 seconds")
 parser.add_argument("--check-ui", action="store_true", help="exercise page/theme controls and exit after checking the live UI")
-parser.add_argument('--check-reading-edit', action='store_true', help='test three-second holds and real layout saves, then restore both saved layouts')
+parser.add_argument('--check-reading-edit', action='store_true', help='test three-second holds and real per-panel saves, then restore original overrides')
 parser.add_argument("--check-return", action="store_true", help="also verify the Return to LIVI button closes this window")
 parser.add_argument("--check-recovery", action="store_true", help="verify native recovery/exit after an externally induced backend outage")
 parser.add_argument("--theme", choices=("renaultsport", "renault-lcd", "renault-night", "arduino", "rally", "ice", "dark", "light"), help="select colours for this window without changing the saved preference")
@@ -63,6 +65,7 @@ health_stop = threading.Event()
 def destroyed(*_):
     health_stop.set()
     if 'projection_view' in globals():projection_view.close()
+    if 'touch_probe' in globals():touch_probe.close()
     Gtk.main_quit()
 window.connect("destroy", destroyed)
 result_code = 0
@@ -238,52 +241,101 @@ def check_reading_edits():
         finish_check()
     manager.connect('script-message-received::vehicleReadingCheck', completed)
     # This opt-in integration check edits real display settings only. It always
-    # restores each original layout; no vehicle measurements are injected.
+    # restores each original override; no vehicle measurements are injected.
     source = """void (async () => {
-      const checks={},saved=Object.fromEntries(['vehicle','race_instruments'].map(target=>[target,{mode:state.data[target].mode,fields:state.data[target].configured.slice()}]));
-      const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      const checks={},saved={...(state.data.readings.overrides||{})};
+      const layoutKey=data=>JSON.stringify(['vehicle','race_instruments'].map(name=>[data[name].mode,data[name].configured,data[name].fields]));
+      const layouts=layoutKey(state.data);
+      const touched=new Set(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       const waitFor=async test=>{for(let i=0;i<100;i++){if(test())return;await pause(100);}throw Error('Reading save timed out');};
+      async function choose(entry,metric){
+        touched.add(entry.slot);openSlotPicker(entry);
+        document.querySelector(`[data-reading-option="${metric}"]`).click();await waitFor(()=>!readingSaving);
+        if(!document.getElementById('reading-dialog').hidden)throw Error('Reading save did not close picker');
+      }
       try{
-        setPage('vehicle');
-        const card=document.querySelector('#vehicle-cards .editable-reading');
-        card.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,pointerId:82,pointerType:'touch',button:0,clientX:100,clientY:200}));
+        setPage('vehicle');renderReadings(state.data);
+        const entry=readoutSlots.get(document.querySelector('#vehicle-cards .editable-reading').dataset.readingSlot),card=entry.card;
+        const event=new Event('touchstart',{bubbles:true,cancelable:true});
+        const point={identifier:82,clientX:100,clientY:200};
+        Object.defineProperties(event,{touches:{value:[point]},changedTouches:{value:[point]}});card.dispatchEvent(event);
         await pause(2800);checks.realHoldBeforeThreeSeconds=document.getElementById('reading-dialog').hidden;
         await pause(400);checks.realHoldAfterThreeSeconds=!document.getElementById('reading-dialog').hidden;
-        card.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,isPrimary:true,pointerId:82,pointerType:'touch',button:0}));
-        const before=state.data.vehicle.fields.slice(),second=before.indexOf('iatC');
-        const expected=before.slice();if(second>=0)[expected[0],expected[second]]=[expected[second],expected[0]];else expected[0]='iatC';
-        document.querySelector('[data-reading-option="iatC"]').click();await waitFor(()=>!readingSaving);
-        checks.vehicleSavedSwap=state.data.vehicle.mode==='custom'&&JSON.stringify(state.data.vehicle.fields)===JSON.stringify(expected)&&document.getElementById('reading-dialog').hidden;
-        checks.raceIndependent=JSON.stringify(state.data.race_instruments.configured)===JSON.stringify(saved.race_instruments.fields);
-        setPage('race');setRaceTab('monitor');
-        document.querySelector('#race-values .editable-reading').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
-        document.querySelector('[data-reading-option="batteryV"]').click();await waitFor(()=>!readingSaving);
-        checks.raceSavedReplacement=state.data.race_instruments.mode==='custom'&&state.data.race_instruments.fields[0]==='batteryV';
-        checks.unavailableReadingBlank=document.querySelector('[data-race-reading="batteryV"]').textContent==='--';
-        checks.vehicleIndependent=JSON.stringify(state.data.vehicle.fields)===JSON.stringify(expected);
+        cancelReadingHold();closeReadingPicker();
+        await choose(entry,'iatC');checks.vehicleSaved=state.data.readings.overrides[entry.slot]==='iatC';
+        openSlotPicker(entry);document.querySelector('[data-reading-default]').click();await waitFor(()=>!readingSaving);
+        checks.vehicleOriginalRestored=!state.data.readings.overrides[entry.slot]&&entry.title.textContent===entry.defaultTitle;
+        for(const [page,tab,slot,metric] of [['race','monitor','race-instruments-0','batteryV'],['race','motion','forward','rpm'],
+          ['race','timing','time-100','horizontalG'],['race','laps','lap-best','coolantC'],['diagnostics','codes','mil','speedKph'],
+          ['navigation','','projection-rpm','lapCurrent']]){
+          setPage(page);if(page==='race')setRaceTab(tab);if(page==='diagnostics')setDiagnosticTab(tab);
+          await choose(readoutSlots.get(slot),metric);
+          checks[`saved_${slot}`]=state.data.readings.overrides[slot]===metric;
+          openSlotPicker(readoutSlots.get(slot));checks[`original_${slot}`]=!!document.querySelector('[data-reading-default]')&&!!document.querySelector(`[data-reading-option="${readoutSlots.get(slot).defaultMetric}"]`);closeReadingPicker();
+        }
         const persisted=await (await fetch('/api/state')).json();
-        checks.realApiPersistence=JSON.stringify(persisted.race_instruments.configured)===JSON.stringify(state.data.race_instruments.fields)&&JSON.stringify(persisted.vehicle.configured)===JSON.stringify(expected);
-        openReadingPicker('race_instruments',0,document.querySelector('#race-values .editable-reading'));
-        const remove=[...document.querySelectorAll('#reading-options button')].find(button=>button.textContent==='Remove reading');
-        if(remove){const count=state.data.race_instruments.fields.length;remove.click();await waitFor(()=>!readingSaving);checks.removeSaved=state.data.race_instruments.fields.length===count-1;}
-        openReadingPicker('race_instruments',0,document.querySelector('#race-values .editable-reading'));
-        const actual=readingChoice.fields.slice();readingChoice.fields=['rpm'];await replaceReading('iatC');
-        checks.stalePopupBlocked=document.getElementById('reading-status').textContent.startsWith('Layout changed')&&JSON.stringify(state.data.race_instruments.fields)===JSON.stringify(actual);closeReadingPicker();
+        checks.realApiPersistence=JSON.stringify(persisted.readings.overrides)===JSON.stringify(state.data.readings.overrides);
+        checks.layoutsUnchanged=layoutKey(state.data)===layouts;
       }catch(error){checks.error=error.message;checks.passed=false;}
       finally{
         closeReadingPicker();
-        for(const [target,config] of Object.entries(saved)){
-          try{await requestAction(target==='vehicle'?'vehicle_layout':'race_layout',config);}catch(error){checks[`restore_${target}`]=false;}
+        for(const slot of touched){
+          try{await requestAction('reading_slot',{slot,metric:saved[slot]||null});}catch(error){checks[`restore_${slot}`]=false;}
         }
         await pollRaceState();
-        checks.originalLayoutsRestored=Object.entries(saved).every(([target,config])=>state.data[target].mode===config.mode&&JSON.stringify(state.data[target].configured)===JSON.stringify(config.fields));
+        checks.originalOverridesRestored=JSON.stringify(state.data.readings.overrides)===JSON.stringify(saved);
         window.webkit.messageHandlers.vehicleReadingCheck.postMessage(JSON.stringify(checks));
       }
     })();"""
     view.evaluate_javascript(source, -1, None, None, None, None, None)
 
-if args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
+if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_stability or args.page != "vehicle" or args.theme:
     def ready():
+        global result_code, touch_probe
+        if args.check_native_touch_holds:
+            from console_touch_probe import TouchProbe
+            try:touch_probe=TouchProbe()
+            except (OSError,ValueError) as error:
+                result_code=1;print(f'Native touch probe unavailable: {error}',flush=True);window.destroy();return False
+            def touch_check(manager,result):
+                global result_code
+                try:
+                    message=json.loads(result.get_js_value().to_string())
+                    if 'target' in message:
+                        target=message['target']
+                        if args.touch_check_slot:print(json.dumps({'touchTarget':target}),flush=True)
+                        touch_probe.hold(target['x'],target['y'],target['w'],target['h'])
+                    else:
+                        print(json.dumps(message),flush=True)
+                        if not all(message['checks'].values()):result_code=1
+                        if message.get('done'):finish_check()
+                except (OSError,ValueError,KeyError):
+                    result_code=1;window.destroy()
+            manager.register_script_message_handler('vehicleTouchCheck')
+            manager.connect('script-message-received::vehicleTouchCheck',touch_check)
+            source="""void (async()=>{
+              const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+              renderReadings(state.data);
+              let observed=null;document.addEventListener('touchstart',event=>{const t=event.changedTouches[0];observed={slot:event.target.closest('[data-reading-slot]')?.dataset.readingSlot,tag:event.target.tagName,page:state.page,dialogHidden:document.getElementById('reading-dialog').hidden,x:t.clientX,y:t.clientY};},{capture:true});
+              const cases=[...readoutSlots.values()].map(entry=>({slot:entry.slot,page:entry.page,tab:entry.card.closest('[data-race-panel]')?.dataset.racePanel})).filter(item=>!window.touchCheckSlot||item.slot===window.touchCheckSlot);
+              for(const item of cases){
+                setPage(item.page);if(item.page==='race')setRaceTab(item.tab);if(item.page==='diagnostics')setDiagnosticTab('codes');
+                closeReadingPicker();await pause(150);
+                const card=readoutSlots.get(item.slot).card,r=card.getBoundingClientRect();
+                if(!r.width||!r.height){window.webkit.messageHandlers.vehicleTouchCheck.postMessage(JSON.stringify({slot:item.slot,checks:{readingVisible:false}}));continue;}
+                window.webkit.messageHandlers.vehicleTouchCheck.postMessage(JSON.stringify({target:{slot:item.slot,x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth,h:innerHeight}}));
+                await pause(800);
+                const checks={touchOnlyStarted:readingPress?.kind==='touch',progressVisible:card.classList.contains('reading-held'),beforeThreeSeconds:document.getElementById('reading-dialog').hidden};
+                await pause(2500);
+                checks.pickerAfterThreeSeconds=!document.getElementById('reading-dialog').hidden&&readingChoice?.slot===item.slot;
+                await pause(400);closeReadingPicker();
+                window.webkit.messageHandlers.vehicleTouchCheck.postMessage(JSON.stringify({slot:item.slot,checks,...(Object.values(checks).every(Boolean)?{}:{observed})}));
+              }
+              window.webkit.messageHandlers.vehicleTouchCheck.postMessage(JSON.stringify({done:true,checks:{allReadoutsExercised:window.touchCheckSlot?cases.length===1:cases.length>=20}}));
+            })();"""
+            source='window.touchCheckSlot='+json.dumps(args.touch_check_slot)+';'+source
+            view.evaluate_javascript(source,-1,None,None,None,None,None)
+            return False
         if args.check_projection_alpha:
             def aperture(webview,result,*_):
                 global result_code
@@ -323,7 +375,6 @@ if args.check_projection_alpha or args.snapshot or args.check_ui or args.check_r
             view.evaluate_javascript(source,-1,None,None,None,aperture,None)
             return False
         if args.check_recovery:
-            global result_code
             checks = {"endpointUnavailable": not console_ready(),
                       "nativeRecoveryVisible": stack.get_visible_child_name() == "recovery",
                       "nativeExitEnabled": native_return.get_sensitive()}
@@ -467,14 +518,53 @@ if args.check_projection_alpha or args.snapshot or args.check_ui or args.check_r
             pointer('pointerdown');setPage('race');[...holds.values()].forEach(callback=>callback());checks.readingHiddenCardCancels=document.getElementById('reading-dialog').hidden;
             setPage('vehicle');pointer('pointerdown');[...holds.values()].forEach(callback=>callback());
             checks.readingHoldPicker=!document.getElementById('reading-dialog').hidden&&readingChoice.target==='vehicle';
-            checks.readingChoiceCatalog=document.querySelectorAll('[data-reading-option]').length===state.data.vehicle.catalog.length&&document.querySelector('#reading-options [aria-pressed="true"]').dataset.readingOption===state.data.vehicle.fields[0];
+            checks.readingChoiceCatalog=document.querySelectorAll('[data-reading-option]').length===state.data.readings.catalog.length&&document.querySelector('#reading-options [aria-pressed="true"]').dataset.readingOption===state.data.vehicle.fields[0];
             document.getElementById('reading-close').click();checks.readingCancelUnchanged=document.getElementById('reading-dialog').hidden&&JSON.stringify(state.data.vehicle)===layoutBefore;
             readingCard.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));checks.readingKeyboardPicker=!document.getElementById('reading-dialog').hidden;
             document.querySelector('#reading-options [aria-pressed="true"]').click();checks.readingCurrentUnchanged=document.getElementById('reading-dialog').hidden&&JSON.stringify(state.data.vehicle)===layoutBefore;
             const wasOnline=state.online;state.online=false;pointer('pointerdown');checks.readingOfflineBlocked=holds.size===0;state.online=wasOnline;
+            const touch=(type,x=100)=>{
+              const event=new Event(type,{bubbles:true,cancelable:true});
+              const point={identifier:91,clientX:x,clientY:200};
+              Object.defineProperties(event,{touches:{value:type==='touchend'||type==='touchcancel'?[]:[point]},changedTouches:{value:[point]}});
+              readingCard.dispatchEvent(event);return event;
+            };
+            touch('touchstart');checks.touchOnlyHoldStarts=holds.size===1&&readingPress.kind==='touch';
+            pointer('pointercancel');checks.touchIgnoresEmulatedPointerCancel=holds.size===1;
+            touch('touchend');checks.touchShortReleaseCancels=holds.size===0;
+            touch('touchstart');touch('touchmove',125);checks.touchMoveCancels=holds.size===0;
+            touch('touchstart');touch('touchcancel');checks.touchCancelCancels=holds.size===0;
+            const touchStart=touch('touchstart');checks.touchPreventsNativeMenu=touchStart.defaultPrevented;
+            [...holds.values()].forEach(callback=>callback());checks.touchOnlyHoldPicker=!document.getElementById('reading-dialog').hidden;closeReadingPicker();
             setPage('race');setRaceTab('monitor');const raceCard=document.querySelector('#race-values .editable-reading');
             raceCard.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));checks.raceReadingHoldPicker=!document.getElementById('reading-dialog').hidden&&readingChoice.target==='race_instruments';closeReadingPicker();
           }finally{window.setTimeout=originalTimeout;window.clearTimeout=originalClearTimeout;closeReadingPicker();}
+          const allPanels=[];
+          for(const page of ['vehicle','race','navigation','diagnostics']){
+            setPage(page);
+            const tabs=page==='race'?['monitor','motion','timing','laps']:page==='diagnostics'?['codes','readiness']:[''];
+            for(const tab of tabs){
+              if(page==='race')setRaceTab(tab);if(page==='diagnostics')setDiagnosticTab(tab);
+              for(const value of document.querySelectorAll('section.screen .reading')){
+                if(!value.getClientRects().length)continue;
+                const card=value.closest('[data-reading-slot]');
+                allPanels.push(!!card&&card.classList.contains('editable-reading')&&readoutSlots.get(card.dataset.readingSlot)?.page===page);
+                card?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+                allPanels.push(!document.getElementById('reading-dialog').hidden&&readingChoice?.slot===card?.dataset.readingSlot);
+                const original=readoutSlots.get(card?.dataset.readingSlot);
+                allPanels.push(document.querySelector('[data-reading-default]')?.textContent.startsWith('Original: '+original?.defaultTitle)&&!!document.querySelector(`[data-reading-option="${original?.defaultMetric}"]`));
+                closeReadingPicker();
+              }
+            }
+          }
+          checks.allReadingsEditable=allPanels.length>30&&allPanels.every(Boolean);
+          const future=document.createElement('article');future.innerHTML='<h2>Future metric</h2><p id="future-reading" data-reading-metric="rpm" class="reading">--</p><span>rpm</span>';
+          document.getElementById('navigation').append(future);renderReadings(state.data);
+          checks.futureReadingAutoDiscovered=readoutSlots.has('future-reading')&&future.classList.contains('editable-reading');
+          const futureLive=JSON.parse(JSON.stringify(state.data));futureLive.signals.rpm={value:1234,fresh:true,source:'mcu-can'};renderReadings(futureLive);
+          checks.futureReadingLiveValue=document.getElementById('future-reading').textContent==='1234';
+          future.remove();renderReadings(state.data);
+          checks.settingsAllPanels=document.getElementById('readout-layout').elements.slot.options.length===readoutSlots.size;
           setRecordingsTab('vehicle');checks.vehicleLogs=!document.getElementById('vehicle-runs').hidden;
           checks.audioOutputs = state.data?.settings?.audio?.outputs?.length > 0;
           checks.buttonSounds=document.querySelectorAll('[data-button-sound]').length===4&&BUTTON_SOUNDS.some(sound=>sound.id===state.data.feedback?.sound)&&!document.getElementById('sound-volume').disabled;
@@ -579,6 +669,32 @@ if args.check_projection_alpha or args.snapshot or args.check_ui or args.check_r
               }
               if(page==='diagnostics'){setDiagnosticTab('recordings');for(const tab of ['vehicle','motion','race']){setRecordingsTab(tab);document.getElementById('recordings-next').click();fits=screenFits()&&fits;touch=touchFits()&&touch;checks.recordingsPaging=document.getElementById('recordings-page').textContent==='2 / 7';}}
             }
+            const originalOverrides={...(fixture.readings?.overrides||{})};
+            fixture.readings={...fixture.readings,overrides:{...originalOverrides,'projection-rpm':'coolantC','forward':'rpm','time-100':'codeCount','lap-current':'speedKph','mil':'launchDistance'}};
+            for(const page of ['navigation','race','diagnostics']){
+              setPage(page);
+              const tabs=page==='race'?['motion','timing','laps']:[''];
+              for(const tab of tabs){if(tab)setRaceTab(tab);if(page==='diagnostics')setDiagnosticTab('codes');renderReadings(fixture);fits=screenFits()&&fits;touch=touchFits()&&touch;}
+            }
+            checks[`crossPanelMetric_${theme.id}`]=document.getElementById('forward').textContent==='15000'&&document.getElementById('projection-rpm').textContent==='215'&&document.getElementById('lap-current').textContent==='350';
+            for(const page of ['navigation','race','diagnostics']){
+              setPage(page);if(page==='race')setRaceTab('motion');if(page==='diagnostics')setDiagnosticTab('codes');
+              const entries=[...readoutSlots.values()].filter(entry=>entry.card.getClientRects().length);
+              for(const metric of fixture.readings.catalog){
+                fixture.readings.overrides=Object.fromEntries(entries.map(entry=>[entry.slot,metric.id]));
+                renderReadings(fixture);fits=screenFits()&&fits;touch=touchFits()&&touch;
+              }
+            }
+            fixture.readings.overrides=originalOverrides;render(fixture);
+            const originalPanels=[...readoutSlots.values()].map(entry=>({slot:entry.slot,title:entry.title?.textContent,value:entry.value.textContent,unit:entry.unit?.textContent,unitVisible:entry.unit?!entry.unit.hidden:false,extras:entry.extras.map(([el])=>el.hidden)}));
+            fixture.readings.overrides=Object.fromEntries(originalPanels.map(entry=>[entry.slot,'rpm']));render(fixture);
+            fixture.readings.overrides=originalOverrides;render(fixture);
+            checks[`originalPanelRestore_${theme.id}`]=originalPanels.every(before=>{
+              const entry=readoutSlots.get(before.slot);
+              return entry.title?.textContent===before.title&&entry.value.textContent===before.value&&
+                (entry.unit?.textContent||'')===(before.unit||'')&&(entry.unit?!entry.unit.hidden:false)===before.unitVisible&&
+                JSON.stringify(entry.extras.map(([el])=>el.hidden))===JSON.stringify(before.extras);
+            });
             checks[`palette_${theme.id}`]=!!colour && document.documentElement.dataset.theme===theme.id;
             checks[`layout_${theme.id}`]=fits;
             checks[`touch_${theme.id}`]=touch;

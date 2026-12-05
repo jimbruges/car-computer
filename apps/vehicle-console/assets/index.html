@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark light"><title>UNO Q · Vehicle Console</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="vehicle.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="navigation.js"></script><script defer src="app.js"></script>
+  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="vehicle.js"></script><script defer src="readings.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="navigation.js"></script><script defer src="app.js"></script>
 </head>
 <body data-page="vehicle">
   <header>
@@ -34,7 +34,7 @@
         <div class="motion-layout">
           <article class="plot-panel"><h2>Acceleration</h2><canvas id="gplot" width="500" height="430" aria-label="Forward and lateral acceleration plot"></canvas><p class="note">Dotted avg · dashed peaks · ±1 g</p></article>
           <div class="motion-controls">
-            <div class="motion-values"><article><h2>Forward</h2><p id="forward" class="reading">--</p><span>g</span><div class="g-trip-summary"><small data-g-average="forward">Avg abs --</small><small data-g-peak="forward">Peak --</small></div></article><article><h2>Lateral</h2><p id="left" class="reading">--</p><span>g</span><div class="g-trip-summary"><small data-g-average="left">Avg abs --</small><small data-g-peak="left">Peak --</small></div></article><article><h2>Vertical</h2><p id="up" class="reading">--</p><span>g</span><div class="g-trip-summary"><small data-g-average="up">Avg abs --</small><small data-g-peak="up">Peak --</small></div></article></div>
+            <div class="motion-values"><article><h2>Forward</h2><p id="forward" data-reading-metric="forwardG" class="reading">--</p><span>g</span><div class="g-trip-summary"><small data-g-average="forward">Avg abs --</small><small data-g-peak="forward">Peak --</small></div></article><article><h2>Lateral</h2><p id="left" data-reading-metric="leftG" class="reading">--</p><span>g</span><div class="g-trip-summary"><small data-g-average="left">Avg abs --</small><small data-g-peak="left">Peak --</small></div></article><article><h2>Vertical</h2><p id="up" data-reading-metric="upG" class="reading">--</p><span>g</span><div class="g-trip-summary"><small data-g-average="up">Avg abs --</small><small data-g-peak="up">Peak --</small></div></article></div>
             <p id="motion-mode" class="note">Waiting for motion samples.</p><p id="motion-status" class="status">Modulino Movement not connected</p>
             <p id="calibration-status" class="note">Calibrate at rest to remove gravity.</p>
             <div class="actions"><button data-action="calibrate">Calibrate at rest</button><button id="record" data-action="record_start">Record motion</button></div>
@@ -44,21 +44,21 @@
       </div>
       <div id="race-timing" class="race-panel" data-race-panel="timing" hidden>
         <p id="launch-status" class="status">Connect speed data to use the launch timer.</p>
-        <div class="race-timers"><article><h2>0–100 km/h</h2><p id="time-100" class="reading">--</p><span>seconds · estimate</span><small id="quality-100">Waiting for a run</small></article><article><h2>0–60 mph</h2><p id="time-60" class="reading">--</p><span>seconds · estimate</span><small id="quality-60">96.56 km/h target</small></article><article><h2 id="distance-title">400 m</h2><p id="time-distance" class="reading">--</p><span>seconds · estimate</span><small id="quality-distance">Speed-integrated distance</small></article></div>
-        <div class="race-timers race-progress"><article><h2>Elapsed</h2><div class="progress-reading"><p id="launch-elapsed" class="reading">--</p><span>seconds</span></div></article><article><h2>Distance</h2><div class="progress-reading"><p id="launch-distance" class="reading">--</p><span>metres · estimate</span></div></article><article><h2>Peak G</h2><div class="progress-reading"><p id="launch-peak" class="reading">--</p><span>horizontal G</span></div></article></div>
+        <div class="race-timers"><article><h2>0–100 km/h</h2><p id="time-100" data-reading-metric="time100" class="reading">--</p><span>seconds · estimate</span><small id="quality-100">Waiting for a run</small></article><article><h2>0–60 mph</h2><p id="time-60" data-reading-metric="time60" class="reading">--</p><span>seconds · estimate</span><small id="quality-60">96.56 km/h target</small></article><article><h2 id="distance-title">400 m</h2><p id="time-distance" data-reading-metric="timeDistance" class="reading">--</p><span>seconds · estimate</span><small id="quality-distance">Speed-integrated distance</small></article></div>
+        <div class="race-timers race-progress"><article><h2>Elapsed</h2><div class="progress-reading"><p id="launch-elapsed" data-reading-metric="launchElapsed" class="reading">--</p><span>seconds</span></div></article><article><h2>Distance</h2><div class="progress-reading"><p id="launch-distance" data-reading-metric="launchDistance" class="reading">--</p><span>metres · estimate</span></div></article><article><h2>Peak G</h2><div class="progress-reading"><p id="launch-peak" data-reading-metric="launchPeak" class="reading">--</p><span>horizontal G</span></div></article></div>
         <div class="actions"><button id="launch-arm" data-race-action="race_arm">Arm at standstill</button><button id="launch-cancel" data-race-action="race_cancel">Cancel run</button><button id="open-race-setup">Race setup</button></div>
         <p class="note screen-note">Closed course · two-second standstill · sampling limits apply</p>
       </div>
       <div id="race-laps" class="race-panel" data-race-panel="laps" hidden>
         <p id="lap-status" class="status">Start the timer and mark each lap.</p>
-        <div class="race-timers lap-timers"><article class="lap-main"><h2>Current lap</h2><p id="lap-current" class="reading">--</p><span>minutes : seconds</span></article><article><h2>Last lap</h2><p id="lap-last" class="reading">--</p><span id="lap-count">No completed laps</span></article><article><h2>Best lap</h2><p id="lap-best" class="reading">--</p><span id="lap-distance">Distance unavailable</span></article></div>
+        <div class="race-timers lap-timers"><article class="lap-main"><h2>Current lap</h2><p id="lap-current" data-reading-metric="lapCurrent" class="reading">--</p><span>minutes : seconds</span></article><article><h2>Last lap</h2><p id="lap-last" data-reading-metric="lapLast" class="reading">--</p><span id="lap-count">No completed laps</span></article><article><h2>Best lap</h2><p id="lap-best" data-reading-metric="lapBest" class="reading">--</p><span id="lap-distance">Distance unavailable</span></article></div>
         <div class="actions lap-actions"><button id="lap-start" data-race-action="race_laps_start" data-mode="manual">Start laps</button><button id="lap-mark" data-race-action="race_lap">Mark lap</button><button id="lap-stop" data-race-action="race_laps_stop">Stop laps</button></div>
-        <p class="note screen-note">Manual timing includes reaction / button delay. History in Recordings.</p>
+        <p class="note screen-note">Manual timing includes reaction / button delay. History in Diagnostics → Recordings.</p>
       </div>
     </section>
     <section id="diagnostics" class="screen" hidden aria-label="Fault diagnostics">
       <div id="diagnostic-actions" class="section-head"><div><h2>Engine / emissions</h2><p id="scan-status" class="note">No diagnostic scan yet</p></div><button data-action="scan" id="scan">Read fault codes</button><button id="clear-open">Clear codes…</button></div>
-      <div class="diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" class="reading compact">--</p></article></div>
+      <div class="diagnostic-summary"><article><h2>Check-engine light</h2><p id="mil" data-reading-metric="mil" class="reading compact">--</p></article><article><h2>Reported code count</h2><p id="code-count" data-reading-metric="codeCount" class="reading compact">--</p></article></div>
       <nav class="tabs" aria-label="Diagnostics views"><button data-diagnostic-tab="codes" aria-current="page">Fault codes</button><button data-diagnostic-tab="readiness">Emissions readiness</button><button data-diagnostic-tab="recordings">Recordings</button></nav>
       <div id="diagnostic-codes" class="diagnostic-panel codes"><article><h2>Stored</h2><ul id="codes-stored"><li>Not scanned</li></ul></article><article><h2>Pending</h2><ul id="codes-pending"><li>Not scanned</li></ul></article><article><h2>Permanent</h2><ul id="codes-permanent"><li>Not scanned</li></ul></article></div>
       <div id="diagnostic-readiness" class="diagnostic-panel readiness" hidden></div>
@@ -75,7 +75,7 @@
     <section id="navigation" class="screen" hidden aria-label="Navigation and live vehicle data">
       <p id="projection-note" class="note screen-note">Connect Android Auto, select Maps, then open this view.</p>
       <div class="projection-layout"><div id="projection-viewport" class="projection-viewport" aria-label="Phone projection"><p id="projection-placeholder" class="empty-state">Waiting for phone projection</p></div>
-        <aside class="projection-readings"><article><h2>Speed</h2><p id="projection-speed" class="reading">--</p><span>km/h</span></article><article><h2>Engine</h2><p id="projection-rpm" class="reading">--</p><span>rpm</span></article><article><h2>Acceleration</h2><p id="projection-g" class="reading">--</p><span>horizontal g</span></article></aside></div>
+        <aside class="projection-readings"><article><h2>Speed</h2><p id="projection-speed" data-reading-metric="speedKph" class="reading">--</p><span>km/h</span></article><article><h2>Engine</h2><p id="projection-rpm" data-reading-metric="rpm" class="reading">--</p><span>rpm</span></article><article><h2>Acceleration</h2><p id="projection-g" data-reading-metric="horizontalG" class="reading">--</p><span>horizontal g</span></article></aside></div>
     </section>
     <section id="settings" hidden aria-label="Device settings">
       <nav class="settings-tabs" aria-label="Settings categories">
@@ -109,7 +109,9 @@
               <div class="actions"><button type="submit">Save layout</button><button type="button" id="vehicle-layout-cancel">Discard edits</button></div></form><p id="vehicle-layout-note" class="note">Saved on this board.</p>
             <p class="note">Display choices do not change the signals used for timing, distance, shift lights or logging. G forces uses the Modulino; Performance needs speed, and shift lights need RPM.</p>
           </article>
-          <article><h2>What the car provides</h2><p id="vehicle-capability-status" class="note">No car history yet.</p><div id="vehicle-capabilities" class="capability-list"></div><p class="note">The adapter can move between cars. This list describes its last vehicle; support is checked again on connection. Unobserved does not mean unsupported.</p></article>
+          <article><h2>All screen readings</h2><p class="note">Hold any reading for three seconds to replace it. You can also select its panel here. Changes affect the display only.</p>
+            <form id="readout-layout"><label>Reading panel<select name="slot"></select></label><label>Show<select name="metric"></select></label><button type="submit">Save reading</button><button type="button" id="readout-reset">Restore default</button></form><p id="readout-layout-status" class="note"></p>
+            <h2>What the car provides</h2><p id="vehicle-capability-status" class="note">No car history yet.</p><div id="vehicle-capabilities" class="capability-list"></div><p class="note">The adapter can move between cars. This list describes its last vehicle; support is checked again on connection. Unobserved does not mean unsupported.</p></article>
         </div>
       </div>
       <div id="settings-audio" data-setting-panel="audio" hidden>

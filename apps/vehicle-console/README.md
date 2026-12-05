@@ -31,8 +31,13 @@ Statistics stay in memory and restart with the app; G summaries require
 calibration and restart when calibration or mounting changes.
 
 **Settings → Readings** configures Vehicle and Race Monitor independently.
-Hold any Vehicle or Race Monitor instrument for **three seconds** to open its
-replacement picker. Race Monitor has one main value and up to three bars.
+Hold any numeric reading for **three seconds** to open its replacement picker,
+including G forces, performance, laps, Diagnostics and Navigation. A progress
+line shows the hold; **Original** restores the underlying reading. The picker
+includes all built-in readings, including timers and lap values. Settings →
+Readings → **All screen readings** offers the same per-panel choices.
+Selections persist independently of the automatic/custom instrument layouts.
+Race Monitor has one main value and up to three bars.
 Both layouts support automatic capability selection or custom order;
 display choices do not change timing, shift or logging inputs.
 

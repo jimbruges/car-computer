@@ -14,6 +14,7 @@ from .race import RaceMonitor, validate_config
 from .trip import Trip
 from .feedback import saved_feedback, validate_feedback
 from .vehicle import layout, validate_layout
+from .readings import snapshot as reading_snapshot, update_override
 from .vehicle_recording import VehicleRecorder
 
 
@@ -66,6 +67,7 @@ class Console:
                     "appearance": {"theme": self.settings.get("theme") if self.settings.get("theme") in THEMES else DEFAULT_THEME,
                                    "saved": self.settings.get("theme") in THEMES},
                     "feedback": saved_feedback(self.settings),
+                    "readings": reading_snapshot(self.settings),
                     "race": self.race.snapshot(self.signals.snapshot(), motion, self.gps),
                     "trip": self.trip.snapshot(),
                     'vehicle': layout(self.settings, self.signals.snapshot(), self.obd_profile,
@@ -105,6 +107,9 @@ class Console:
                     raise ValueError('Invalid trip reset request')
                 self.trip.reset()
                 return {'ok': True, 'trip_id': self.trip.id}
+            elif name == 'reading_slot':
+                update_override(self.settings,payload)
+                self._save_settings()
             elif name in ('vehicle_layout', 'race_layout'):
                 target, maximum = ('race_instruments', 4) if name == 'race_layout' else ('vehicle', 6)
                 self.settings[target] = validate_layout(payload, maximum)

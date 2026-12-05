@@ -155,13 +155,25 @@ python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --check-ui --check-r
 You can also open the app through App Lab’s WebUI on port 7000. On the physical
 screen, native recovery/exit controls remain available if the backend fails.
 
+For an optional hardware-input regression check, close the console and stop
+its launcher, then test a bounded contact through the configured Goodix input,
+Wayland and WebKit. It opens/cancels pickers without changing saved readings;
+keep hands off the screen during the check. Omit `--touch-check-slot` to check
+every currently present numeric panel (about two minutes).
+
+```sh
+systemctl --user stop unoq-vehicle-launcher
+python3 ~/unoq-car-computer/scripts/open-vehicle-console.py --check-native-touch-holds --touch-check-slot vehicle-0 --check-return
+systemctl --user start unoq-vehicle-launcher
+```
+
 ## 6. Set up devices and appearance
 
 | Settings category | Action |
 | --- | --- |
 | OBD adapter | Power the ELM327 in the car with ignition on; search, pair and select. PIN `1234` or `0000` is common. |
 | Audio output | Select Lineout for speakers, Headphones for aux, or pair/connect an A2DP receiver. |
-| Readings | Choose Vehicle (up to six instruments) or Race Monitor (main reading plus three bars); Automatic uses available signals, Custom saves your order. |
+| Readings | Choose base Vehicle/Race layouts with Automatic/Custom, or use All screen readings to replace any numeric panel and restore its default. |
 | Modulino | Once firmware is installed, choose mounting axes, save and calibrate at rest. |
 | Appearance | Choose Renault LCD/Night, Arduino, Rally, Ice or the classic amber themes. |
 
@@ -171,9 +183,10 @@ needs another car test. Start exportable logs with **Vehicle → Record vehicle*
 and tap a diagnostic code for its offline description. Code clearing is a
 separate confirmed operation while parked with engine off and ignition on.
 [Device setup](vehicle-console.md#device-settings) explains status and retries.
-Settings opens from the header beside Theme. Hold a Vehicle or Race Monitor
-instrument for **three seconds** to change just that reading; full layouts and
-Automatic mode are in **Settings → Readings**. **Settings → Race setup** holds
+Settings opens from the header beside Theme. Hold any numeric panel for **three
+seconds** to change its reading; the progress line fills before the picker opens.
+**Original** restores its underlying reading. All-screen choices, full layouts
+and Automatic mode are in **Settings → Readings**. **Settings → Race setup** holds
 shift RPM and distance targets; [the timing guide](race-monitor.md) explains its sources.
 
 ## 7. Optional: add Modulino Movement
