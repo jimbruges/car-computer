@@ -392,3 +392,44 @@ paused state survived a telemetry restart; reconnect restored its enabled
 state. That test's first reconnect raced host-socket recovery (503); retry after
 readiness succeeded. No real device was forgotten, and the car remains out of
 range. Listening confirmation for Android Auto and car A2DP is pending.
+
+## Background recording, phone guidance and startup paint · December 5, 2026
+
+A real stationary Movement calibration and recording were exercised on the
+connected UNO Q. Native Return to LIVI closed the window; the same session
+`416498cd83454145b54f3ef870eef0a4` grew from 96 to 1,020 samples while closed,
+then to 1,339 after reopening. The App Lab container PID/start time were
+unchanged. The test session was stopped and retained. The car was absent;
+vehicle logging independence was checked with a backend worker test that
+records observations and advances trip statistics without any browser or
+snapshot requests. Normal motion/vehicle limits remain applicable.
+
+LIVI 10.6.0 at the pinned commit publishes an Android Auto navigation state,
+including written turn instructions/distances/ETA and optional raster maneuver
+images. The live board’s IPC schema was checked without saving/printing its
+secret-bearing welcome. The host now forwards only a bounded navigation
+allowlist over its existing App Lab socket. The final app reports LIVI available,
+no selected phone session and navigation enabled. The Pixel was unavailable
+for a live route test; phone delivery, updating distances while the console is
+open, and navigation-app coverage remain unverified. No moving-map video or
+GPS coordinates are claimed.
+
+The full board suite ran 144 tests: 143 passed and the optional Cloud SDK test
+was skipped. Six new tests cover route/session endings, text/image bounds,
+credential exclusion, cache expiry, settings persistence, host loss and
+background vehicle recording. Actual WebKit checks passed 129 checks across
+all eight themes, including long navigation layout fixtures, large touch
+controls, no main-screen scrolling, disabled directions and offline clearing.
+Fixtures stayed in the browser and were not stored as vehicle or route data.
+
+The native web view’s loading background was set before its first page load.
+A capture of the actual GTK window at that stage was 1280×800 with every RGB
+channel zero throughout. Normal page loading and native Return to LIVI then
+completed successfully. This checks the native paint, not a video recording
+of the physical screen. The user’s earlier white flash has not yet been
+separately retested by them.
+
+The Python-only App Lab update preserved existing logs/settings and the MCU
+sketch. Subsequent layout fixes changed only assets and the native launcher;
+they did not restart the recording backend. Both portable App Lab packages
+were rebuilt. JavaScriptCore syntax and whitespace checks passed.

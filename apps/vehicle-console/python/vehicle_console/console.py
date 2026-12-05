@@ -40,6 +40,7 @@ class Console:
         self.errors = {"host": "Waiting for vehicle service", "motion": "Waiting for MCU motion sketch"}
         self.diagnostics = {"status": "idle", "report": None}
         self.livi = {"available": False, "dark": True}
+        self.livi_observed = 0.
         self.device_settings = {"available": False}
         self.obd_identity = None
         self.stop_event = threading.Event()
@@ -50,12 +51,17 @@ class Console:
             self.recorder.tick()
             self.vehicle_recorder.tick()
             motion = self.motion.snapshot()
+            livi = copy.deepcopy(self.livi)
+            if time.monotonic() - self.livi_observed > 3:
+                livi['available'] = False
+                livi['navigation'] = {'active': False, 'status': 'unavailable'}
+            livi['navigation_enabled'] = self.settings.get('navigation_enabled', True) is not False
             self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
             if self.recorder.active and not motion["fresh"]:
                 self.recorder.stop("sensor-lost")
             return {"schema": 1, "time": time.time(), "signals": self.signals.snapshot(),
                     "motion": motion, "diagnostics": copy.deepcopy(self.diagnostics),
-                    "livi": self.livi.copy(), "sources": self.errors.copy(),
+                    "livi": livi, "sources": self.errors.copy(),
                     "settings": copy.deepcopy(self.device_settings),
                     "appearance": {"theme": self.settings.get("theme") if self.settings.get("theme") in THEMES else DEFAULT_THEME,
                                    "saved": self.settings.get("theme") in THEMES},
@@ -143,6 +149,12 @@ class Console:
                 self.settings["theme"] = validate_theme(payload)
                 self._save_settings()
                 return {"theme": self.settings["theme"]}
+            elif name == 'navigation_display':
+                if set(payload) != {'enabled'} or type(payload['enabled']) is not bool:
+                    raise ValueError('Choose whether to show navigation')
+                self.settings['navigation_enabled'] = payload['enabled']
+                self._save_settings()
+                return {'enabled': payload['enabled']}
             elif name == "calibrate":
                 if self.race.launch_status in ('armed','running'):
                     raise ValueError('Stop the launch timer before calibrating')
@@ -218,9 +230,13 @@ class Console:
                 try:
                     livi = self.host.request("livi_status")
                     if self.stop_event.is_set(): return
-                    with self.lock: self.livi = livi
+                    with self.lock:
+                        self.livi = livi
+                        self.livi_observed = time.monotonic()
                 except (OSError, ValueError, KeyError, TypeError):
-                    with self.lock: self.livi["available"] = False
+                    with self.lock:
+                        self.livi['available'] = False
+                        self.livi['navigation'] = {'active': False, 'status': 'unavailable'}
                 next_livi = time.monotonic()+1
             self.stop_event.wait(.1 if performance else 1)
 

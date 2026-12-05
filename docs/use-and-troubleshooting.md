@@ -132,6 +132,9 @@ wpctl status
 | Only System default / Dummy Output | Check `/proc/asound/cards`; use board `sudo python3 scripts/recover-audio.py` if no soundcard registered. |
 | OBD dashboard has no readings | Power the adapter in the car, turn ignition on, pair/select it in Console Settings → OBD adapter and inspect connection status. |
 | Console endpoint unavailable | Use native Return to LIVI; check the App Lab backend/user-service logs. |
+| No phone directions in Console | Start an Android Auto route and enable Settings → Appearance → Phone navigation. Fields depend on the phone app; a full map/GPS feed is not provided. |
+| Motion recording stopped while in LIVI | Window closure does not stop it. Check the two-minute / 15,000-sample limit and sensor/calibration freshness. App Lab restart also ends active sessions. |
+| White flash when opening Console | Update `scripts/open-vehicle-console.py`; its native loading background is now black. |
 | Cannot change a mounting axis | Use the in-page touch picker, then Save mounting; stop recording first. |
 | Cloud stays offline | Verify the board itself has DNS and an internet route; phone projection alone is insufficient. |
 | Scrolling feels jerky | Keep the original 30 fps baseline. The tested 60 fps and lower main resolution did not improve it. |

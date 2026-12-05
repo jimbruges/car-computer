@@ -15,6 +15,7 @@ from livi_ipc import open_page
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
+parser.add_argument('--snapshot-loading', type=Path, help='capture the native window before its first page load, then exit')
 parser.add_argument('--reading-picker', action='store_true', help='show the first Vehicle/Race instrument replacement popup in a snapshot')
 parser.add_argument("--page", choices=("vehicle", "race", "diagnostics", "recordings", "settings"), default="vehicle")
 parser.add_argument('--race-tab', choices=('monitor','motion','timing','laps'), default='monitor')
@@ -79,13 +80,17 @@ def return_to_livi(*_):
     threading.Thread(target=leave, daemon=True).start()
 manager.connect("script-message-received::vehicleWindow", return_to_livi)
 view = WebKit2.WebView.new_with_user_content_manager(manager)
+loading_background = Gdk.RGBA()
+loading_background.parse('#000000')
+# WebKit defaults to opaque white before the document's CSS has arrived.
+view.set_background_color(loading_background)
 stack = Gtk.Stack()
 stack.set_name("vehicle-console-shell")
 stack.add_named(view, "console")
 recovery = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
 recovery.set_name("vehicle-recovery")
 css = Gtk.CssProvider()
-css.load_from_data(b"#vehicle-console-shell {background-color:#130b05;} #vehicle-recovery {color:#ffb047;} #vehicle-recovery button {color:#ffb047; background-image:none; background-color:#211306; border:1px solid #794918; border-radius:0; padding:12px;}")
+css.load_from_data(b"#vehicle-console-shell {background-color:#000000;} #vehicle-recovery {color:#ffb047;} #vehicle-recovery button {color:#ffb047; background-image:none; background-color:#211306; border:1px solid #794918; border-radius:0; padding:12px;}")
 Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 recovery.set_halign(Gtk.Align.CENTER)
 recovery.set_valign(Gtk.Align.CENTER)
@@ -430,6 +435,7 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
           const liveData=state.data;
           // Browser-only stress state; never send fixture values to the backend.
           const fixture=JSON.parse(JSON.stringify(liveData));
+          fixture.livi={available:true,dark:true,navigation_enabled:true,navigation:{active:true,status:'active',source:'androidauto',instruction:'At the roundabout take the third exit toward the motorway',road:'A very long road name to verify that navigation text fits above the instruments',distance:'999.9 km',eta:'23:59',remaining:'1,065 km'}};
           fixture.vehicle.fields=['speedKph','rpm','coolantC','batteryV','fuelPct','throttlePct'];
           fixture.vehicle.connected=true;
           fixture.race_instruments.fields=['speedKph','rpm','throttlePct','coolantC'];
@@ -446,6 +452,12 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
           fixture.race.laps={active:true,mode:'manual',elapsed_s:7199.9,distance_m:999999,distance_complete:true,completed:[{seconds:7199.9}]};
           fixture.race.results=Array.from({length:20},()=>({kind:'launch',status:'invalid',reason:'Speed source changed, jumped or missed samples; run invalid.'}));
           render(fixture);
+          checks.navigationStrip=!document.getElementById('navigation-strip').hidden&&document.getElementById('connection').hidden&&document.getElementById('navigation-distance').textContent==='999.9 km';
+          renderNavigation({...fixture,livi:{...fixture.livi,navigation_enabled:false}});
+          checks.navigationDisabled=document.getElementById('navigation-strip').hidden;
+          renderNavigation({...fixture,livi:{...fixture.livi,available:false}});
+          checks.navigationDisconnected=document.getElementById('navigation-strip').hidden&&document.getElementById('navigation-instruction').textContent==='';
+          renderNavigation(fixture);
           const standardRaceFields=fixture.race_instruments.fields.slice();
           fixture.race_instruments.fields=['iatC','batteryV','fuelPct','ambientC'];
           fixture.signals.iatC={value:65,source:'bluetooth-obd',fresh:true,age_ms:0};
@@ -465,7 +477,7 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
               const main=document.querySelector('main');
               const visible=[...main.querySelectorAll('*')].filter(el=>el.getClientRects().length>0);
               const bounds=main.getBoundingClientRect();
-              const fitting=main.scrollHeight<=main.clientHeight+1 && main.scrollWidth<=main.clientWidth+1 && visible.every(el=>{const r=el.getBoundingClientRect();const panel=el.closest('article');const p=panel?.getBoundingClientRect();return r.bottom<=bounds.bottom+1&&r.right<=bounds.right+1&&el.scrollWidth<=el.clientWidth+1&&(!p||el===panel||r.top>=p.top+8&&r.bottom<=p.bottom-8);});
+              const fitting=main.scrollHeight<=main.clientHeight+1 && main.scrollWidth<=main.clientWidth+1 && visible.every(el=>{const r=el.getBoundingClientRect();const panel=el.closest('article');const p=panel?.getBoundingClientRect();return r.bottom<=bounds.bottom+1&&r.right<=bounds.right+1&&(el.closest('#navigation-strip')||el.scrollWidth<=el.clientWidth+1)&&(!p||el===panel||r.top>=p.top+8&&r.bottom<=p.bottom-8);});
               if(!fitting){checks[`overflow_${theme.id}_${state.page}_${raceTab}`]=visible.filter(el=>{const r=el.getBoundingClientRect(),panel=el.closest('article'),p=panel?.getBoundingClientRect();return r.bottom>bounds.bottom+1||r.right>bounds.right+1||el.scrollWidth>el.clientWidth+1||p&&el!==panel&&(r.top<p.top+8||r.bottom>p.bottom-8);}).map(el=>el.id||el.className||el.tagName).join(',');}
               return fitting;
             }
@@ -504,6 +516,8 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
           checks.gTripPeak=document.querySelector('[data-g-peak="left"]').textContent==='Peak 3.99';
           const originalToken=state.token;
           offline();
+          renderNavigation(state.data);
+          checks.navigationOffline=document.getElementById('navigation-strip').hidden&&document.getElementById('navigation-toggle').disabled;
           checks.offlineTrip=document.getElementById('trip-reset').disabled&&document.getElementById('trip-confirm').disabled&&[...document.querySelectorAll('.trip-fill')].every(fill=>parseFloat(fill.style.width)===0)&&document.querySelector('[data-trip-summary="speedKph"]').textContent==='AVG 350 / MAX 350'&&!document.querySelector('[data-trip-graph="speedKph"] .trip-average').hidden;
           state.token=originalToken;
           fixture.signals.coolantC.value=-30;fixture.trip.vehicle.coolantC={average:-20,max:-10,min:-40,samples:100};render(fixture);
@@ -553,9 +567,20 @@ if args.snapshot or args.check_ui or args.check_reading_edit or args.check_retur
         view.evaluate_javascript(position,-1,None,None,None,positioned,None)
         return False
     GLib.timeout_add_seconds(5, ready)
-view.load_uri("http://127.0.0.1:7000")
+if not args.snapshot_loading:
+    view.load_uri("http://127.0.0.1:7000")
 window.add(stack)
 window.show_all()
+if args.snapshot_loading:
+    def capture_loading():
+        import cairo
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, window.get_allocated_width(), window.get_allocated_height())
+        window.draw(cairo.Context(surface))
+        surface.write_to_png(str(args.snapshot_loading))
+        print('Captured native window before first page load', flush=True)
+        window.destroy()
+        return False
+    GLib.timeout_add(250, capture_loading)
 Gtk.main()
 if (args.check_return or args.check_recovery) and not returned_to_livi:
     result_code = 1

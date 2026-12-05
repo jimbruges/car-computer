@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark light"><title>UNO Q · Vehicle Console</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="vehicle.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="app.js"></script>
+  <script defer src="themes.js"></script><script defer src="sounds.js"></script><script defer src="trip.js"></script><script defer src="vehicle.js"></script><script defer src="views.js"></script><script defer src="race.js"></script><script defer src="navigation.js"></script><script defer src="app.js"></script>
 </head>
 <body data-page="vehicle">
   <header>
@@ -13,6 +13,9 @@
   </header>
   <main>
     <p id="connection" class="status connection-status" role="status">Connecting to vehicle service…</p>
+    <div id="navigation-strip" class="navigation-strip" role="status" aria-label="Phone navigation" hidden>
+      <img id="navigation-image" alt="" hidden><strong id="navigation-distance"></strong><div class="navigation-turn"><strong id="navigation-instruction"></strong><span id="navigation-road"></span></div><span id="navigation-arrival"></span>
+    </div>
     <section id="vehicle" class="screen" aria-label="Vehicle readings">
       <div class="section-head vehicle-head"><div><h2 id="vehicle-layout-status">Vehicle instruments</h2><p id="vehicle-data-status" class="note">Waiting for car capabilities…</p></div><button id="vehicle-record" data-action="vehicle_record_start">Record vehicle</button></div>
       <div id="vehicle-cards" class="metrics vehicle-metrics"><p class="empty-state">Connect the car to discover its readings.</p></div>
@@ -139,6 +142,7 @@
         <div id="theme-options" class="theme-grid"></div>
         <p id="theme-save-status" class="note" role="status"></p>
         <p class="note">R.S. Monitor uses orange pixel lettering and bars on black. Renault LCD / Night use matrix headings and segmented numbers. Themes apply to Vehicle Console; LIVI and phone projection keep their own appearance.</p>
+        <article class="navigation-settings"><h2>Phone navigation</h2><button id="navigation-toggle" type="button" aria-pressed="true">Directions: on</button><p id="navigation-status" class="note" role="status">Waiting for LIVI</p><p class="note">Show the next turn, distance and arrival information above the instruments when the phone supplies them. This is route guidance, not a full map or a GPS location source.</p></article>
         <article class="feedback-settings"><h2>Button sounds</h2><p class="note">Choose a sound to hear a preview. Plays through this device’s audio output.</p>
           <div id="button-sounds" class="sound-options" role="group" aria-label="Button sound"></div>
           <label class="volume-control">Button volume <output id="sound-volume-value">25%</output><input id="sound-volume" type="range" min="0" max="100" step="5" value="25"></label>

@@ -262,6 +262,14 @@ a different offset and should not be substituted.
 5. Export from Recordings. Up to 20 sessions are retained. The native window
    saves to `~/Downloads/VehicleConsole/`; App Lab’s browser uses its downloads.
 
+**Return to LIVI** closes the native window, not the App Lab backend. Motion
+and vehicle recordings, trip statistics and active race timers continue while
+LIVI is visible, and reopening shows the same session. Motion recording still
+has its two-minute / 15,000-sample limit and stops if sensor freshness or
+calibration is lost; it is intended for short captures. Vehicle logging can run
+for four hours / 100,000 rows. Stopping App Lab, restarting its backend or
+powering off the board ends active recordings/timers; saved sessions remain.
+
 Mounting persists. Calibration is repeated after an app/MCU restart or changing
 mounting; stop recording before changing either. The sketch’s nominal rate is
 104 Hz, with ±4 g acceleration and ±2000°/s gyro ranges. Bench delivery was
@@ -344,6 +352,10 @@ window. Repeated updates cannot create more windows; leaving the page cancels
 a delayed launch. Saved camera state at startup is returned to projection so
 it can be selected again.
 
+The native web view paints black before the first page loads, avoiding WebKit’s
+default white flash. Backend failures show a native recovery view with a Return
+to LIVI button that works independently of the web app.
+
 This reuses the stock camera destination while the launcher runs. The dashboard
 retains its stock destination, and `autoSwitchOnReverse` is preserved. A camera
 ID is kept if present; otherwise configuration uses an available ID or a local
@@ -361,6 +373,39 @@ The backend/MCU keep running. Reconfigure with `--autostart` to enable the entry
 again. To keep the backend stopped too, disable both user services. Service
 commands and data paths are in [maintenance](maintenance.md).
 
+### Phone navigation inside Vehicle Console
+
+Start a route in Android Auto, then open Vehicle Console from LIVI’s camera
+icon. When the phone supplies route guidance, a strip above the instruments
+shows the next instruction, road, distance and ETA/remaining journey information.
+It also shows the phone’s maneuver image when available. It appears on all
+main pages and follows the console theme. **Settings → Appearance → Phone
+navigation → Directions: on/off** saves whether to show it.
+While directions are visible, they use the small footer status area’s space
+so the instrument panels and touch controls retain their height.
+
+The host reads a small allowlist from the existing LIVI IPC status request;
+the App Lab app receives no phone credentials, LIVI configuration or device
+list. The strip follows LIVI’s selected projection session, clears when that
+session or route ends, and disappears on a host/backend outage. Repeated IPC
+snapshots provide current core state, not a guarantee that the phone has sent
+a new instruction each second. Fields omitted by a navigation app stay absent.
+
+This is turn-by-turn guidance, not a full moving map, screen capture or GPS
+coordinate feed. LIVI’s pinned Android Auto discovery advertises a navigation
+image channel, and its core publishes instruction/distance/ETA fields even when
+the main screen is LIVI/camera. Its configuration IPC has no map-video subscription.
+CarPlay route guidance uses the same state boundary if authentication is
+provided; this board’s CarPlay remains disabled under the no-extra-hardware constraint.
+
+The interface was checked against LIVI commit
+`60e2d6572e775d81e6529cbef2a08e85c17b4ce3`, particularly
+`native/crates/livi-aa-stack/src/discovery.rs`,
+`native/crates/livi-core/src/projection/aa.rs`,
+`native/crates/livi-core/src/projection/sessions.rs` and
+`native/crates/livi-core-proto/src/message.rs`. Live phone-route behavior still
+needs testing with the Pixel; layout fixtures are not evidence of phone delivery.
+
 ## Source boundaries and future CAN
 
 ```mermaid
@@ -368,6 +413,7 @@ flowchart LR
     ELM[Bluetooth ELM327] --> Host[Single OBD owner and device settings]
     Host <-->|Private Unix socket| App[App Lab Python]
     Host --> LIVI[LIVI telemetry]
+    LIVI -->|Read-only route guidance| Host
     Movement[Modulino Movement] --> MCU[Arduino sketch]
     CAN[Future CAN node] -.-> MCU
     MCU <-->|RouterBridge| App

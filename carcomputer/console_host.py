@@ -12,6 +12,7 @@ import secrets
 from .diagnostics import scan, clear
 from .dtc import describe
 from .state import atomic_json
+from .projection_navigation import navigation
 
 
 class ConsoleHost:
@@ -168,8 +169,10 @@ class ConsoleHost:
         with ipc.connect("UNO Q independent console") as (connection, welcome):
             if operation != "livi_status":
                 ipc.open_page(operation)
-            config = welcome.get("state", {}).get("config", {})
-            return {"available": True, "dark": config.get("darkMode", True)}
+            state = welcome.get('state', {})
+            config = state.get("config", {})
+            return {"available": True, "dark": config.get("darkMode", True),
+                    'navigation': navigation(state)}
 
     def start(self, path):
         path = Path(path).expanduser()

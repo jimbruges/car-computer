@@ -1,5 +1,13 @@
 # Vehicle Console · Arduino App Lab
 
+Recordings and trip/race processing continue when the native window returns
+to LIVI. Reopen to resume viewing the same session; normal recording limits
+and sensor freshness still apply. Stopping/restarting App Lab ends active sessions.
+
+Optional phone directions appear above the instruments through LIVI’s existing
+read-only navigation IPC. Configure them in Settings → Appearance. Turn-by-turn
+guidance is supported by the pinned source; a real phone-route test is pending.
+
 Automatic/custom vehicle readings, saved OBD diagnostics with an offline code
 reference and confirmed code clearing, OBD/CAN CSV logs, Modulino Movement recording,
 Bluetooth/audio setup and eight local themes alongside unmodified LIVI.

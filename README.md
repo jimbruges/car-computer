@@ -92,6 +92,16 @@ In Android Auto, use its return-to-car control to reach LIVI, then tap LIVI’s
 selects projection. The launcher checks the real app endpoint; a backend outage
 shows native recovery controls with an exit button.
 
+Recordings, trip statistics and race timers keep running after returning to
+LIVI. Reopening shows the same session. Motion captures stop after two minutes /
+15,000 samples; vehicle logs after four hours / 100,000 rows. Backend restarts
+end active sessions and keep saved logs.
+
+Phone route guidance can appear above the instruments: next turn, distance,
+road and ETA when supplied by Android Auto. Toggle it in **Settings → Appearance →
+Phone navigation**. This uses LIVI’s existing IPC without a fork; it is not a
+full map or phone GPS feed. A live Pixel route test is still pending.
+
 | Console page | Purpose |
 | --- | --- |
 | Vehicle | Fresh, vehicle-supported OBD values with trip averages and peaks/minima. |
