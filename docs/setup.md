@@ -100,6 +100,18 @@ continues receiving OBD data independently.
 For an existing board, [apply the audio update](use-and-troubleshooting.md#audio-glitches-and-humdrum-findings)
 after deploying the new source. It uses board sudo only.
 
+Bluetooth setup also enables BlueZ's phone-player export and synchronizes
+LIVI's receiver-facing playback status with the active Android Auto phone.
+The Sony's physical play/pause controls use LIVI's player; exported track
+information is available on a separate player and factory-display support
+still needs testing. The native Console uses a private
+D-Bus session so its button sounds do not compete for the radio's media
+controls. Existing boards can apply
+`bash ~/unoq-car-computer/scripts/configure-bluetooth-media.sh --restart`
+as `arduino`, then reopen the Console. See
+[RadioSat media controls](use-and-troubleshooting.md#radiosat-music-controls-and-track-information)
+for the car acceptance checks and receiver-display limitations.
+
 The tested board was updated separately to Arduino kernel `7.0.14-arduino1+`.
 Display, touch, soundcard and WebUI passed a counted trial boot, with the
 previous kernel/device trees retained. This is optional and is not performed

@@ -132,7 +132,11 @@ class TripTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             console = Console(directory)
             try:
-                console.motion.calibration = {'offset_g': [0, 0, 1]}
+                calibration = {'offset_g': [0, 0, 1], 'axes':[1,2,3], 'calibrated_at':100,
+                               'method':'stationary-offset', 'sample_count':200}
+                console.motion.calibration = calibration
+                console.snapshot()
+                saved_settings = console.config_path.read_text()
                 console.action('race_laps_start', {'mode': 'manual'})
                 identifier = console.trip.id
                 with self.assertRaises(ValueError):
@@ -140,9 +144,9 @@ class TripTests(unittest.TestCase):
                 self.assertEqual(console.trip.id, identifier)
                 console.action('trip_reset')
                 self.assertNotEqual(console.trip.id, identifier)
-                self.assertEqual(console.motion.calibration, {'offset_g': [0, 0, 1]})
+                self.assertEqual(console.motion.calibration, calibration)
                 self.assertTrue(console.snapshot()['race']['laps']['active'])
-                self.assertFalse((Path(directory)/'settings.json').exists())
+                self.assertEqual(console.config_path.read_text(), saved_settings)
             finally:
                 console.close()
 

@@ -42,6 +42,58 @@ def describe(path, props):
             "path": path}
 
 
+def projection_reconnect_targets(state, devices, wired_addresses=()):
+    """Preserve LIVI paging policy while excluding known nonphone hardware.
+
+    The pinned core pages named devices without a projection protocol and
+    drops their link when no projection session follows. That
+    incorrectly includes an app-owned ELM327 or stereo when it appears there.
+    None means no intervention is needed or the policy cannot be validated.
+    """
+    if not isinstance(state, dict):
+        return None
+    hardware = {d['address'].upper() for d in devices if isinstance(d, dict) and
+                isinstance(d.get('address'), str) and not d.get('phone') and
+                (d.get('serial') or d.get('audio'))}
+    listed = state.get('devices')
+    config = state.get('config') or {}
+    if not isinstance(listed, list) or not isinstance(config, dict) or any(type(config.get(k)) is not bool for k in
+            ('autoConn', 'wirelessAaEnabled', 'wirelessCpEnabled')):
+        return None
+    # A recognized projection protocol takes precedence over incomplete BlueZ
+    # class/icon information, including a phone exposing an audio sink.
+    hardware -= {d['id'].upper() for d in listed if isinstance(d, dict) and
+                 isinstance(d.get('id'), str) and d.get('protocol') in ('androidauto', 'carplay', 'airplay')}
+    if not any(isinstance(d, dict) and isinstance(d.get('id'), str) and
+               d['id'].upper() in hardware for d in listed):
+        return None
+    wired = {mac.upper() for mac in wired_addresses}
+    targets = []
+    if not config['autoConn']:
+        return targets
+    for device in listed:
+        if not isinstance(device, dict):
+            continue
+        try:
+            mac = address(device.get('id'))
+        except ValueError:
+            continue  # Wi-Fi/USB identities are not Bluetooth paging targets.
+        protocol = device.get('protocol')
+        if mac in hardware or mac in wired or device.get('session') is not None or device.get('status') == 'active':
+            continue
+        if protocol == 'androidauto' and config['wirelessAaEnabled']:
+            wake = '0000111f-0000-1000-8000-00805f9b34fb'
+        elif protocol == 'carplay' and config['wirelessCpEnabled']:
+            wake = '00000000-deca-fade-deca-deafdecacafe'
+        elif protocol is None and device.get('name') and (config['wirelessAaEnabled'] or config['wirelessCpEnabled']):
+            wake = None
+        else:
+            continue
+        if not any(target[0] == mac for target in targets):
+            targets.append([mac, wake])
+    return targets
+
+
 class Bluetooth:
     def __init__(self, prompt):
         from gi.repository import Gio, GLib
@@ -209,7 +261,10 @@ class Bluetooth:
                 self.call("/org/bluez", "org.bluez.AgentManager1", "UnregisterAgent", "(o)", (AGENT_PATH,))
 
     def connect_audio(self, device, stop=None):
-        for attempt in range(2):
+        # RadioSat exposes Serial Port alongside A2DP/AVRCP. An extra serial
+        # service does not make an audio receiver an OBD adapter.
+        receiver = device.get('audio') and not device.get('phone')
+        for attempt in range(3 if receiver else 2):
             if stop is not None and stop.is_set():
                 raise ValueError('Audio connection cancelled')
             try:
@@ -219,11 +274,18 @@ class Bluetooth:
                 text = str(error)
                 if 'AlreadyConnected' in text:
                     return
-                if attempt or not any(x in text for x in ('InProgress', 'busy', 'NotAvailable')):
+                recoverable = any(x in text for x in ('InProgress', 'busy', 'NotAvailable', 'TimedOut', 'Timeout', 'timed out'))
+                if not recoverable or attempt == (2 if receiver else 1):
                     raise
-                # Reset only this requested media profile, never the phone or OBD.
+                # A receiver can retain AVRCP or reconnect as an audio source
+                # after its playback transport fails. If a profile reset did
+                # not recover it, reset that receiver's link before retrying.
+                # Pairings and every other device remain untouched.
                 try:
-                    self.call(device['path'], 'org.bluez.Device1', 'DisconnectProfile', '(s)', (A2DP_SINK,))
+                    if attempt == 1:
+                        self.call(device['path'], 'org.bluez.Device1', 'Disconnect', timeout=10000)
+                    else:
+                        self.call(device['path'], 'org.bluez.Device1', 'DisconnectProfile', '(s)', (A2DP_SINK,))
                 except Exception:
                     pass
                 if stop is not None:

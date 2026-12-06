@@ -24,7 +24,7 @@ def validate_axes(axes):
 
 
 class Motion:
-    def __init__(self, axes=None):
+    def __init__(self, axes=None, calibration=None):
         self.axes = validate_axes(axes or [1, 2, 3])
         self.boot = None
         self.sequence = None
@@ -33,13 +33,27 @@ class Motion:
         self.last = None
         self.history = deque(maxlen=2500)
         self.trace = deque(maxlen=300)
-        self.calibration = None
+        self.calibration = self.saved_calibration(calibration)
         self.calibrating = False
         self.calibration_error = None
         self.gaps = 0
         self.dropped = 0
         self.available = False
         self.invalid_batches = 0
+
+    def saved_calibration(self, calibration):
+        """An offset belongs to the fixed mounting, not an MCU boot counter."""
+        if not isinstance(calibration, dict):
+            return None
+        offset = calibration.get('offset_g')
+        if (calibration.get('method') != 'stationary-offset' or calibration.get('axes') != self.axes or
+                not isinstance(offset, list) or len(offset) != 3 or not all(finite(x) for x in offset) or
+                not .75 <= math.sqrt(sum(x*x for x in offset)) <= 1.25 or
+                not finite(calibration.get('calibrated_at')) or calibration['calibrated_at'] <= 0 or
+                type(calibration.get('sample_count')) is not int or calibration['sample_count'] < 80):
+            return None
+        return {key: calibration[key][:] if isinstance(calibration[key], list) else calibration[key]
+                for key in ('offset_g', 'axes', 'calibrated_at', 'method', 'sample_count')}
 
     def set_axes(self, axes):
         self.axes = validate_axes(axes)
@@ -97,7 +111,7 @@ class Motion:
         if self.boot != batch["boot"]:
             self.boot, self.sequence, self.observed = batch["boot"], None, None
             self.clock = None
-            self.last, self.calibration = None, None
+            self.last = None
             self.history.clear()
             self.trace.clear()
             self.calibrating = False

@@ -1035,3 +1035,277 @@ those tests passed with Python 3.11. All pending Python files parsed and
 `git diff --check` passed. The USB/Wi-Fi comparison is summarized in
 [projection options](projection-options.md#usb-versus-wi-fi-observed-performance-6-december-2026),
 including the different measurement stages and the retained 30 fps baseline.
+
+## RadioSat Bluetooth audio versus Sony bench test (6 December 2026)
+
+The user reports unreliable/choppy music through the Renault Wind's
+My_Radiosat, while a connected Sony CMT-X5CDB sounds acceptable. Live
+inspection found Sony selected in LIVI and running **aptX**, S24LE/48 kHz,
+with a 1024-frame PipeWire graph quantum. The current board runs
+PipeWire 1.4.2, WirePlumber 0.5.8 and kernel `7.0.14-arduino1+`; the data
+threads retained FF priorities 88/83. AA was connected and the controller
+was in host mode. A fresh core state read identified the active AA device's
+`lastTransport=usb`; the capture now records that active-device transport
+without its phone ID. USB host role alone is not used as transport evidence.
+My_Radiosat remained paired/trusted but disconnected/out of range.
+Its cached service UUIDs include A2DP and hands-free; they do not reveal its
+negotiated codec. No car codec or radio firmware version was established.
+
+A short normal aptX `pw-top` sample reported zero errors. The inspected
+LIVI music-buffer reports retained roughly 981–1024 ms of queued PCM, no
+rebuffers/underruns and a historical maximum arrival gap of 711.9 ms. The
+gap is cumulative; these counters do not prove uninterrupted radio playback.
+
+The Sony was switched temporarily to the available `a2dp-sink-sbc` profile.
+Standard SBC negotiated S16LE/48 kHz and produced **25 running graph samples
+with zero errors**, using the same 1024-frame quantum. The original aptX
+profile, volume, mute states and stream routing were restored; nine subsequent
+running aptX samples also had zero errors. No listening assessment was made
+while the user was away. This weakens a general SBC/board scheduling-failure
+explanation but cannot exclude a RadioSat-specific codec/transport problem,
+different RF conditions or additional Bluetooth connections in the car.
+
+Added the read-only `scripts/bluetooth-audio-diagnostics.py` capture for an
+actual car comparison. Eleven parser/privacy/counter/trigger tests passed
+locally and on the UNO Q.
+It samples only playback metadata and fixed counters; it does not record
+audio or raw Bluetooth/journal payloads. No persistent codec or system-wide
+Bluetooth setting was changed for this investigation.
+
+The live diagnostic captured 30 Sony playback snapshots over 29.1 seconds.
+Both the aptX sink and active LIVI stream had 30 running `pw-top` samples
+with zero added/cumulative errors. The captured Bluetooth, PipeWire and
+kernel event categories were zero, with no PAN network interface observed.
+LIVI's music counters advanced from 13,224 to 13,929 packets and from 564.22
+to 594.30 seconds of received PCM, retaining zero underruns/rebuffers. Its
+cumulative maximum arrival gap was 730.0 ms; the first/last queued reserve
+was 298.7/341.3 ms. The earlier 981–1024 ms queue values were from a different
+sample window. These are host-side counters, not an acoustic recording or
+proof of gap-free receiver playback.
+
+Installed and enabled a one-time **user** capture service for My_Radiosat.
+It waits for selected, unmuted AA playback for two checks five seconds apart,
+then records 30 seconds to the private board state directory. Its unit
+condition preserves an existing report and prevents another automatic run;
+it survives board reboot without requiring the Mac. The service was verified
+and observed running while waiting for the absent radio. It does not connect
+devices or change codec/volume/routing. No automatic compatibility tweak has
+been applied to the untested RadioSat.
+The new wait-for-receiver option also triggered successfully against the Sony
+and saved five playback snapshots with zero added graph errors. Final checks
+confirmed Sony still selected with aptX, 40% volume and unmuted playback;
+the RadioSat service was enabled/running and its car report did not yet exist.
+
+The primary configuration reference and exact installed SBC/BlueZ codec
+sources were inspected:
+
+```text
+https://pipewire.pages.freedesktop.org/wireplumber/daemon/configuration/bluetooth.html
+https://github.com/PipeWire/pipewire/blob/1.4.2/spa/plugins/bluez5/a2dp-codec-sbc.c
+https://github.com/PipeWire/pipewire/blob/1.4.2/spa/plugins/bluez5/bluez5-dbus.c
+```
+
+The configuration reference explicitly notes that SBC-XQ/hardware-volume
+support varies by receiver. This is a reason to inspect the actual RadioSat
+negotiation before applying a compatibility change, not proof of its cause.
+
+## 6 December 2026 — RadioSat media controls and metadata
+
+The user confirmed the UNO Q was selected as an **audio device** on the
+RadioSat. Its cached A2DP Audio Sink and AVRCP remote-control services support
+using the music-player path; changing it to a telephone is not required for
+the implemented music output. Its precise Bluetooth/AVRCP versions, metadata
+display support, part number and firmware remain unidentified.
+
+On the Sony bench setup, BlueZ exposed the Pixel's remote media player with
+title, artist, album, position and playback commands. The installed
+`mpris-proxy.service` ran without `--export`. Inspection of BlueZ 5.82's
+`mpris-proxy.c` established that its default name-owner handler excludes the
+remote players it creates. The supported `--export` option registers them
+back with BlueZ for receiver-side AVRCP commands and metadata.
+
+The native Console's WebAudio sounds also created a stopped MPRIS player.
+BlueZ 5.82's `avrcp.c` assigns the first registered player to a newly connected
+receiver. Added the user-service export drop-in and a private D-Bus session
+for the native Console, preventing its sounds from competing for car media
+commands. Wayland, PipeWire and the app's Unix/HTTP interfaces retain their
+existing runtime directory. The base installer includes both changes.
+The stock exporter still publishes all connected phone players; this
+acceptance trial is for the current single-phone setup.
+
+The update was deployed to the UNO Q and the media proxy was enabled and
+running with `--export`. After restarting, the flushed prior proxy journal
+confirmed discovery of the phone player with **zero player-registration
+failures**. One disconnected-reply error occurred as the old browser window
+closed during the first update. A live session-bus check found title/artist
+and next/previous capabilities. Calling the phone's MPRIS **Pause** changed
+its BlueZ status to paused; **Play** changed it to playing. Original playback
+was restored. This exercises proxy-to-phone forwarding. A direct call to the
+proxy's receiver-facing system-bus object was rejected by D-Bus policy for
+the unprivileged test client; no receiver-originated command was simulated.
+
+Eighteen launcher tests passed on the UNO Q; two feedback tests and shell/
+Python syntax checks passed locally. The focused `renault-lcd` native UI
+check passed every reported check, including Navigation, settings and Return
+to LIVI, exiting successfully. The full multi-theme stress run was cancelled
+after prolonged renderer CPU use; it is not reported as passing. No renderer
+from that cancelled run remained afterward.
+
+A separate temporary native probe rendered a soft button sound, found the
+browser's MPRIS player on the private bus, and confirmed it was absent from
+the host bus, which contained only the phone player. It returned to LIVI and
+exited successfully. The probe disabled the user-gesture requirement only in
+its temporary window and warmed the WebAudio context before its checked
+preview: the first cold preview had been dropped by the existing 200 ms
+timing guard. No production sound setting or application preference was
+changed. This is a rendering/isolation check, not a listening assessment.
+
+Actual steering-column play/pause/next/previous and title/artist on the
+RadioSat's factory display remain pending in-car tests. Standard metadata is
+available through the additional BlueZ export player. The subsequent physical
+Sony test below established that Sony controls LIVI's earlier player, whose
+metadata is empty; export alone does not select that additional player.
+No proprietary Renault display or CAN protocol has been implemented. No claim
+is made that this change fixes the RadioSat's reported choppiness.
+
+Primary sources inspected:
+
+```text
+https://github.com/bluez/bluez/blob/5.82/tools/mpris-proxy.c
+https://github.com/bluez/bluez/blob/5.82/doc/org.bluez.Media.rst
+https://github.com/bluez/bluez/blob/5.82/profiles/audio/avrcp.c
+https://github.com/WebKit/WebKit/blob/webkitgtk-2.48.3/Source/WebCore/platform/audio/glib/MediaSessionManagerGLib.cpp
+```
+
+## 6 December 2026 — Sony resume and LIVI playback-status synchronization
+
+The user confirmed Sony pause/next/previous worked, but pressing its button to
+resume left music paused. LIVI logged repeated `remote input Pause`. At the
+same time the Pixel's BlueZ MediaPlayer1 status was paused while LIVI's native
+receiver-facing player still advertised Playing. The phone's exported MPRIS
+player could resume playback when called directly, but that earlier proxy
+check did not exercise the player selected by the physical receiver.
+
+Inspection of the exact LIVI source pinned by this repository established:
+
+- `start_media_player` initializes the helper player to Playing and registers
+  it before the phone export. Its metadata getter returns an empty map.
+- The helper accepts `playback-status playing|paused|stopped` through
+  `/tmp/livi-shared.sock`, updating its MPRIS property and emitting its change.
+- The pinned core has no caller of that status command. Its remote Play and
+  Pause events already map to the corresponding Android Auto media commands.
+
+After confirming the Pixel was paused, sending only the supported
+`playback-status paused` command caused LIVI to advertise Paused. The next
+physical Sony press produced `remote input Play`, and the user confirmed
+**Music resumes**. This isolates stale receiver-facing status as the resume
+fault on this bench setup.
+
+Added `scripts/bluetooth-playback-status.py` and a persistent user service,
+installed by `configure-bluetooth-media.sh` and the base installer. It selects
+only the single active Android Auto phone from LIVI's device/session state,
+and reads that session's now-playing status. A first version used only
+BlueZ MediaPlayer1.Status, and the user's repeated physical Sony test still
+failed to resume. Live AA media-action tests showed AA playing toggling
+true/false correctly while the Pixel's Bluetooth status stayed playing;
+Bluetooth-only Pause calls also left that status unchanged. The final
+service therefore uses known AA playback status first, with the connected
+phone's addressed BlueZ player only as a fallback when AA status is absent.
+BlueZ signals cannot override known AA state. A quarter-second poll refreshes
+AA status and selection and retries after backend/helper restarts; fallback
+BlueZ status signals update the helper immediately. A lost selected
+source is cleared to stopped; old-phone signals cannot update the helper.
+The service sends fixed status commands only and leaves media commands,
+pairings, audio routing, codecs and volume to the existing components.
+
+Eighteen tests passed on the UNO Q, covering active-phone selection, known AA
+status overriding stale AVRCP status, missing AA status with BlueZ fallback,
+addressed players, another connected phone, disconnect
+and signal isolation, retry after failed disconnect publication, Unix IPC
+acknowledgment/rejection, duplicate suppression and helper socket replacement.
+The service was installed, enabled and observed running without retry errors.
+A live read selected the Pixel's active AA session with transport USB.
+Supported AA Play/Pause actions verified both phone state and helper log
+transitions. The first one-second polling check observed Playing in 0.95 s
+and Paused in 1.05 s; polling was reduced to a quarter second to leave room
+between repeated receiver button presses. A subsequent check observed Playing
+in 0.28 s and Paused in 0.55 s, restoring the initial paused state afterward.
+The board's clock was behind local
+time, so the early live entries carry
+5 December timestamps despite this local 6 December validation date.
+
+The Sony remained selected on aptX at 40% volume, unmuted. The RadioSat capture
+service remained enabled and waiting. Both Bluetooth suites passed on the
+board: 29 tests in total. A 35.9-second steady-state sample measured the status
+service at approximately 1.0% of one CPU core; this measures the synchronizer
+process only, not the core's IPC overhead or projection frame rate.
+Repeated physical pause/resume after
+automatic service deployment is the final bench acceptance check. In-car
+RadioSat controls, displayed track metadata and audio choppiness remain
+unverified; the status synchronizer does not add metadata to LIVI's player.
+
+Pinned primary sources inspected:
+
+```text
+https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/native/crates/livi-helper-stack/src/bt.rs
+https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/native/crates/livi-helper/src/bluez.rs
+https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/native/crates/livi-helper-stack/src/shared_sock.rs
+https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/native/crates/livi-core/src/projection.rs
+```
+
+## 6 December 2026 — Sony timeout and receiver reconnect recovery
+
+The user reported a Sony Bluetooth timeout followed by failed reconnects.
+BlueZ still reported the Sony paired, trusted and connected, but PipeWire
+offered only its audio-gateway profile and exposed a Sony input stream.
+There was no Sony playback sink. Earlier WirePlumber logs recorded a playback
+transport failure; later BlueZ reconnect attempts failed with
+`br-connection-busy` / Device or resource busy. The precise cause of the
+initial transport failure was not established.
+
+Disconnecting only the Sony device link, then connecting its remote A2DP Sink
+profile through the target-scoped agent recovered the aptX playback sink.
+The pairing remained intact. The prior saved output suffix no longer matched
+the new playback sink; selecting the live sink restored the LIVI route.
+
+Updated the app connection recovery to make at most three profile attempts
+for a media receiver: the existing media-profile reset first, then a reset of
+only that receiver's link if busy/unavailable/timeout errors persist. Phone
+and serial-adapter links are excluded from the full-link fallback. Unreachable
+receivers are not reset/repeatedly retried, and no pairing is removed.
+
+The first live route-selection action also produced an error after applying
+the correct saved output. LIVI can replace its streams during that update,
+invalidating the stream list used to move existing app audio. The app now
+rechecks a failed stream move: a vanished stream or one already at the target
+is accepted, while a still-live, unmoved stream remains an error.
+
+Thirty-two device-settings tests passed locally and on the board, including
+new coverage for bounded stale-receiver recovery, timeout recovery, exclusion
+of phones/serial devices, unreachable devices, and replaced/already-routed
+versus live-unmoved audio streams. The settings backend was restarted to load
+the fix; LIVI and the active phone session were retained.
+
+Two controlled Sony device-link disconnects were followed by the actual
+Vehicle Console `device_pair` / Connect & use action. Both completed and
+selected a live Sony playback output, in 4.07 s and 3.27 s respectively.
+Final routing retained Sony aptX at 40% volume, unmuted. A listening assessment
+and repeated physical resume test are separate from these reconnect checks.
+
+A 15-snapshot read-only capture after reconnection found the Sony output and
+active LIVI stream running in all 15 samples, with zero PipeWire errors and
+zero counted Bluetooth/PipeWire/kernel transport or controller errors. This
+short observation confirms the restored host-side path, not long-term timeout
+behavior or audible receiver playback.
+
+The subsequent physical Sony test still reported an approximately ten-second
+pause delay and failed button resume. After the board reboot, a later trace
+did record native LIVI Pause followed by Play, with advertised status changing
+in 0.97 s and 0.33 s respectively. A supported AA command comparison likewise
+changed AA state in approximately one second; the reported native PCM queue
+was approximately 0.27–0.81 s during that comparison. These later observations
+do not reproduce or resolve the earlier audible delay/resume failure. No
+additional control-routing or buffer change was deployed from this trace.
+The user left for an in-car test with USB AA playing and the persistent
+RadioSat capture service verified enabled/running; its car report was still
+absent. Sony physical button resume remains an open issue.

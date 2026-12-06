@@ -59,8 +59,38 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(motion.ingest(batch([[1,20,0.,0.,1.,0.,0.,0.]]),now=1.1),[])
         motion.calibration={"offset_g":[0,0,1]}
         motion.ingest(batch([[0,10,0.,0.,1.,0.,0.,0.]],boot=2),now=2)
-        self.assertIsNone(motion.calibration)
+        self.assertEqual(motion.calibration, {"offset_g":[0,0,1]})
         self.assertEqual(motion.sequence,0)
+
+    def test_saved_calibration_survives_console_and_mcu_restart_but_axes_clear_it(self):
+        calibration = {'offset_g':[1.,0.,0.], 'axes':[1,2,3], 'calibrated_at':100,
+                       'method':'stationary-offset', 'sample_count':200}
+        with tempfile.TemporaryDirectory() as directory:
+            console = Console(directory)
+            console.motion.calibration = calibration
+            console.snapshot()
+            console.close()
+            restored = Console(directory)
+            try:
+                for boot in (1, 2):
+                    restored.motion.ingest(batch([[0,0,1.2,.1,0.,0.,0.,0.]],boot=boot),now=10)
+                    values = restored.motion.snapshot(10)['relative_g']
+                    self.assertAlmostEqual(values[0], .2)
+                    self.assertAlmostEqual(values[1], .1)
+                    self.assertEqual(values[2], 0)
+                restored.action('axes',{'axes':[2,-1,3]})
+                self.assertNotIn('motion_calibration',json.loads(restored.config_path.read_text()))
+                self.assertIsNone(restored.motion.snapshot(10)['relative_g'])
+            finally:
+                restored.close()
+
+    def test_invalid_or_differently_mounted_saved_calibration_is_ignored(self):
+        valid = {'offset_g':[0.,0.,1.], 'axes':[1,2,3], 'calibrated_at':100,
+                 'method':'stationary-offset', 'sample_count':200}
+        for bad in (None, {}, {**valid,'offset_g':[0,0,float('nan')]},
+                    {**valid,'offset_g':[0,0,0]}, {**valid,'axes':[2,1,3]},
+                    {**valid,'sample_count':1}, {**valid,'calibrated_at':False}):
+            self.assertIsNone(Motion(calibration=bad).calibration)
 
     def test_malformed_stale_or_nonfinite_batches_do_not_mutate_state(self):
         motion=Motion()

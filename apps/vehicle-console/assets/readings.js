@@ -195,8 +195,8 @@ function readoutValue(item,data){
   let value=null,unit=item.unit;
   if(item.kind==='signal')value=data.signals?.[item.id]?.fresh?data.signals[item.id].value:null;
   else if(item.kind==='motion'){
-    const g=motion?.relative_g||motion?.mapped_raw_g;
-    if(motion?.fresh&&g){value=item.axis===null?(motion.calibration?Math.hypot(g[0],g[1]):null):g[item.axis];if(!motion.calibration)unit='g · raw';}
+    const g=motion?.relative_g;
+    if(motion?.fresh&&g)value=item.axis===null?Math.hypot(g[0],g[1]):g[item.axis];
   }else if(item.kind==='gyro')value=motion?.fresh?motion.gyro_dps?.[item.axis]:null;
   else if(item.kind==='launch-target'){value=run?.times?.[item.target]?.seconds;if(run?.status==='invalid')unit='s · invalid run';}
   else if(item.kind==='launch-elapsed')value=launch.elapsed_s;

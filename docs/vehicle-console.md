@@ -33,8 +33,9 @@ supports the same three-second picker and Original restore. Unsupported
 values stay out of automatic pages; explicitly chosen values may remain blank.
 
 Missing readings stay blank; loss of a source never creates simulated values.
-Before calibration, G forces displays live raw readings explicitly labelled as
-including gravity. A failed calibration leaves that raw view available.
+Before calibration, G forces stays blank and asks for calibration at rest.
+It never displays raw gravity as vehicle acceleration. Stationary calibration
+is saved across app and MCU restarts; moving the sensor requires recalibration.
 [Race Monitor](race-monitor.md) explains timers and sampling limits. There are no phone-GPS controls.
 The app’s native window checks `/api/state` before opening and while running.
 If the backend fails, a native recovery view provides **Return to LIVI** without
@@ -150,7 +151,7 @@ it still handle automatic selection, order and removal of base instruments.
 *Actual app capture. Availability comes from the saved car history; disconnected
 readings remain blank.*
 
-The capability list distinguishes **Not supported**, **Not observed**,
+The capability list distinguishes **Not supported**, **Not observed**, **Advertised · awaiting reading**,
 **No valid response**, previously observed and live readings. The older host
 logged successful values but not ECU support masks; those logs are migrated
 as observation evidence only. New connections persist the advertised masks
@@ -161,7 +162,8 @@ the old evidence. Vehicles with identical masks cannot be distinguished.
 The Twingo II RS 133 expansion decodes 97 standard PIDs into 142 vehicle values,
 including load, manifold pressure, ignition advance, fuel trims, oxygen/lambda
 readings and pedal/throttle variants. ECU responses determine the additional
-supported set. **Available** narrows the hold picker; **All readings** retains
+supported set. Advertised support without a successful reading does not qualify
+for the automatic layout or as an available instrument. **Available** narrows the hold picker; **All readings** retains
 unobserved options and **Original** stays reachable in either view. **Export
 OBD capabilities** downloads advertised masks and bounded recent raw replies.
 [Candidate sensors, capture steps and Renault-specific limits](twingo-rs-obd.md).
@@ -170,11 +172,10 @@ The retained December 4 car log contains speed, RPM, coolant, intake air and
 throttle. Fuel level, ECU voltage and ambient temperature have no successful
 observations in it. Absence in that older log does not prove an unsupported PID.
 Only these five confirmed readings populate the automatic layout until a new
-ECU support check or CAN source supplies further evidence.
-The bridge currently decodes eight Mode 01 metrics: speed, RPM, coolant, intake
-and ambient temperature, throttle, fuel level and ECU voltage. The saved full
-support mask can contain further PIDs; they need decoders before becoming
-instruments. Future decoded CAN can also supply gear.
+successful ECU response or CAN source supplies further evidence. The later
+saved mask contains 19 data PIDs and 27 populated readings. It does not
+advertise ECU voltage (0142); an adapter supply-voltage measurement would be a
+different reading. Future decoded CAN can also supply gear.
 
 ### Audio output
 
@@ -187,6 +188,14 @@ Successful media connection is verified by a real PipeWire output, then selected
 for LIVI and the app. **Use output** also selects another live output manually.
 A receiver must offer **A2DP media playback**; hands-free-only
 receivers are insufficient.
+
+The RadioSat's **audio device / music player** selection is correct for this
+route. LIVI forwards receiver playback commands to Android Auto, and the
+status service keeps its advertised playing/paused state current. The Sony
+resume test passed after correcting that state. Exported phone track
+information is on a separate player; steering-column controls and the
+factory radio display still need a RadioSat test. See
+[music controls and track information](use-and-troubleshooting.md#radiosat-music-controls-and-track-information).
 
 | Output | Route |
 | --- | --- |
@@ -344,7 +353,10 @@ zero speed and RPM normally confirm readiness. This Twingo ECU held exactly
 206/244 RPM with atmospheric MAP and 100% load when the engine was off. For
 that narrow pattern, the dialog requires a physical engine-off confirmation;
 the ELM owner checks unchanged RPM, zero speed, pressure and load three times
-over five seconds. Other nonzero/stale/missing readings block the request.
+over five seconds. Opening the dialog queues fresh owner-thread speed/RPM
+queries, plus MAP/load for the held-RPM pattern, ahead of background polling.
+Stale background samples therefore do not block preparation. Missing or
+inconsistent fresh replies and other nonzero RPM readings still block clearing.
 The raw RPM is preserved. Review the effects and confirm within 30 seconds. The single ELM owner rechecks both readings before sending the command,
 saves the pre-clear report and rescans afterwards. Confirmation is one-use and
 expires on disconnect; an ambiguous acknowledgement never becomes success or

@@ -1,0 +1,15 @@
+[Unit]
+Description=One-time RadioSat Bluetooth playback metadata capture
+After=pipewire.service pipewire-pulse.service wireplumber.service
+ConditionPathExists=!%h/.local/state/unoq-car-computer/bluetooth-audio/radiosat-audio.json
+
+[Service]
+Type=simple
+UMask=0077
+ExecStartPre=/usr/bin/mkdir -p %h/.local/state/unoq-car-computer/bluetooth-audio
+ExecStart=/usr/bin/python3 %h/unoq-car-computer/scripts/bluetooth-audio-diagnostics.py --wait-for-receiver My_Radiosat --seconds 30 --output %h/.local/state/unoq-car-computer/bluetooth-audio/radiosat-audio.json
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

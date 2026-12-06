@@ -140,7 +140,7 @@
             <form id="settings-axes"><label>Forward<select name="forward"></select></label><label>Left<select name="left"></select></label><label>Up<select name="up"></select></label><button type="submit">Save mounting</button></form>
             <div class="actions"><button data-action="calibrate">Calibrate while stationary</button></div><p id="sensor-calibration" class="note"></p>
           </article>
-          <article><h2>Sensor configuration</h2><p class="note">Mounting is saved locally. Calibration takes two seconds at rest and is repeated after an app or MCU restart. Stop recording before changing mounting or calibration.</p>
+          <article><h2>Sensor configuration</h2><p class="note">Mounting and stationary calibration are saved locally across restarts. Recalibrate at rest if the sensor is moved. Changing axes clears calibration. Stop recording before changing mounting or calibration.</p>
             <p class="note">The current sketch uses the module’s 104 Hz nominal rate, ±4 g acceleration and ±2000°/s gyro ranges. Live delivery rate is shown on the left.</p>
             <h2>Future MCU CAN</h2><p class="note">A decoded CAN signal source can use the same RouterBridge boundary. Its driver and vehicle signal map are added independently; CAN hardware is not configured yet.</p>
           </article>

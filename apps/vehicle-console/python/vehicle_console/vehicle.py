@@ -33,13 +33,15 @@ def layout(settings, signals, profile, connected, seen, target='vehicle'):
         can = signal.get('fresh') and signal.get('source') == 'mcu-can'
         supported = capability.get('supported')
         observed = bool(capability.get('last_seen'))
-        responding = supported is True and capability.get('status') != 'no-valid-response'
-        available = can or (supported is not False and (observed or responding)) or field in seen
+        live = signal.get('fresh') is True
+        available = can or live or field in seen or (observed and supported is not False and
+                    (not connected or capability.get('status') != 'no-valid-response'))
         status = ('Live CAN' if can else 'Live OBD' if signal.get('fresh') else
                   'Not supported' if supported is False else
                   'No valid response' if connected and capability.get('status') == 'no-valid-response' else
-                  'Waiting for reading' if connected and supported else
-                  'Seen in car log' if observed else 'Not observed')
+                  'Seen in car log · waiting for reading' if observed and connected else
+                  'Seen in car log' if observed else
+                  'Advertised · awaiting reading' if supported else 'Not observed')
         items.append({'id': field, 'label': LABELS[field], 'unit': UNITS[field],
                       'available': bool(available), 'supported': supported, 'observed': observed,
                       'group': FIELD_METADATA[field]['group'],

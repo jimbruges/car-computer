@@ -70,6 +70,7 @@ def main():
                     console.pending = False
                     console.pending_engine_off = False
                     console.clear_confirmation = None
+                    console.preparation_error = None
                     console.latest = None
                 retry_at, selection_revision = 0, revision
                 retry_delay = 10
@@ -100,7 +101,7 @@ def main():
             if elm:
                 try:
                     for pid in schedule.plan(elm.pids, performance):
-                        if not running or console.devices.selection()[2] != revision:
+                        if not running or console.devices.selection()[2] != revision or console.diagnostic_pending():
                             break
                         readings = elm.read_many(pid)
                         state.raw_reading(pid, elm.last_reply, readings)
@@ -128,6 +129,10 @@ def main():
             snapshot["obd_address"] = console.devices.snapshot()['obd']['address']
             snapshot['obd_profile'] = capabilities.snapshot()
             console.publish(snapshot)
+            # Diagnostic requests interrupt background rotation and run through
+            # this owner before file/network work can delay their fresh checks.
+            if console.devices.selection()[2] == revision:
+                console.perform_scan(elm)
             state.save(snapshot)
             try:
                 push(config["livi_url"], projection_telemetry(snapshot["telemetry"]))
@@ -135,14 +140,11 @@ def main():
                 if time.monotonic() - last_error_log >= 60:
                     logging.warning("LIVI telemetry unavailable: %s", error)
                     last_error_log = time.monotonic()
-            # The polling thread owns all ELM operations; never race a second socket.
-            if console.devices.selection()[2] == revision:
-                console.perform_scan(elm)
             if args.once:
                 break
             extended = elm is not None and len(elm.pids) > 8
             deadline = time.monotonic() + (min(.1, config['poll_seconds']) if performance or extended else config['poll_seconds'])
-            while running and time.monotonic() < deadline:
+            while running and time.monotonic() < deadline and not console.diagnostic_pending():
                 time.sleep(min(0.2, max(0, deadline - time.monotonic())))
     finally:
         console.close()

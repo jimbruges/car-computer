@@ -250,6 +250,80 @@ run `sudo systemctl disable unoq-audio-recovery.service` on the board.
 
 For car Bluetooth audio, pair/trust the car, connect its A2DP audio sink, and select that output in LIVI or PipeWire. The UNO Q is the A2DP **source**, and the car is the **sink**. Android Auto also needs the phone-facing HFP role. Keep LIVI's own Bluetooth role management: its helper handles the phone connection while PipeWire handles playback. Simultaneous phone HFP, car A2DP and OBD RFCOMM must be tested on the shared adapter. Car microphone/call routing and latency are unverified. If the car only supports phone calls rather than A2DP media, this output path is unavailable.
 
+### RadioSat music controls and track information
+
+Connect the UNO Q as the radio's **audio device / music player**. That is the
+appropriate connection for music; a telephone connection is not a prerequisite
+for this media path. The saved My_Radiosat services include A2DP Audio Sink and
+AVRCP remote control, alongside hands-free. These UUIDs establish the services,
+but not their versions, negotiated codec or ability to display track text.
+The exact radio part number and firmware have not been identified.
+
+LIVI already registers a receiver-facing player and forwards its playback
+commands to Android Auto. On the Sony, pause/next/previous worked, but resume
+repeatedly sent Pause: the phone was paused while LIVI still advertised
+Playing. Correcting LIVI's status to Paused made the Sony send Play, and the
+user confirmed music resumed.
+
+The installer now enables `unoq-bluetooth-playback-status.service`. It reads
+the active Android Auto session's playback status and updates LIVI through
+its supported helper command, checking every quarter second. The Pixel's
+Bluetooth player can remain Playing while AA is paused, so BlueZ status is
+used only when AA has no known playing/paused state. In that fallback, status
+signals update LIVI immediately. It uses only the selected phone, clears its
+status on disconnect, and starts at boot.
+Keep the phone-to-UNO Q Bluetooth media-control connection enabled while
+Android Auto carries audio/video over USB.
+
+BlueZ's `mpris-proxy --export` also publishes the phone's title, artist, album
+and playback controls as an additional receiver-facing player. It does not
+replace LIVI's earlier player, which the Sony currently controls. LIVI's
+native player has empty track metadata in the pinned release. Exported
+metadata being available does not establish that a receiver selects that
+player or shows track text on the factory display.
+
+Vehicle Console runs on a private D-Bus session, retaining the same Wayland,
+PipeWire and app sockets. Its WebAudio button sounds otherwise create another
+MPRIS player, which an older receiver can choose instead of the phone. Its
+sounds still use the selected audio output; its player is hidden from the
+host's Bluetooth proxy. For this radio trial, keep only one media phone
+connected: the stock proxy exports all connected phone players and does not
+follow LIVI's active-phone selection when several phones are connected.
+
+For an existing board, deploy the updated scripts and systemd files, close the
+native Console, then run as `arduino`:
+
+```sh
+bash ~/unoq-car-computer/scripts/configure-bluetooth-media.sh --restart
+```
+
+Reopen Vehicle Console. On the RadioSat, select its Bluetooth music source and
+try the steering-column track buttons and repeated pause/resume. Actual
+steering controls and factory-display text still need testing in the car;
+metadata requires a receiver that both supports track text and uses the
+exported phone player, or a future change to LIVI's native player. No
+proprietary Renault display protocol is implemented. This playback-status
+fix does not establish the cause of RadioSat audio choppiness.
+
+If a receiver times out and remains Bluetooth-connected without a playback
+output, use **Connect & use** in Vehicle Console. The connection first retries
+its media profile; persistent busy/timeout errors on an audio receiver then
+reset that receiver's link and reconnect its A2DP playback profile. This
+preserves its pairing and does not reset the phone or OBD adapter. The Sony
+was observed reconnecting as an audio source after its playback transport
+failed; resetting only its receiver link recovered aptX output. Output
+selection also tolerates LIVI replacing a stream during the route change,
+so a vanished stream does not produce a false connection failure.
+
+To undo the media additions while preserving audio playback and pairings:
+
+```sh
+systemctl --user disable --now unoq-bluetooth-playback-status.service
+rm ~/.config/systemd/user/mpris-proxy.service.d/10-unoq-export.conf
+systemctl --user daemon-reload
+systemctl --user restart mpris-proxy.service
+```
+
 Useful diagnostics:
 
 ```sh
@@ -258,6 +332,58 @@ bluetoothctl info CAR_MAC
 pactl list short sinks
 wpctl status
 ```
+
+### RadioSat versus the Sony bench receiver
+
+On 6 December 2026 the connected Sony CMT-X5CDB used **aptX at 48 kHz**.
+A temporary standard **SBC at 48 kHz** comparison also produced zero
+PipeWire errors across 25 running samples; aptX was then restored along
+with volume and stream routing. This establishes that the UNO Q can drive
+both codec paths on this receiver. It does not establish RadioSat playback
+quality. My_Radiosat was paired/trusted but out of range, so its currently
+negotiated codec and transport could not be inspected. Its saved services
+include A2DP media and hands-free, while the Sony offers media playback.
+
+On the tested board, `unoq-radio-audio-capture.service` is armed as a user
+service. It survives a reboot and waits for **selected My_Radiosat output
+with live, unmuted AA audio**, confirmed twice five seconds apart. It then
+captures once and saves
+`~/.local/state/unoq-car-computer/bluetooth-audio/radiosat-audio.json`.
+The service stops after that capture and an existing report prevents later
+automatic captures. The Mac does not need to remain connected. The service
+does not connect the radio or change playback. To stop waiting:
+
+```sh
+systemctl --user disable --now unoq-radio-audio-capture.service
+```
+
+Capture the actual car session while it sounds choppy:
+
+```sh
+python3 ~/unoq-car-computer/scripts/bluetooth-audio-diagnostics.py \
+  --seconds 30 --output /tmp/radiosat-audio.json
+```
+
+The command does not change codecs, volume, pairing, services or audio routes.
+It records the selected receiver's codec/sample format and stream activity,
+the active AA device's USB/Wi-Fi transport,
+PipeWire error-counter changes, LIVI music-buffer counters and counts of
+relevant journal events. It omits raw journal messages, audio, Bluetooth
+addresses, phone identifiers and keys. The output file is created with mode
+0600 and an existing report is not overwritten. A report containing no running
+audio samples is not a playback test; journal events cover all connected
+devices and cannot automatically be attributed to the radio.
+
+For a useful comparison, keep the same USB AA session, track and radio volume.
+Select the UNO Q as the RadioSat's Bluetooth **music player**, and temporarily
+disconnect any direct phone-to-radio Bluetooth connection while leaving the
+phone's UNO Q connection intact. Then repeat with Console's OBD adapter
+**Disconnect** control; this pauses OBD without forgetting its pairing or
+erasing readings/history. Separate captures with OBD connected and paused
+can distinguish shared-adapter load from receiver-specific negotiation.
+If the negotiated codec is SBC-XQ, compare the standard SBC profile exposed
+by that radio; check its actual available profiles before changing it.
+The Sony's aptX result alone cannot validate RadioSat's negotiated SBC path.
 
 ## Quick diagnosis
 

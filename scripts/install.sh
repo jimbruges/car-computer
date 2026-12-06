@@ -26,7 +26,7 @@ if (root/'artifacts/livi/COMMIT').read_text().strip() != lock['livi_commit']:
 PY
 sudo -v
 sudo apt-get update
-sudo apt-get install -y python3-venv python3-pip python3-gi curl git xdg-user-dirs \
+sudo apt-get install -y python3-venv python3-pip python3-gi curl git xdg-user-dirs dbus \
   gir1.2-gtk-3.0 gir1.2-webkit2-4.1 pulseaudio-utils \
   pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth alsa-utils \
   gstreamer1.0-tools seatd libseat1 libinput10 libgbm1 libegl1 libgles2 \
@@ -84,6 +84,7 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.5
 done
 systemctl --user daemon-reload
+bash "$ROOT/scripts/configure-bluetooth-media.sh" --restart
 systemctl --user enable --now unoq-car-telemetry.service
 # Cloud remains disabled until a Thing, properties, credentials and internet exist.
 # Scale raw Goodix coordinates before LIVI applies panel rotation.

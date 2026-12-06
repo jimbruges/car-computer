@@ -6,6 +6,7 @@ import logging
 import math
 from pathlib import Path
 import re
+import socket
 import subprocess
 import tempfile
 import threading
@@ -14,7 +15,7 @@ import uuid
 import wave
 import struct
 
-from .bluetooth import Bluetooth, address
+from .bluetooth import Bluetooth, address, projection_reconnect_targets
 from .state import atomic_json
 
 
@@ -75,6 +76,7 @@ class DeviceSettings:
     def __init__(self, config_path, bluetooth_factory=Bluetooth):
         self.path = Path(config_path).expanduser()
         config = json.loads(self.path.read_text())
+        self.audio_attempt_path = Path(config.get('state_dir', self.path.parent)).expanduser() / 'bluetooth-audio/connection-attempts.json'
         self.lock = threading.RLock()
         self.config_lock = threading.Lock()
         self.stop = threading.Event()
@@ -82,6 +84,7 @@ class DeviceSettings:
         self.revision = 0
         self.next_audio_retry = 0
         self.audio_retry_attempted = set()
+        self.hardware_links_protected = False
         self.projection_active = False
         self.last_analog_route = None
         self.speakers_enabled = config.get('speakers_enabled', True) is True
@@ -198,6 +201,8 @@ class DeviceSettings:
                 outputs = [{"id": d["id"], "name": d["name"], "offline": bool(d.get("offline"))}
                            for d in welcome["state"].get("system", {}).get("audioSinks", []) if d["id"] != 'auto_null'][:64]
                 disabled = bool(config.get("disableAudioOutput"))
+                projection_state = welcome['state']
+            self._protect_hardware_links(projection_state)
             live = json.loads(command("pactl", "-f", "json", "list", "sinks"))
             default = command("pactl", "get-default-sink").strip()
             by_id = {s["name"]: s for s in live if s["name"] != 'auto_null'}
@@ -301,7 +306,16 @@ class DeviceSettings:
         for stream in streams:
             props = stream.get('properties') or {}
             if props.get('application.name') == 'livi-video' or props.get('application.process.binary') in ('WebKitWebProcess','open-vehicle-console.py'):
-                command('pactl','move-sink-input',str(stream['index']),sink['name'])
+                try:
+                    command('pactl','move-sink-input',str(stream['index']),sink['name'])
+                except OSError:
+                    # LIVI may replace its stream after the config update.
+                    # A vanished/already-routed stream is successful selection,
+                    # while a live stream that could not move remains an error.
+                    current = json.loads(command('pactl','-f','json','list','sink-inputs'))
+                    existing = next((s for s in current if s['index'] == stream['index']), None)
+                    if existing is not None and existing.get('sink') != sink.get('index'):
+                        raise
         mac = self._sink_address(sink['name'])
         if mac:
             self._pause_audio(mac, False)
@@ -433,6 +447,7 @@ class DeviceSettings:
 
     def _run(self, operation, payload):
         message = "Settings saved"
+        started, error_detail = time.monotonic(), None
         try:
             if operation == "device_scan":
                 self.bluetooth.discover(self.cancelled, self.refresh_bluetooth)
@@ -502,10 +517,87 @@ class DeviceSettings:
             status = "cancelled" if self.cancelled.is_set() else "complete"
         except Exception as error:
             logging.warning('Device operation %s failed: %s', operation, error)
+            error_detail = str(error)[:512]
             status, message = ("cancelled", "Operation cancelled") if self.cancelled.is_set() else ("error", failure(error))
         finally:
             with self.lock:
                 self.state["job"].update(status=status, message=message, prompt=None)
+            if operation == 'device_pair' and payload['purpose'] == 'audio':
+                self._record_audio_attempt(payload['address'], status, error_detail, time.monotonic()-started)
+
+    def _protect_hardware_links(self, projection_state):
+        with self.lock:
+            devices = copy.deepcopy(self.state['bluetooth'].get('devices', []))
+        targets = projection_reconnect_targets(projection_state, devices)
+        if targets is None:
+            return
+        try:
+            if targets:
+                targets = projection_reconnect_targets(projection_state, devices, self._wired_projection_addresses())
+            # This fixed command only changes the helper's transient paging
+            # list. Pairings, the core registry and wireless settings stay saved.
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                connection.settimeout(.5)
+                connection.connect('/tmp/cp-bt.sock')
+                connection.sendall(('reconnect-targets '+json.dumps(targets)+'\n').encode())
+                with connection.makefile('rb') as stream:
+                    reply = stream.readline(1025)
+                if len(reply) > 1024 or not reply.endswith(b'\n'):
+                    raise ValueError('Invalid paging filter acknowledgement')
+                value = json.loads(reply)
+                if not isinstance(value, dict) or value.get('ok') is not True:
+                    raise ValueError('Paging filter was not acknowledged')
+            if not self.hardware_links_protected:
+                logging.info('Protected nonphone Bluetooth links from projection reconnect')
+            self.hardware_links_protected = True
+            return True
+        except (OSError, ValueError):
+            # An absent helper during startup must not mark audio unavailable.
+            self.hardware_links_protected = False
+            return False
+
+    def _wired_projection_addresses(self):
+        # DeviceView omits the core's on_cable flag. Match its saved USB
+        # identities against sysfs before rebuilding paging targets, so a
+        # phone awaiting a USB session is not woken over Bluetooth instead.
+        # These identities are used only here, never published or logged.
+        serials = set()
+        for path in Path('/sys/bus/usb/devices').glob('*/serial'):
+            try:
+                serial = path.read_text().strip()
+            except FileNotFoundError:
+                continue  # Normal accessory-mode re-enumeration.
+            if serial:
+                serials.add(serial.lower().replace('-', ''))
+        if not serials:
+            return set()
+        registry = json.loads((Path.home()/'.config/LIVI/devices.json').read_text())
+        if not isinstance(registry, list):
+            raise ValueError('Cannot verify cabled projection phones')
+        return {d['btMac'].upper() for d in registry if isinstance(d, dict) and
+                isinstance(d.get('btMac'), str) and any(isinstance(d.get(key), str) and
+                d[key].lower().replace('-', '') in serials for key in ('usbSerial', 'usbUdid'))}
+
+    def _record_audio_attempt(self, mac, status, error, elapsed):
+        """Retain failed negotiation too; a playback capture cannot see it."""
+        with self.lock:
+            device = next((d for d in self.state['bluetooth'].get('devices', []) if d['address'] == mac), {})
+            evidence = {key: device.get(key) for key in ('name', 'paired', 'connected', 'trusted',
+                                                       'services_resolved', 'audio', 'serial', 'phone')}
+            selected = self.state['audio'].get('selected')
+        try:
+            try:
+                previous = json.loads(self.audio_attempt_path.read_text()).get('attempts', [])
+                if not isinstance(previous, list):
+                    previous = []
+            except (OSError, ValueError, AttributeError):
+                previous = []
+            event = {'at': time.time(), 'address': mac, 'status': status,
+                     'duration_seconds': round(elapsed, 3), 'error': error,
+                     'device': evidence, 'selected_output': selected}
+            atomic_json(self.audio_attempt_path, {'schema': 1, 'attempts': [*previous[-7:], event]})
+        except (OSError, ValueError):
+            logging.warning('Could not save Bluetooth connection evidence')
 
     def close(self):
         self.stop.set()

@@ -80,7 +80,7 @@ function renderVehicleSettings(data){
   $('vehicle-layout-cancel').disabled=!vehicleDraft||vehicleSaving;
   $('vehicle-layout-note').textContent=vehicleDraft?'Unsaved changes · Save layout to apply':'Layout saved on this board.';
   const offered=catalog.filter(item=>item.supported===true),seen=catalog.filter(item=>item.observed),raw=vehicle.raw_only_pids||[];
-  $('vehicle-capability-status').textContent=(vehicle.support_known?`${offered.length} supported readings · checked ${new Date(vehicle.checked_at*1000).toLocaleString()}`:vehicle.last_seen?`${seen.length} readings observed in car log · support mask not yet recorded`:'Waiting for the first car connection.')+(raw.length?` · ${raw.length} further PIDs saved as raw evidence`:'');
+  $('vehicle-capability-status').textContent=(vehicle.support_known?`${offered.length} readings advertised by ECU · ${seen.length} observed · checked ${new Date(vehicle.checked_at*1000).toLocaleString()}`:seen.length?`${seen.length} readings observed in car log · support mask not yet recorded`:'Waiting for the first car connection.')+(raw.length?` · ${raw.length} further PIDs saved as raw evidence`:'');
   const capabilitiesKey=JSON.stringify(catalog.map(item=>[item.id,item.status]));
   if(capabilitiesKey!==vehicleCapabilitiesKey){
     vehicleCapabilitiesKey=capabilitiesKey;

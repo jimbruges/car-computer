@@ -2,6 +2,7 @@
 """Open the independent App Lab UI over LIVI's Wayland compositor."""
 import os
 import argparse
+import sys
 from pathlib import Path
 import socket
 import stat
@@ -35,6 +36,14 @@ parser.add_argument("--theme", choices=("renaultsport", "renault-lcd", "renault-
 parser.add_argument("--check-download", action="store_true", help="verify the first recorded session downloads as CSV")
 parser.add_argument('--check-obd-export', action='store_true', help='verify native capability JSON download and retained evidence')
 args = parser.parse_args()
+
+# WebAudio button sounds create a stopped MPRIS player. BlueZ initially assigns
+# receivers the first exported player, so keep the Console on its own session bus.
+# Wayland, PipeWire and the app's Unix/HTTP connections still use XDG_RUNTIME_DIR.
+if os.environ.get('UNOQ_CONSOLE_PRIVATE_BUS') != '1':
+    os.execvpe('dbus-run-session',
+              ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]],
+              {**os.environ, 'UNOQ_CONSOLE_PRIVATE_BUS': '1'})
 
 runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
 os.environ["XDG_RUNTIME_DIR"] = str(runtime)

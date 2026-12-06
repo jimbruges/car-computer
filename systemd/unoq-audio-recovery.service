@@ -5,8 +5,11 @@ ConditionPathExists=/sys/firmware/devicetree/base/sound/compatible
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /usr/local/lib/unoq-car-computer/recover-audio.py --wait 60
-TimeoutStartSec=90
+# Retained boots never registered audio during the former 60-second wait;
+# one DSP restart registered it in two seconds. Allow 15 seconds for normal
+# probing and modem/QRTR startup before recovering the missing card.
+ExecStart=/usr/bin/python3 /usr/local/lib/unoq-car-computer/recover-audio.py --wait 15
+TimeoutStartSec=45
 NoNewPrivileges=yes
 
 [Install]

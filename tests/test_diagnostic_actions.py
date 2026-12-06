@@ -27,6 +27,18 @@ class FakeELM:
 
 
 class DiagnosticActionTests(unittest.TestCase):
+    def prepare(self, host, elm=None):
+        if elm is None:
+            elm = FakeELM()
+            values = (host.latest or {}).get('telemetry', {})
+            elm.speed, elm.rpm = values.get('speedKph'), values.get('rpm')
+            elm.pressure, elm.load = values.get('mapKpa',102), values.get('loadPct',100)
+        result = host.handle({'op':'clear_prepare'})
+        if result.get('status') == 'requested':
+            host.perform_scan(elm)
+            result = host.handle({'op':'clear_prepare'})
+        return result
+
     def test_fast_snapshot_keeps_observation_ages_and_excludes_static_payloads(self):
         host=ConsoleHost();self.connected(host)
         host.latest.update(obd_profile={'large':'catalog'},obd_raw={'large':'evidence'},field_observed={'rpm':100})
@@ -46,28 +58,29 @@ class DiagnosticActionTests(unittest.TestCase):
 
     def test_held_rpm_requires_explicit_physical_confirmation_and_stable_owner_queries(self):
         host=ConsoleHost();self.held_connected(host);self.scan(host)
-        preparation=host.handle({'op':'clear_prepare'})
+        preparation=self.prepare(host)
         self.assertTrue(preparation['engine_off_confirmation_required'])
         self.assertEqual(preparation['reported_rpm'],206)
         token=preparation['confirmation']
         with self.assertRaises(ValueError):host.handle({'op':'clear_codes','payload':{'confirmation':token}})
-        token=host.handle({'op':'clear_prepare'})['confirmation']
+        token=self.prepare(host)['confirmation']
         host.handle({'op':'clear_codes','payload':{'confirmation':token,'engine_off':True}})
         elm=FakeELM();elm.rpm=206
         with patch('carcomputer.console_host.time.sleep') as pause, patch('carcomputer.console_host.scan',return_value=report()):host.perform_scan(elm)
         self.assertEqual(elm.clears,1);self.assertEqual(pause.call_count,2)
         self.assertEqual(host.latest['telemetry']['rpm'],206)
 
-    def test_held_rpm_guard_rejects_stale_vacuum_idle_or_changing_cranking_readings(self):
+    def test_held_rpm_guard_rejects_vacuum_idle_or_changing_cranking_readings(self):
         host=ConsoleHost();self.held_connected(host);self.scan(host)
         for rpm,pressure,load in ((700,102,100),(206,40,100),(206,102,40),(0.1,102,100)):
             self.held_connected(host,rpm,pressure,load)
-            with self.assertRaises(ValueError):host.handle({'op':'clear_prepare'})
+            with self.assertRaises(ValueError):self.prepare(host)
         self.held_connected(host)
         host.latest['field_ages']['mapKpa']=16
-        with self.assertRaises(ValueError):host.handle({'op':'clear_prepare'})
+        self.assertTrue(self.prepare(host)['engine_off_confirmation_required'])
+        host.clear_confirmation = None
         self.held_connected(host)
-        token=host.handle({'op':'clear_prepare'})['confirmation']
+        token=self.prepare(host)['confirmation']
         host.handle({'op':'clear_codes','payload':{'confirmation':token,'engine_off':True}})
         elm=FakeELM();elm.rpm=206
         reads=iter([('speedKph',0),('rpm',206),('mapKpa',102),('loadPct',100),('speedKph',0),('rpm',207),('mapKpa',102),('loadPct',100)])
@@ -101,12 +114,12 @@ class DiagnosticActionTests(unittest.TestCase):
             self.assertEqual(restored.diagnostics['report'],saved)
             self.assertEqual(restored.diagnostics['status'],'saved')
             self.connected(restored)
-            with self.assertRaises(ValueError):restored.handle({'op':'clear_prepare'})
+            with self.assertRaises(ValueError):self.prepare(restored)
 
     def test_confirmed_clear_is_queued_rechecked_once_and_rescanned(self):
         with tempfile.TemporaryDirectory() as directory:
             host=ConsoleHost(state_directory=directory);self.connected(host);self.scan(host)
-            elm=FakeELM();token=host.handle({'op':'clear_prepare'})['confirmation']
+            elm=FakeELM();token=self.prepare(host)['confirmation']
             request={'op':'clear_codes','payload':{'confirmation':token}}
             host.handle(request);self.assertEqual(elm.clears,0)
             with self.assertRaises(ValueError):host.handle(request)
@@ -116,23 +129,60 @@ class DiagnosticActionTests(unittest.TestCase):
             self.assertTrue((Path(directory)/'diagnostics-before-clear.json').exists())
             host.perform_scan(elm);self.assertEqual(elm.clears,1)
 
-    def test_missing_moving_running_stale_expired_and_changed_connection_never_clear(self):
+    def test_missing_moving_running_expired_and_changed_connection_never_clear(self):
         host=ConsoleHost();elm=FakeELM()
-        with self.assertRaises(ValueError):host.handle({'op':'clear_prepare'})
+        with self.assertRaises(ValueError):self.prepare(host)
         self.connected(host);self.scan(host)
-        for speed,rpm,age in ((1,0,0),(0,700,0),(0,0,6)):
+        for speed,rpm,age in ((1,0,0),(0,700,0)):
             self.connected(host,speed,rpm,age)
-            with self.assertRaises(ValueError):host.handle({'op':'clear_prepare'})
-        self.connected(host);token=host.handle({'op':'clear_prepare'})['confirmation']
+            with self.assertRaises(ValueError):self.prepare(host)
+        self.connected(host);token=self.prepare(host)['confirmation']
         host.clear_confirmation['expires']=0
         with self.assertRaises(ValueError):host.handle({'op':'clear_codes','payload':{'confirmation':token}})
-        token=host.handle({'op':'clear_prepare'})['confirmation']
+        token=self.prepare(host)['confirmation']
         host.publish({'obd_connected':False})
         with self.assertRaises(ValueError):host.handle({'op':'clear_codes','payload':{'confirmation':token}})
         self.connected(host);self.scan(host)
-        token=host.handle({'op':'clear_prepare'})['confirmation'];host.handle({'op':'clear_codes','payload':{'confirmation':token}})
+        token=self.prepare(host)['confirmation'];host.handle({'op':'clear_codes','payload':{'confirmation':token}})
         elm.rpm=700;host.perform_scan(elm)
         self.assertEqual(elm.clears,0);self.assertEqual(host.diagnostics['status'],'error')
+
+    def test_stale_background_readings_are_refreshed_without_clearing_or_scanning(self):
+        host=ConsoleHost();self.held_connected(host);self.scan(host)
+        host.latest['updated_at']-=30
+        host.latest['field_ages'].update(speedKph=30,rpm=30,mapKpa=60,loadPct=60)
+        elm=FakeELM();elm.rpm=244
+        with patch('carcomputer.console_host.scan') as scan:
+            pending=host.handle({'op':'clear_prepare'})
+            self.assertEqual(pending['status'],'requested')
+            self.assertIsNone(host.clear_confirmation)
+            self.assertEqual(host.handle({'op':'clear_prepare'}),pending)
+            host.perform_scan(elm)
+            ready=host.handle({'op':'clear_prepare'})
+            self.assertEqual(ready['reported_rpm'],244)
+            self.assertTrue(ready['engine_off_confirmation_required'])
+            scan.assert_not_called()
+            self.assertEqual(elm.clears,0)
+
+    def test_fresh_unavailable_moving_and_running_owner_replies_refuse_preparation(self):
+        for speed,rpm in ((None,0),(0,None),(1,0),(0,700)):
+            host=ConsoleHost();self.connected(host);self.scan(host)
+            elm=FakeELM();elm.speed,elm.rpm=speed,rpm
+            with self.assertRaises(ValueError):self.prepare(host,elm)
+            self.assertIsNone(host.clear_confirmation)
+            self.assertEqual(elm.clears,0)
+
+    def test_connection_change_during_owner_preparation_invalidates_result(self):
+        host=ConsoleHost();self.connected(host);self.scan(host)
+        elm=FakeELM()
+        def read(pid):
+            if pid==12:host.publish({'obd_connected':False})
+            return {13:('speedKph',0),12:('rpm',0)}[pid]
+        elm.read=read
+        host.handle({'op':'clear_prepare'});host.perform_scan(elm)
+        self.assertIsNone(host.clear_confirmation)
+        self.assertEqual(host.diagnostics['status'],'error')
+        self.assertEqual(elm.clears,0)
 
     def test_ambiguous_clear_acknowledgement_never_becomes_success(self):
         for reply in ('NO DATA>','44FF>','04>','7F0422>'):

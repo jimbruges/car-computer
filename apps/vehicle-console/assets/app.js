@@ -96,7 +96,7 @@ function drawGPlot(canvas){
   }
   const motion=state.data?.motion;if(!motion?.fresh)return;
   const trace=motion.trace||[];ctx.strokeStyle=ink;ctx.globalAlpha=.45;ctx.lineWidth=2;ctx.beginPath();trace.forEach((p,i)=>{const x=cx-Math.max(-1.1,Math.min(1.1,p.left))*scale,y=cy-Math.max(-1.1,Math.min(1.1,p.forward))*scale;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.globalAlpha=1;
-  const g=motion.relative_g||motion.mapped_raw_g;
+  const g=motion.relative_g;
   if(g){const x=cx-Math.max(-1.1,Math.min(1.1,g[1]))*scale,y=cy-Math.max(-1.1,Math.min(1.1,g[0]))*scale;if(state.theme==='renaultsport'){ctx.fillRect(x-7,y-7,14,14);}else{ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();}}
 }
 function replaceChildren(element,children){element.replaceChildren(...children);}
@@ -116,9 +116,9 @@ function render(data){
   $('connection').textContent=data.sources.host||'Vehicle service connected';
   renderVehicle(data);
   document.querySelectorAll('[data-signal]').forEach(element=>{const name=element.dataset.signal,signal=data.signals[name];element.textContent=signalText(name,signal?.fresh?signal.value:null);const source=document.querySelector(`[data-source="${name}"]`);source.textContent=signal?.fresh?`${signal.source==='mcu-can'?'MCU CAN':'Bluetooth OBD'} · ${format(signal.age_ms/1000,1)} s`:data.vehicle?.catalog?.find(i=>i.id===name)?.status||'Unavailable';});
-  const m=data.motion,g=m.relative_g||m.mapped_raw_g;
+  const m=data.motion,g=m.relative_g;
   $('forward').textContent=format(g?.[0],2);$('left').textContent=format(g?.[1],2);$('up').textContent=format(g?.[2],2);
-  $('motion-mode').textContent=!m.fresh?'Waiting for fresh sensor readings':m.calibration?'CALIBRATED · gravity removed':'RAW · includes gravity · calibrate at rest';
+  $('motion-mode').textContent=!m.fresh?'Waiting for fresh sensor readings':m.calibration?'CALIBRATED · gravity removed':'Calibrate at rest to show G forces';
   $('motion-status').textContent=m.fresh?`Movement · ${format(m.rate_hz,1)} Hz · gaps ${m.gaps}${m.clipped?' · SENSOR LIMIT':''}`:data.sources.motion||'Motion readings expired';
   $('calibration-status').textContent=m.calibrating?'Calibrating… keep the vehicle and sensor stationary':m.calibration_error|| (m.calibration?'Stationary calibration saved':'Calibrate at rest to remove gravity');
   document.querySelectorAll('[data-action="calibrate"]').forEach(button=>button.disabled=!m.fresh||!!data.recording.active||m.calibrating);

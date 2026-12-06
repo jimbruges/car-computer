@@ -86,8 +86,8 @@ function renderRace(data){
   const light=document.getElementById('shift-light');light.dataset.shift=String(online&&r.shift);
   document.getElementById('shift-label').textContent=!config.shift_rpm?'Set shift RPM in Settings':!Number.isFinite(r.rpm)?`Shift at ${config.shift_rpm} rpm · waiting for RPM`:r.shift?'SHIFT ↑':`${format(r.rpm)} / ${config.shift_rpm} rpm`;
   document.querySelectorAll('#shift-segments span').forEach((segment,i)=>segment.classList.toggle('lit',online&&config.shift_rpm>0&&Number.isFinite(r.rpm)&&r.rpm>=config.shift_rpm*(.5+i*.05)));
-  const m=data.motion,g=m.relative_g||m.mapped_raw_g;
-  document.getElementById('race-g-values').textContent=m.fresh&&g?`F ${format(g[0],2)} / L ${format(g[1],2)} g${m.calibration?'':' · RAW'}`:'Movement unavailable';
+  const m=data.motion,g=m.relative_g;
+  document.getElementById('race-g-values').textContent=m.fresh&&g?`F ${format(g[0],2)} / L ${format(g[1],2)} g`:m.fresh?'Calibrate at rest to show G forces':'Movement unavailable';
   const key=JSON.stringify(config);
   const form=document.getElementById('race-config');
   if(key!==raceConfigKey){raceConfigKey=key;form.elements.distance.value=String(config.distance_m);form.elements.shift.value=String(config.shift_rpm);syncPickers();}

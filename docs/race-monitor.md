@@ -55,12 +55,14 @@ gear from an unconfigured RPM/speed ratio. A stale RPM reading disables the cue.
 ## G forces
 
 Live forward, lateral and vertical values plus the G plot come from the
-Modulino Movement. Before calibration, **RAW · includes gravity** readings stay
-visible. Mounting axes are set in **Settings → Modulino**. Calibrate at rest
+Modulino Movement. Before calibration, G readings and the plot stay blank with
+a calibration prompt. Mounting axes are set in **Settings → Modulino**. Calibrate at rest
 to remove gravity; a two-second stationary sample window is required.
-A failed calibration keeps raw data visible and explains what to retry.
+A failed calibration explains what to retry; raw gravity never enters the G display.
 Each axis sign can be changed independently, with distinct X/Y/Z channels.
-Calibration is repeated after an app/MCU restart or a mounting change.
+Calibration is saved across app/MCU restarts. Changing axes clears it; moving
+the mounted sensor requires a fresh stationary calibration. Tilt still affects
+this fixed-offset measurement.
 
 **Record motion** requires successful calibration. Saved CSV logs are in
 **Diagnostics → Recordings → Motion logs**, three per page.

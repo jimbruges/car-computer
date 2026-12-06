@@ -13,7 +13,14 @@ function initViews(){
   $('clear-cancel').addEventListener('click',()=>{clearConfirmation=null;$('clear-dialog').hidden=true;$('clear-open').focus();});
   $('clear-open').addEventListener('click',async()=>{
     if(clearBusy)return;clearBusy=true;
-    try{const result=await requestAction('clear_prepare');clearConfirmation=result.confirmation;
+    try{let result=await requestAction('clear_prepare');
+      const deadline=Date.now()+45000;
+      if(result.status==='requested')toast('Checking fresh speed, RPM and engine-off readings…');
+      while(result.status==='requested'){
+        if(Date.now()>deadline)throw Error('Engine-off checks took too long. Check the adapter and retry.');
+        await new Promise(resolve=>setTimeout(resolve,700));result=await requestAction('clear_prepare');
+      }
+      clearConfirmation=result.confirmation;
       $('clear-engine-off').checked=false;$('clear-engine-check').hidden=!result.engine_off_confirmation_required;$('clear-engine-note').hidden=!result.engine_off_confirmation_required;
       $('clear-engine-note').textContent=`The ECU reports ${result.reported_rpm} RPM with engine-off pressure/load. This can be a held value. Confirm the engine is physically off; fresh checks must remain unchanged for five seconds.`;
       $('clear-dialog').hidden=false;$('clear-cancel').focus();setTimeout(()=>{if(clearConfirmation===result.confirmation){clearConfirmation=null;$('clear-confirm').disabled=true;toast('Clear confirmation expired. Keep codes and open it again.');}},result.expires_in*1000);}

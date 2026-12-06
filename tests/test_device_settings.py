@@ -1,19 +1,63 @@
 """Device settings contracts: pairing lifecycle, persistence and target isolation."""
 import json
+import io
 from pathlib import Path
 import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from contextlib import contextmanager
 
-from carcomputer.bluetooth import Bluetooth, SPP, A2DP_SINK, address, describe
+from carcomputer.bluetooth import Bluetooth, SPP, A2DP_SINK, address, describe, projection_reconnect_targets
 from carcomputer.device_settings import DeviceSettings, failure, output_label
 from carcomputer.console_host import ConsoleHost
 
 MAC = "AA:BB:CC:DD:EE:FF"
 SINK = "bluez_output.AA_BB_CC_DD_EE_FF.1"
+
+
+class ProjectionPagingTests(unittest.TestCase):
+    def state(self, devices, **config):
+        return {'devices':devices,'config':{'autoConn':True,'wirelessAaEnabled':True,'wirelessCpEnabled':True,**config}}
+
+    def test_obd_and_dual_service_radio_cannot_be_paged_as_phones(self):
+        phone='11:22:33:44:55:66';radio='22:33:44:55:66:77'
+        devices=[{'address':MAC,'serial':True}, {'address':radio,'audio':True,'serial':True},
+                 {'address':phone,'phone':True,'audio':True}]
+        state=self.state([{'id':MAC.lower(),'name':'ELM327'}, {'id':radio,'name':'My_Radiosat'},
+                          {'id':phone,'protocol':'androidauto'}])
+        self.assertEqual(projection_reconnect_targets(state,devices),
+                         [[phone,'0000111f-0000-1000-8000-00805f9b34fb']])
+        state['devices'][-1].update(status='active',session=1,lastTransport='usb')
+        self.assertEqual(projection_reconnect_targets(state,devices),[])
+
+    def test_configured_wireless_policy_other_phones_and_session_exclusion_are_preserved(self):
+        phone='11:22:33:44:55:66';other='22:33:44:55:66:77'
+        devices=[{'address':MAC,'serial':True}]
+        listed=[{'id':MAC,'name':'ELM327'}, {'id':phone,'protocol':'carplay'},
+                {'id':other,'name':'New phone'}, {'id':'usb:serial','protocol':'androidauto'}]
+        expected=[[phone,'00000000-deca-fade-deca-deafdecacafe'],[other,None]]
+        self.assertEqual(projection_reconnect_targets(self.state(listed),devices),expected)
+        self.assertEqual(projection_reconnect_targets(self.state(listed,autoConn=False),devices),[])
+        self.assertEqual(projection_reconnect_targets(self.state(listed,wirelessCpEnabled=False,wirelessAaEnabled=False),devices),[])
+        listed[1]['session']=2
+        self.assertEqual(projection_reconnect_targets(self.state(listed),devices),[[other,None]])
+
+    def test_no_foreign_entry_or_unverified_policy_never_changes_paging(self):
+        self.assertIsNone(projection_reconnect_targets(self.state([{'id':MAC,'protocol':'androidauto'}]),[{'address':MAC,'serial':True}]))
+        self.assertIsNone(projection_reconnect_targets({'devices':[{'id':MAC,'name':'ELM'}]},[{'address':MAC,'serial':True}]))
+        self.assertIsNone(projection_reconnect_targets(self.state([{'id':MAC,'name':'phone'}]),[{'address':MAC,'phone':True,'serial':True}]))
+        for invalid in (None, [], {'devices':[], 'config':True}):
+            self.assertIsNone(projection_reconnect_targets(invalid,[]))
+
+    def test_cabled_phone_without_a_session_is_not_woken_and_known_phone_roles_win(self):
+        phone='11:22:33:44:55:66';other='22:33:44:55:66:77'
+        state=self.state([{'id':MAC,'name':'ELM327'}, {'id':phone,'protocol':'androidauto','lastTransport':'usb'},
+                          {'id':other,'protocol':'androidauto'}])
+        devices=[{'address':MAC,'serial':True}, {'address':other,'audio':True}]
+        self.assertEqual(projection_reconnect_targets(state,devices,{phone.lower()}),
+                         [[other,'0000111f-0000-1000-8000-00805f9b34fb']])
 
 
 class FakeBluetooth:
@@ -51,6 +95,32 @@ class FakeBluetooth:
 
 
 class SettingsTests(unittest.TestCase):
+    def test_hardware_filter_uses_verified_helper_socket_and_rejects_malformed_ack(self):
+        state=ProjectionPagingTests().state([{'id':MAC,'name':'ELM327'}])
+        self.settings.refresh_bluetooth()
+        for reply, expected in ((b'{"ok":true}\n',True),(b'[]\n',False),(b'{"ok":false}\n',False),
+                                (b'{"ok":true}',False),(b'x'*1025,False)):
+            connection=MagicMock()
+            connection.__enter__.return_value=connection
+            connection.makefile.return_value=io.BytesIO(reply)
+            with patch('carcomputer.device_settings.socket.socket',return_value=connection):
+                self.assertIs(self.settings._protect_hardware_links(state),expected)
+            connection.connect.assert_called_once_with('/tmp/cp-bt.sock')
+            connection.sendall.assert_called_once_with(b'reconnect-targets []\n')
+
+    def test_saved_usb_identity_excludes_only_the_physically_cabled_phone(self):
+        phone='11:22:33:44:55:66';other='22:33:44:55:66:77'
+        root=Path(self.directory.name)
+        usb=root/'usb';usb.mkdir();(usb/'serial').write_text('USB-PHONE')
+        registry=root/'.config/LIVI';registry.mkdir(parents=True)
+        (registry/'devices.json').write_text(json.dumps([{'btMac':phone,'usbSerial':'USB-PHONE'},
+            {'btMac':other,'usbSerial':'OTHER-PHONE'}]))
+        with patch('carcomputer.device_settings.Path.home',return_value=root), \
+             patch('carcomputer.device_settings.Path.glob',return_value=[usb/'serial']):
+            self.assertEqual(self.settings._wired_projection_addresses(),{phone})
+            (registry/'devices.json').write_text('{}')
+            with self.assertRaises(ValueError):self.settings._wired_projection_addresses()
+
     def test_speaker_disable_persists_and_survives_output_changes(self):
         self.settings.state['audio'].update(default='alsa_output.platform-sound.HiFi__LineOut__sink')
         with patch('carcomputer.device_settings.command',return_value='Mono: Playback [on]') as cmd:
@@ -122,6 +192,36 @@ class SettingsTests(unittest.TestCase):
             self.settings._audio_select(SINK)
             moved=[c.args[2] for c in command.call_args_list if c.args[1]=='move-sink-input']
             self.assertEqual(moved,['1','2'])
+
+    def test_output_selection_tolerates_replaced_or_already_routed_livi_stream(self):
+        @contextmanager
+        def connect(_):yield None,{}
+        class IPC:pass
+        ipc=IPC();ipc.connect=connect;ipc.action=lambda *args:None
+        initial=[{'index':1,'sink':10,'properties':{'application.name':'livi-video'}}]
+        for current in ([], [{'index':1,'sink':20}]):
+            with self.subTest(current=current):
+                reads=iter([initial,current])
+                def cmd(*args):
+                    if args[-1]=='sink-inputs':return json.dumps(next(reads))
+                    if args[1]=='move-sink-input':raise OSError('Stream disappeared during route change')
+                    return ''
+                with patch.object(self.settings,'_live_sink',return_value={'name':SINK,'description':'Car','index':20}), patch.object(self.settings,'_analog_route'), patch('carcomputer.device_settings.ipc_client',return_value=ipc), patch('carcomputer.device_settings.command',side_effect=cmd):
+                    self.settings._audio_select(SINK)
+                self.assertNotIn(MAC,self.settings.audio_paused)
+
+    def test_output_selection_still_reports_failure_for_a_live_unmoved_stream(self):
+        @contextmanager
+        def connect(_):yield None,{}
+        class IPC:pass
+        ipc=IPC();ipc.connect=connect;ipc.action=lambda *args:None
+        stream=[{'index':1,'sink':10,'properties':{'application.name':'livi-video'}}]
+        def cmd(*args):
+            if args[-1]=='sink-inputs':return json.dumps(stream)
+            if args[1]=='move-sink-input':raise OSError('Move failed')
+            return ''
+        with patch.object(self.settings,'_live_sink',return_value={'name':SINK,'description':'Car','index':20}), patch.object(self.settings,'_analog_route'), patch('carcomputer.device_settings.ipc_client',return_value=ipc), patch('carcomputer.device_settings.command',side_effect=cmd):
+            with self.assertRaises(OSError):self.settings._audio_select(SINK)
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -246,6 +346,22 @@ class SettingsTests(unittest.TestCase):
         with patch.object(self.settings, '_wait_audio_output', return_value=SINK), patch.object(self.settings, '_audio_select') as select:
             self.settings.action('device_pair', {'address':MAC,'purpose':'audio','pin':'0000'})
             self.assertEqual(self.finish()['status'],'complete');select.assert_called_once_with(SINK)
+
+    def test_failed_audio_connections_persist_bounded_evidence_without_pairing_pin(self):
+        self.settings.bluetooth.devices[0].update(name='My_Radiosat',paired=True,audio=True,serial=True)
+        self.settings.refresh_bluetooth()
+        with patch.object(self.settings.bluetooth, 'pair', side_effect=RuntimeError('org.bluez.Error.Failed: br-connection-busy')):
+            for _ in range(10):
+                self.settings.action('device_pair',{'address':MAC,'purpose':'audio','pin':'928374'})
+                self.assertEqual(self.finish()['status'],'error')
+        path=self.settings.audio_attempt_path
+        raw=path.read_text();events=json.loads(raw)['attempts']
+        self.assertEqual(len(events),8)
+        self.assertEqual(events[-1]['device']['name'],'My_Radiosat')
+        self.assertTrue(events[-1]['device']['serial'])
+        self.assertIn('br-connection-busy',events[-1]['error'])
+        self.assertNotIn('928374',raw)
+        self.assertEqual(path.stat().st_mode & 0o777,0o600)
 
     def test_saved_bluetooth_reconnect_is_scoped_to_user_selection_and_job_queue(self):
         self.settings.bluetooth.devices[0].update(paired=True,audio=True,serial=False)
@@ -435,6 +551,54 @@ class AgentTests(unittest.TestCase):
             self.agent.connect_audio({'path':'/receiver'})
         self.assertEqual([x[1] for x in calls],['ConnectProfile','DisconnectProfile','ConnectProfile'])
         self.assertTrue(all(x[0]=='/receiver' and x[2][-1]==(A2DP_SINK,) for x in calls))
+
+    def test_radiosat_with_serial_service_recovers_after_profile_reset_fails(self):
+        calls=[]
+        connects=0
+        def call(path,interface,method,*args,**kwargs):
+            nonlocal connects
+            calls.append((path,method,args))
+            if method=='ConnectProfile':
+                connects+=1
+                if connects<3:raise RuntimeError('org.bluez.Error.Failed: br-connection-busy')
+        self.agent.call=call
+        with patch('carcomputer.bluetooth.time.sleep'):
+            self.agent.connect_audio({'path':'/receiver','audio':True,'phone':False,'serial':True})
+        self.assertEqual([x[1] for x in calls],['ConnectProfile','DisconnectProfile','ConnectProfile','Disconnect','ConnectProfile'])
+        self.assertTrue(all(x[0]=='/receiver' for x in calls))
+        self.assertTrue(all(x[2][-1]==(A2DP_SINK,) for x in calls if x[1]=='ConnectProfile'))
+
+    def test_receiver_timeout_recovery_is_bounded_and_never_forgets_pairing(self):
+        calls=[]
+        def call(path,interface,method,*args,**kwargs):
+            calls.append(method)
+            if method=='ConnectProfile':raise RuntimeError('Timeout was reached')
+        self.agent.call=call
+        with patch('carcomputer.bluetooth.time.sleep'):
+            with self.assertRaises(RuntimeError):
+                self.agent.connect_audio({'path':'/receiver','audio':True,'phone':False,'serial':False})
+        self.assertEqual(calls,['ConnectProfile','DisconnectProfile','ConnectProfile','Disconnect','ConnectProfile'])
+
+    def test_receiver_link_reset_never_applies_to_phone_or_serial_adapter(self):
+        for flags in ({'audio':True,'phone':True,'serial':False}, {'audio':False,'phone':False,'serial':True}):
+            calls=[]
+            def call(path,interface,method,*args,**kwargs):
+                calls.append(method)
+                if method=='ConnectProfile':raise RuntimeError('br-connection-busy')
+            self.agent.call=call
+            with patch('carcomputer.bluetooth.time.sleep'):
+                with self.assertRaises(RuntimeError):self.agent.connect_audio({'path':'/other',**flags})
+            self.assertNotIn('Disconnect',calls)
+
+    def test_unreachable_receiver_is_not_reset_or_retried(self):
+        calls=[]
+        def call(path,interface,method,*args,**kwargs):
+            calls.append(method)
+            raise RuntimeError('Host is down')
+        self.agent.call=call
+        with self.assertRaises(RuntimeError):
+            self.agent.connect_audio({'path':'/receiver','audio':True,'phone':False,'serial':False})
+        self.assertEqual(calls,['ConnectProfile'])
 
     def test_release_device_targets_only_obd_or_receiver_and_removes_from_its_adapter(self):
         device={'path':'/org/bluez/hci1/dev_AA_BB_CC_DD_EE_FF','phone':False,'low_energy':False,'audio':True,'serial':False,'connected':True}

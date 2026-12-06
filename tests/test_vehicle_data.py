@@ -98,11 +98,34 @@ class CapabilityTests(unittest.TestCase):
         self.assertEqual(automatic['maximum'], 4)
         profile['fields']['throttlePct']['supported'] = True
         profile['fields']['coolantC']['supported'] = True
+        # Advertised support alone does not establish a working reading.
+        self.assertEqual(layout({}, signals, profile, True, set(), 'race_instruments')['fields'],
+                         ['speedKph','rpm','iatC'])
+        profile['fields']['throttlePct']['last_seen'] = 100
+        profile['fields']['coolantC']['last_seen'] = 100
         automatic = layout({}, signals, profile, True, set(), 'race_instruments')
         self.assertEqual(automatic['fields'], ['speedKph','rpm','throttlePct','coolantC'])
         profile['fields']['coolantC']['supported'] = False
         self.assertEqual(layout({}, signals, profile, False, set(), 'race_instruments')['fields'],
                          ['speedKph','rpm','throttlePct','iatC'])
+
+    def test_advertised_voltage_without_a_reply_is_not_an_available_instrument(self):
+        profile = Capabilities.empty()
+        field = profile['fields']['batteryV']
+        field.update(supported=True, status='waiting')
+        signals = Signals().snapshot()
+        for status in ('waiting', 'no-valid-response'):
+            field['status'] = status
+            result = layout({},signals,profile,True,set())
+            voltage = next(item for item in result['catalog'] if item['id']=='batteryV')
+            self.assertFalse(voltage['available'])
+            self.assertNotIn('batteryV', result['fields'])
+            self.assertIn('batteryV', result['page_fields'])
+        field.update(last_seen=100, status='valid')
+        self.assertIn('batteryV',layout({},signals,profile,True,set())['fields'])
+        field['status'] = 'no-valid-response'
+        self.assertNotIn('batteryV',layout({},signals,profile,True,set())['fields'])
+        self.assertIn('batteryV',layout({},signals,profile,False,set())['fields'])
 
     def test_race_custom_layout_is_independent_of_vehicle_and_measurement_config(self):
         with tempfile.TemporaryDirectory() as directory:

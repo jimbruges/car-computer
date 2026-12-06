@@ -34,7 +34,7 @@ class Console:
             if self.config_path.exists():
                 self._save_settings()
         self.can_enabled = settings.get("can_enabled") is True
-        self.motion = Motion(settings.get("axes", [1, 2, 3]))
+        self.motion = Motion(settings.get("axes", [1, 2, 3]), settings.get('motion_calibration'))
         self.signals = Signals()
         self.recorder = Recorder(self.directory)
         self.vehicle_recorder = VehicleRecorder(self.directory)
@@ -61,6 +61,7 @@ class Console:
             self.recorder.tick()
             self.vehicle_recorder.tick()
             motion = self.motion.snapshot()
+            self._save_motion_calibration()
             livi = copy.deepcopy(self.livi)
             if time.monotonic() - self.livi_observed > 3:
                 livi['available'] = False
@@ -195,6 +196,7 @@ class Console:
                 self.motion.set_axes(payload.get("axes"))
                 self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
                 self.settings["axes"] = self.motion.axes
+                self.settings.pop('motion_calibration', None)
                 self._save_settings()
             elif name == "record_start":
                 if not fresh or self.motion.calibrating:
@@ -211,6 +213,14 @@ class Console:
         temporary.write_text(json.dumps(self.settings) + "\n")
         temporary.chmod(0o600)
         temporary.replace(self.config_path)
+
+    def _save_motion_calibration(self):
+        if self.settings.get('motion_calibration') != self.motion.calibration:
+            if self.motion.calibration is None:
+                self.settings.pop('motion_calibration', None)
+            else:
+                self.settings['motion_calibration'] = copy.deepcopy(self.motion.calibration)
+            self._save_settings()
 
     def export(self, identifier):
         with self.lock:
@@ -290,6 +300,7 @@ class Console:
                 batch = json.loads(raw) if isinstance(raw, str) else raw
                 with self.lock:
                     samples = self.motion.ingest(batch)
+                    self._save_motion_calibration()
                     self.trip.sync_motion(self.motion.boot, self.motion.calibration, self.motion.axes)
                     self.trip.motion(samples)
                     self.race.motion(samples)

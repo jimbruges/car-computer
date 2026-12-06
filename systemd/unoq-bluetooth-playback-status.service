@@ -1,0 +1,12 @@
+[Unit]
+Description=Synchronize LIVI Bluetooth playback status with the active AA phone
+After=dbus.socket mpris-proxy.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 __ROOT__/scripts/bluetooth-playback-status.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

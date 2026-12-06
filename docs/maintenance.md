@@ -28,6 +28,9 @@ Physical acceptance: pair a phone, establish wireless Android Auto, verify recon
 | Telemetry service | `systemctl --user status unoq-car-telemetry.service` |
 | App Lab backend | `systemctl --user status unoq-vehicle-console` |
 | Native console launcher | `systemctl --user status unoq-vehicle-launcher` |
+| Bluetooth media forwarding | `systemctl --user status mpris-proxy.service` |
+| Bluetooth pause/resume status | `systemctl --user status unoq-bluetooth-playback-status.service` |
+| Pending RadioSat audio capture | `systemctl --user status unoq-radio-audio-capture.service` |
 | Imported app | `arduino-app-cli app ps` / the path returned by import |
 | Console settings / recordings | `APP_DIR/data/settings.json` / `APP_DIR/data/motion.sqlite` |
 | Race Monitor history | `APP_DIR/data/race-results.json` (20 results; active timers do not resume) |
