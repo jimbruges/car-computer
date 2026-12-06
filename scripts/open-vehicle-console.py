@@ -17,6 +17,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--snapshot", type=Path, help="capture this app's web view after loading")
 parser.add_argument('--touch-check-slot', help='limit the native touch check to one reading slot')
 parser.add_argument('--check-native-touch-holds', action='store_true', help='check every readout using real Goodix events through Wayland/WebKit, without changing settings')
+parser.add_argument('--check-projection-touch', action='store_true', help='send one bounded Goodix drag through Navigation and verify the native bridge delivers down/move/up')
 parser.add_argument('--check-projection-alpha', type=Path, help='capture and check a transparent video aperture without sending any projection commands')
 parser.add_argument('--snapshot-loading', type=Path, help='capture the native window before its first page load, then exit')
 parser.add_argument('--reading-picker', action='store_true', help='show the first Vehicle/Race instrument replacement popup in a snapshot')
@@ -78,16 +79,17 @@ manager.register_script_message_handler("vehicleError")
 manager.register_script_message_handler('vehicleReadingCheck')
 manager.register_script_message_handler('vehicleProjection')
 manager.add_script(WebKit2.UserScript.new("window.addEventListener('error',()=>window.webkit.messageHandlers.vehicleError.postMessage('JavaScript error'));", WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
-def return_to_livi(*_):
+def return_to_livi(*_, resume_projection=True):
     global returned_to_livi
     returned_to_livi = True
     # Native exit is independent of the App Lab backend and its host socket.
     def leave():
         projection_view.close()
-        try:
-            open_page("projection")
-        except (OSError, ValueError):
-            pass
+        if resume_projection:
+            try:
+                open_page("projection")
+            except (OSError, ValueError):
+                pass
         GLib.idle_add(window.destroy)
     threading.Thread(target=leave, daemon=True).start()
 manager.connect("script-message-received::vehicleWindow", return_to_livi)
@@ -141,6 +143,9 @@ from projection_view import ProjectionView
 def projection_changed(result):
     def update():
         if health_stop.is_set():return False
+        if result.get('exited') is True:
+            return_to_livi(resume_projection=False)
+            return False
         active=result.get('ok') is True
         background=Gdk.RGBA();background.parse('rgba(0,0,0,0)' if active else '#000000')
         view.set_background_color(background)
@@ -314,9 +319,40 @@ def check_reading_edits():
     })();"""
     view.evaluate_javascript(source, -1, None, None, None, None, None)
 
-if args.check_native_touch_holds or args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_obd_export or args.check_stability or args.page != "vehicle" or args.theme:
+if args.check_projection_touch or args.check_native_touch_holds or args.check_projection_alpha or args.snapshot or args.check_ui or args.check_reading_edit or args.check_return or args.check_recovery or args.check_download or args.check_obd_export or args.check_stability or args.page != "vehicle" or args.theme:
     def ready():
         global result_code, touch_probe
+        if args.check_projection_touch:
+            view.evaluate_javascript("setPage('navigation');",-1,None,None,None,None,None)
+            def begin_touch():
+                def positioned(webview,result,*_):
+                    global result_code,touch_probe
+                    try:
+                        target=json.loads(webview.evaluate_javascript_finish(result).to_string())
+                        if not target['visible']:raise ValueError('Navigation projection is not visible')
+                        before=projection_view.request({'op':'status'})
+                        if not before['active']:raise ValueError('Projection lease is not active')
+                        from console_touch_probe import TouchProbe
+                        touch_probe=TouchProbe()
+                        r=target['rect']
+                        x,y=r['x']+r['w']/2,r['y']+r['h']/2
+                        touch_probe.hold(x,y,target['w'],target['h'],duration=.4,move_to=(x+40,y-20))
+                        def delivered():
+                            global result_code
+                            try:
+                                after=projection_view.request({'op':'status'})
+                                checks={phase:after['native_touch_contacts'][phase]>before['native_touch_contacts'][phase] for phase in ('down','move','up')}
+                                print(json.dumps({'physicalNavigationTouch':checks}),flush=True)
+                                if not all(checks.values()):result_code=1
+                            except (OSError,ValueError,KeyError):result_code=1
+                            finish_check();return False
+                        GLib.timeout_add(1500,delivered)
+                    except (OSError,ValueError,KeyError) as error:
+                        result_code=1;print(f'Navigation touch check failed: {error}',flush=True);window.destroy()
+                view.evaluate_javascript("JSON.stringify({visible:projectionVisible,rect:projectionRect,w:innerWidth,h:innerHeight})",-1,None,None,None,positioned,None)
+                return False
+            GLib.timeout_add(1500,begin_touch)
+            return False
         if args.check_native_touch_holds:
             from console_touch_probe import TouchProbe
             try:touch_probe=TouchProbe()

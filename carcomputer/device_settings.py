@@ -70,7 +70,7 @@ def failure(error):
 class DeviceSettings:
     OPERATIONS = {"device_scan", "device_pair", "device_confirm", "device_cancel",
                   'device_disconnect', 'device_forget',
-                  "obd_select", "obd_reconnect", "audio_select", "audio_volume", "audio_test"}
+                  "obd_select", "obd_reconnect", "audio_select", "audio_volume", "audio_test", "audio_speakers"}
 
     def __init__(self, config_path, bluetooth_factory=Bluetooth):
         self.path = Path(config_path).expanduser()
@@ -84,6 +84,7 @@ class DeviceSettings:
         self.audio_retry_attempted = set()
         self.projection_active = False
         self.last_analog_route = None
+        self.speakers_enabled = config.get('speakers_enabled', True) is True
         self.bluetooth = None
         self.factory = bluetooth_factory
         self.obd_address = config.get("obd_address", "")
@@ -94,7 +95,8 @@ class DeviceSettings:
             "available": True, "bluetooth": {"available": False, "devices": [], "error": "Checking Bluetooth…"},
             "obd": {"address": self.obd_address, "channel": self.obd_channel, "enabled": self.obd_enabled, "connected": False,
                     "message": "OBD disconnected · automatic reconnect paused" if self.obd_address and not self.obd_enabled else "Waiting for OBD connection" if self.obd_address else "No OBD adapter selected"},
-            "audio": {"available": False, "outputs": [], "selected": "", "error": "Checking audio…"},
+            "audio": {"available": False, "outputs": [], "selected": "", "error": "Checking audio…",
+                      "speakers_enabled": self.speakers_enabled, "speakers_active": False},
             "job": {"status": "idle", "prompt": None},
         }
         self.worker = None
@@ -207,13 +209,17 @@ class DeviceSettings:
                 output["offline"] = output["id"] not in by_id
                 output['name'] = output_label(output['id'], output['name'])
             target = by_id.get(selected or default)
-            if target: self._analog_route(target['name'])
+            # An offline Bluetooth selection must not fall back to speakers.
+            self._analog_route(selected or default, disabled=disabled)
             volume = None
             if target and target.get("volume"):
                 volume = round(sum(c["value"] for c in target["volume"].values()) / len(target["volume"]) / 65536 * 100)
             result = {"available": bool(by_id), "outputs": outputs, "selected": selected, "default": default,
                       "volume": volume, "muted": bool(target and target.get("mute")), "disabled": disabled,
                       "error": None if by_id else "No real audio output detected. Check board audio or connect a Bluetooth receiver.", "selected_available": target is not None}
+            with self.lock:
+                result.update(speakers_enabled=self.speakers_enabled,
+                              speakers_active=bool(self.last_analog_route))
             mac=self._sink_address(selected)
             with self.lock:
                 result['retry_deferred'] = bool(mac and not target and self.projection_active and mac in self.audio_retry_attempted)
@@ -301,21 +307,31 @@ class DeviceSettings:
             self._pause_audio(mac, False)
         self.refresh_audio()
 
-    def _analog_route(self, sink):
+    def _analog_route(self, sink, disabled=False):
         # The mono Lineout connector feeds the built-in speakers. The codec's
         # LO DAC can remain enabled while the headphone PCM is active, causing
         # speaker bleed. Disable that DAC for stereo aux or Bluetooth output.
-        enabled = sink == 'alsa_output.platform-sound.HiFi__LineOut__sink'
-        if not (sink.startswith('alsa_output.platform-sound.') or sink.startswith('bluez_output.')):
-            return
         # UCM can re-enable the LO DAC when another stream starts. Inspect the
         # actual switch so a route remains isolated after suspend/reconnect.
-        current = command('amixer','-c','0','sget','LO_RDAC')
-        if ('[on]' if enabled else '[off]') in current:
+        with self.lock:
+            enabled = self.speakers_enabled and not disabled and sink == 'alsa_output.platform-sound.HiFi__LineOut__sink'
+            current = command('amixer','-c','0','sget','LO_RDAC')
+            if ('[on]' if enabled else '[off]') not in current:
+                command('amixer','-c','0','sset','LO_RDAC','on' if enabled else 'off')
             self.last_analog_route = enabled
-            return
-        command('amixer','-c','0','sset','LO_RDAC','on' if enabled else 'off')
-        self.last_analog_route = enabled
+
+    def _speakers(self, enabled):
+        with self.config_lock:
+            config = json.loads(self.path.read_text())
+            config['speakers_enabled'] = enabled
+            atomic_json(self.path, config)
+            with self.lock:
+                self.speakers_enabled = enabled
+                self.state['audio']['speakers_enabled'] = enabled
+                audio = self.state['audio'].copy()
+        self._analog_route(audio.get('selected') or audio.get('default', ''),
+                           disabled=audio.get('disabled', False))
+        self.refresh_audio()
 
     def _tone(self, identifier):
         sink = self._live_sink(identifier)
@@ -351,6 +367,7 @@ class DeviceSettings:
             'device_disconnect': {'address', 'purpose'}, 'device_forget': {'address', 'purpose'},
             "obd_select": {"address", "channel"}, "obd_reconnect": set(),
             "audio_select": {"id"}, "audio_volume": {"id", "volume"}, "audio_test": {"id"},
+            "audio_speakers": {"enabled"},
         }[operation]
         if set(payload) != required:
             raise ValueError("Invalid device settings fields")
@@ -373,7 +390,9 @@ class DeviceSettings:
                     raise ValueError("Enter the device's numeric PIN (usually 1234 or 0000)")
             elif type(payload["channel"]) is not int or not 1 <= payload["channel"] <= 30:
                 raise ValueError("RFCOMM channel must be 1–30")
-        if operation.startswith("audio_"):
+        if operation == 'audio_speakers' and type(payload['enabled']) is not bool:
+            raise ValueError('Choose whether display speakers are enabled')
+        if operation in ('audio_select', 'audio_volume', 'audio_test'):
             if not isinstance(payload["id"], str) or len(payload["id"]) > 512:
                 raise ValueError("Choose an audio output")
             with self.lock:
@@ -477,6 +496,9 @@ class DeviceSettings:
             elif operation == "audio_test":
                 self._tone(payload["id"])
                 message = "Test tone sent to the selected output"
+            elif operation == 'audio_speakers':
+                self._speakers(payload['enabled'])
+                message = 'Display speakers enabled for speaker output' if payload['enabled'] else 'Display speakers disabled'
             status = "cancelled" if self.cancelled.is_set() else "complete"
         except Exception as error:
             logging.warning('Device operation %s failed: %s', operation, error)

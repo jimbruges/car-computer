@@ -111,7 +111,7 @@ class Console:
                     raise ValueError('Stop race timing before clearing fault codes')
             return self.host.request(name, payload if name == 'clear_codes' else None)
         if name in ("device_scan", "device_pair", "device_confirm", "device_cancel", 'device_disconnect', 'device_forget', "obd_select",
-                    "obd_reconnect", "audio_select", "audio_volume", "audio_test"):
+                    "obd_reconnect", "audio_select", "audio_volume", "audio_test", "audio_speakers"):
             return self.host.request(name, payload)
         if name in ("projection", "settings", "scan"):
             result = self.host.request(name)

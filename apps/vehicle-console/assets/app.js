@@ -170,6 +170,7 @@ for(let i=1;i<=30;i++){const option=document.createElement('option');option.valu
 $('obd-options').addEventListener('submit',event=>{event.preventDefault();deviceAction('obd_select',{address:state.data?.settings?.obd?.address,channel:Number($('obd-options').elements.channel.value)});});
 $('audio-output').addEventListener('submit',event=>{event.preventDefault();deviceAction('audio_select',{id:$('audio-output').elements.output.value});});
 $('audio-test').addEventListener('click',()=>deviceAction('audio_test',{id:state.data?.settings?.audio?.selected||''}));
+$('audio-speakers').addEventListener('click',()=>deviceAction('audio_speakers',{enabled:state.data?.settings?.audio?.speakers_enabled===false}));
 $('audio-volume').addEventListener('input',()=>{$('audio-volume-value').textContent=`${$('audio-volume').value}%`;});
 $('audio-volume').addEventListener('change',()=>deviceAction('audio_volume',{id:state.data?.settings?.audio?.selected||'',volume:Number($('audio-volume').value)}));
 function renderDeviceList(kind,devices,selected,busy,available,enabled=true){
@@ -234,6 +235,10 @@ function renderSettings(data){
   $('audio-output').querySelector('button[type="submit"]').disabled=!available||!audio.available||busy;
   $('audio-output').elements.output.disabled=!available||!audio.available||busy;
   $('audio-test').disabled=!available||!audio.available||!audio.selected_available||busy;
+  $('audio-speakers').disabled=!available||!audio.available||busy;
+  $('audio-speakers').textContent=`Display speakers: ${audio.speakers_enabled===false?'disabled':'enabled'}`;
+  $('audio-speakers').setAttribute('aria-pressed',String(audio.speakers_enabled!==false));
+  $('audio-speakers-status').textContent=audio.speakers_enabled===false?'Display speakers are disabled. Select Aux / headphones or Bluetooth for sound.':audio.speakers_active?'Display speakers are playing. Selecting Aux or Bluetooth silences them.':'Display speakers are silent for this output. Select display speaker output to use them.';
   $('audio-volume').disabled=!available||!audio.available||!audio.selected_available||busy;
   if(document.activeElement!==$('audio-volume')){$('audio-volume').value=Number.isFinite(audio.volume)?audio.volume:0;$('audio-volume-value').textContent=Number.isFinite(audio.volume)?`${audio.volume}%`:'--';}
   $('sensor-status').textContent=$('motion-status').textContent;

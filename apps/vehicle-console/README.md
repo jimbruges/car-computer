@@ -12,8 +12,9 @@ guidance is supported by the pinned source; a real phone-route test is pending.
 race results. The fourth bottom button is **Navigation**, a full phone-picture
 view beside speed, RPM and calibrated horizontal G. Select Maps in LIVI first.
 The picture appears only in the UNO Q native window, through the repository's
-compositor relay; the browser shows a placeholder. It is view only: return to
-LIVI for map controls. No phone GPS coordinates are extracted.
+compositor relay; the browser shows a placeholder. The updated relay maps
+touches to the picture for taps, pan and pinch gestures. Restart the display
+service after updating the relay. No phone GPS coordinates are extracted.
 
 Automatic/custom vehicle readings, saved OBD diagnostics with an offline code
 reference and confirmed code clearing, OBD/CAN CSV logs, Modulino Movement recording,

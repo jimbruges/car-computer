@@ -1,6 +1,6 @@
 # UNO Q car computer
 
-A wireless Android Auto head unit for the **Arduino UNO Q + Waveshare 10.1-inch
+An Android Auto head unit for the **Arduino UNO Q + Waveshare 10.1-inch
 DSI touchscreen**, with display-speaker audio and a separate Arduino App Lab
 **Vehicle Console** for OBD diagnostics, Bluetooth device setup and Modulino
 Movement recording and Race Monitor.
@@ -24,10 +24,11 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 | --- | --- |
 | Landscape display and touch | Verified at 1280×800. |
 | Wireless Android Auto | Connects with a Pixel 7a using full-resolution hardware decoding. Map movement and scrolling remain sluggish in current tests. |
+| USB Android Auto | Verified with a powered replacement dongle and Pixel 7a. Maps feels smoother and music stays clean; sampled feed delivery reached about 28–30 records/s. [Comparison and measurement limits](docs/projection-options.md#usb-versus-wi-fi-observed-performance-6-december-2026). |
 | Display-speaker audio | Music verified with the included 16-bit PipeWire workaround. |
 | Vehicle Console | Four fixed main screens plus header Settings; opens from LIVI’s camera icon and returns to projection. |
 | OBD setup and diagnostics | ELM327 and scan confirmed in the car. Saved car tests confirm 19 data PIDs and 27 populated readings. Vehicle pages show every supported value; 97 standard PID decoders cover other cars. |
-| Navigation picture | Full projection view added beside vehicle readings, using the stock compositor through a placement relay. Live phone verification pending. |
+| Navigation picture | Full projection beside vehicle readings. Physical map taps/drags and AA exit back to the full LIVI display confirmed; physical pinch assessment pending. |
 | Vehicle logging | Start/stop OBD/CAN sessions from Vehicle or Diagnostics → Recordings; timestamped CSV with gaps and source labels. |
 | Bluetooth audio | Car pairing/playback tested. Bench audio is more stable after retry/buffer changes; sustained car playback is still pending. |
 | Modulino Movement | Real MCU → RouterBridge samples, stationary calibration and CSV recording verified on the bench. |
@@ -41,7 +42,7 @@ adapter is connected. [Screenshot provenance](docs/screenshots/README.md).*
 coprocessor or LIVI Link; CarPlay is disabled under this project’s
 no-additional-hardware constraint.
 
-Checks were made on December 2–5, 2026, using a 4 GB UNO Q, Debian 13.2 and
+Checks were made on December 2–6, 2026, using a 4 GB UNO Q, Debian 13.2 and
 LIVI 10.6.0. The tested board now runs Arduino kernel `7.0.14-arduino1+`, with
 the former kernel retained. [Validation](docs/validation.md) distinguishes board tests from
 features still awaiting the car or Cloud provisioning.
@@ -103,8 +104,8 @@ Phone route guidance can appear above the instruments: next turn, distance,
 road and ETA when supplied by Android Auto. Toggle it in **Settings → Appearance →
 Phone navigation**. The separate **Navigation** bottom tab shows the full
 phone picture beside speed, RPM and calibrated horizontal G. Select Maps in
-LIVI before opening it. This first version is view only; use **Return to LIVI**
-for map controls. The native window reuses the existing decoded video through
+LIVI before opening it. The native window supports map taps, drags and pinch
+gestures after loading the updated touch relay. It reuses decoded video through
 a small compositor relay, keeping LIVI unmodified. Browser access shows a
 placeholder. A live Pixel route test is still pending; neither view supplies
 phone GPS coordinates to telemetry.
@@ -114,7 +115,7 @@ phone GPS coordinates to telemetry.
 | Vehicle | Paged supported OBD values, editable cards, trip averages and peaks/minima. |
 | Race Monitor | Instruments, G forces with calibration/recording, Performance and manual Laps. |
 | Diagnostics | Fault codes, readiness and a Recordings sub-tab with vehicle/motion CSV exports and race results. |
-| Navigation | Full phone projection beside speed, RPM and calibrated horizontal G; view only. |
+| Navigation | Phone projection with map touch controls beside speed, RPM and calibrated horizontal G. |
 | Header Settings | OBD pairing, audio, instrument choices, Modulino mounting, appearance and race setup. |
 
 For OBD, plug the ELM327 into the car, turn ignition on and close competing
@@ -127,6 +128,8 @@ speakers, **Aux / headphones · stereo jack** for the MIC-IN/HPH jack, or pair/c
 receiver and select its output. Start at a low volume. The speaker Line Out
 connection and display speakers share a mono route; use the stereo jack for
 aux playback with the speakers switched off.
+The saved **Display speakers: enabled/disabled** switch can silence that mono
+route. Selecting Aux or Bluetooth keeps speakers silent even when enabled.
 
 The launcher buffers stereo PCM music by 1,000 ms to absorb measured delivery
 pauses. It keeps video and mono call/navigation audio on their original paths.
@@ -140,10 +143,11 @@ After a failed connection, automatic OBD/receiver retries wait while phone
 projection is active, avoiding repeated paging of an absent device on the
 shared radio. **Reconnect / Connect & use** always requests a new attempt.
 
-A [wired Android Auto trial](docs/projection-options.md) is prepared with
-network SSH verification and automatic USB/ADB rollback. Activation and actual
-phone USB playback remain untested. The guide also compares a targeted LIVI
-fork with replacing the projection receiver.
+[USB Android Auto](docs/projection-options.md) is verified on this board with
+hardware H.265 decoding at the retained 30 fps setting. The user reports
+smoother Maps and clean music compared with Wi-Fi. The guide records the
+performance samples, powered-dongle setup and timed USB/ADB rollback trial,
+and compares a targeted LIVI fork with replacing the projection receiver.
 
 The four large bottom buttons remain visible on every screen. Main screens
 fit the display without scrolling; longer lists use pages. Settings may scroll.

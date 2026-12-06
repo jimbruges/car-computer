@@ -21,7 +21,7 @@ and selects projection. App Lab’s browser WebUI on port 7000 also works.
 | Vehicle | Fresh speed, RPM, temperatures and other supported OBD values. |
 | Race Monitor | Instruments, G forces, Performance and manual Laps; calibration/recording included. |
 | Diagnostics | Fault codes, emissions readiness and Recordings (vehicle/motion CSV logs and race results). |
-| Navigation | Full phone projection beside live speed, RPM and calibrated horizontal G; view only. |
+| Navigation | Phone projection with map touch controls beside live speed, RPM and calibrated horizontal G. |
 | Header Settings | OBD, audio, Modulino mounting, appearance and race setup; beside Theme. |
 
 Four large buttons along the bottom switch main screens and remain visible
@@ -197,6 +197,11 @@ receivers are insufficient.
 Output changes are saved through LIVI’s local IPC and move its live streams.
 An explicit choice also sets the PipeWire default. Adjust volume and optionally
 play a two-second tone. The existing 16-bit speaker fix is preserved.
+The **Display speakers: enabled/disabled** switch saves the speaker preference
+on the board. Enabled allows the display speaker output; Aux and Bluetooth
+silence speakers regardless. Disabled silences the mono LineOut route too,
+because the display speakers and that connector share a DAC. Use the stereo
+Aux/headphones jack for external audio with the display speakers off.
 
 Offline outputs are labelled; reconnect the receiver or choose a wired output.
 A saved Bluetooth output retries every 30 seconds while selected; choosing a
@@ -454,12 +459,13 @@ needs testing with the Pixel; layout fixtures are not evidence of phone delivery
 under **Diagnostics → Recordings**, with Vehicle / OBD, Motion logs and Race
 results sub-tabs. Recording lifetime and CSV export behavior are unchanged.
 
-Connect wireless Android Auto, open Maps in LIVI, then open Vehicle Console
+Connect Android Auto, open Maps in LIVI, then open Vehicle Console
 and tap Navigation. The full selected phone projection fits beside fresh
 speed, RPM and calibrated horizontal G. It preserves the phone image's aspect
 ratio; it displays whatever the phone has selected, rather than a separate
-map API. The picture is **view only**. Return to LIVI to interact with Maps or
-change the phone app. Missing readings stay blank and uncalibrated G is blank.
+map API. The updated compositor relay maps taps, drags and pinch gestures to
+the displayed picture. Restart the display service after updating the relay.
+Missing readings stay blank and uncalibrated G is blank.
 This board's CarPlay remains disabled without authentication hardware.
 
 The base launch script uses LIVI's supported `LIVI_COMPOSITOR_BIN` override to
@@ -475,6 +481,9 @@ video decoder, phone screen scraping or video feed over the App Lab HTTP server.
 The native helper renews a two-second placement lease. Leaving Navigation,
 returning to LIVI, endpoint loss or window closure restores LIVI's latest
 normal geometry/visibility; a window crash expires the lease automatically.
+Android Auto's exit/receiver action closes the native Console window and
+reveals LIVI across the full display. The helper follows LIVI's front selection
+because the phone's video session can remain connected after this action.
 Repeated renewals do not reconfigure an unchanged plane. If the relay is missing,
 no phone video is active, or this is a browser window, an explanatory placeholder
 appears. The native recovery/Return controls remain available independently

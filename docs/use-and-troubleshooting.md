@@ -16,11 +16,15 @@ The current baseline is 1280×800 at 30 fps with hardware decoding. Earlier
 60 fps testing was worse; a lower-resolution 30 fps stream gave similar lag
 and a softer image. The latest update removes the auxiliary phone feed,
 reduces backend work and enables the supported CPU performance governor
-while LIVI runs. The user still reports sluggish scrolling/map movement after
-these changes. A stock-compositor/output trial with the diagnostics app stopped
-also remained sluggish. Hardware H.264 did not resolve it; the HEVC baseline
-was restored. To change
-the frame rate through LIVI's local settings API, use the board terminal:
+while LIVI runs. These changes and a stock-compositor/output trial did not
+resolve the earlier Wi-Fi scrolling/map lag. Hardware H.264 did not resolve
+it; the HEVC baseline was restored. USB AA now feels smoother and keeps music
+clean in the user's bench assessment. Busy USB feed samples reached about
+28–30 records/s, compared with about 8–11 sink records/s in the earlier
+Wi-Fi moving-map trace; these different samples do not measure physical
+display FPS. See the [USB/Wi-Fi comparison](projection-options.md#usb-versus-wi-fi-observed-performance-6-december-2026).
+
+To change the frame rate through LIVI's local settings API, use the board terminal:
 
 ```sh
 python3 ~/unoq-car-computer/scripts/set-projection-fps.py 60 --apply
@@ -66,6 +70,10 @@ The mono Line Out speaker connection feeds the display speakers too. Use
 the MIC-IN/HPH stereo jack for aux without the built-in speakers; Console's
 Headphones/Bluetooth selection switches the speaker amplifier off and moves
 existing projection audio streams to the selected output.
+The app's saved **Display speakers: enabled/disabled** switch silences the
+display speaker DAC when disabled. Enabled permits speaker playback only for
+the display speaker output. Mono LineOut and the display speakers share this
+route; disabling it silences both. Use the stereo jack for external aux audio.
 
 Keep **Disable Audio** off. Start with **Head Unit** volume around 20%, then adjust. The output choice is optional and can be changed in the same menu. Android Auto music through the display speakers was confirmed by the user on December 2, 2026. Jack playback and calls still need separate listening tests.
 
@@ -210,9 +218,10 @@ retries wait for projection to end; **Connect & use** remains available. Pairing
 the selected devices and logs are retained. Explicit device searches/pairing can
 still interrupt the radio while they run.
 
-For a USB comparison or a replacement receiver, see
-[projection options](projection-options.md). The wired trial is staged without
-switching the board's current ADB role.
+For the observed USB performance, powered-dongle setup or a replacement
+receiver, see [projection options](projection-options.md). The timed wired
+trial controller prepares a rollback guard before switching from ADB device
+mode to USB host mode.
 
 Use **Settings → OBD adapter / Audio output → Disconnect** to pause an adapter
 without losing pairing. **Forget…** removes pairing after confirmation; logs
@@ -264,6 +273,6 @@ wpctl status
 | White flash when opening Console | Update `scripts/open-vehicle-console.py`; its native loading background is now black. |
 | Cannot change a mounting axis | Use the in-page touch picker, then Save mounting; stop recording first. |
 | Cloud stays offline | Verify the board itself has DNS and an internet route; phone projection alone is insufficient. |
-| Scrolling feels jerky | Keep the original 30 fps baseline. The tested 60 fps and lower main resolution did not improve it. |
+| Scrolling feels jerky | Keep the full-resolution 30 fps baseline; 60 fps and reduced resolution did not establish an improvement. USB AA felt smoother than Wi-Fi in the bench test; see the performance comparison. |
 
 See [maintenance and rollback](maintenance.md) for service commands and desktop recovery.

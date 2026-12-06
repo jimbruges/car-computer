@@ -38,23 +38,34 @@ class TouchProbe:
         data=b''.join(struct.pack('llHHi',sec,usec,*event) for event in [*events,(0,0,0)])
         os.write(self.fd,data)
 
-    def hold(self,x,y,width,height):
+    def hold(self,x,y,width,height,duration=3.5,move_to=None):
+        if not .05 <= duration <= 3.5:raise ValueError('Touch duration outside probe limit')
         if self.worker and self.worker.is_alive():raise ValueError('Touch probe already active')
-        u,v=x/width,y/height
-        if self.rotation==270:u,v=1-v,u
-        elif self.rotation==90:u,v=v,1-u
-        elif self.rotation==180:u,v=1-u,1-v
-        a,b,c,d,e,f=self.matrix;det=a*e-b*d
-        if abs(det)<1e-9:raise ValueError('Touch calibration is singular')
-        u,v=((u-c)*e-b*(v-f))/det,(a*(v-f)-d*(u-c))/det
-        coords=[round(low+(high-low)*value) for value,(low,high) in zip((u,v),self.ranges)]
-        if any(not low<=value<=high for value,(low,high) in zip(coords,self.ranges)):
-            raise ValueError('Touch target outside physical sensor range')
+        def position(x,y):
+            u,v=x/width,y/height
+            if self.rotation==270:u,v=1-v,u
+            elif self.rotation==90:u,v=v,1-u
+            elif self.rotation==180:u,v=1-u,1-v
+            a,b,c,d,e,f=self.matrix;det=a*e-b*d
+            if abs(det)<1e-9:raise ValueError('Touch calibration is singular')
+            u,v=((u-c)*e-b*(v-f))/det,(a*(v-f)-d*(u-c))/det
+            coords=[round(low+(high-low)*value) for value,(low,high) in zip((u,v),self.ranges)]
+            if any(not low<=value<=high for value,(low,high) in zip(coords,self.ranges)):
+                raise ValueError('Touch target outside physical sensor range')
+            return coords
+        coords=position(x,y)
+        target=position(*move_to) if move_to else None
         def run():
             try:
                 self.send([(3,47,0),(3,57,987),(3,53,coords[0]),(3,54,coords[1]),
                            (3,0,coords[0]),(3,1,coords[1]),(1,330,1)])
-                self.stop.wait(3.5)
+                if target:
+                    steps=max(2,round(duration/.016))
+                    for step in range(1,steps+1):
+                        if self.stop.wait(duration/steps):break
+                        px,py=[round(a+(b-a)*step/steps) for a,b in zip(coords,target)]
+                        self.send([(3,47,0),(3,53,px),(3,54,py),(3,0,px),(3,1,py)])
+                else:self.stop.wait(duration)
             finally:self.send([(3,47,0),(3,57,-1),(1,330,0)])
         self.worker=threading.Thread(target=run,daemon=True,name='native-touch-check');self.worker.start()
 

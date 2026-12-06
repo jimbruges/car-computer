@@ -14,6 +14,7 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
+import time
 from urllib.request import urlopen
 
 STATE = Path('/var/lib/unoq-car-computer/wired-trial')
@@ -24,6 +25,20 @@ OVERRIDE = Path('/run/systemd/system/unoq-car-display.service.d/99-wired-trial.c
 UNIT = 'unoq-wired-trial-rollback.service'
 UNIT_FILE = Path('/etc/systemd/system')/UNIT
 TIMER = 'unoq-wired-trial-timeout'
+ROLE_TIMEOUT_SECONDS = 5.0
+
+
+def wait_for_role(expected):
+    """Allow the controller's asynchronous role change to finish."""
+    deadline = time.monotonic() + ROLE_TIMEOUT_SECONDS
+    while True:
+        actual = ROLE.read_text().strip()
+        if actual == expected:
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ValueError(f'USB role did not become {expected} within {ROLE_TIMEOUT_SECONDS:g}s (last role: {actual})')
+        time.sleep(min(0.1, remaining))
 
 
 def command(*args, **kwargs):
@@ -132,7 +147,7 @@ def switch():
         command('systemctl','restart','unoq-car-display.service')
         TYPEC.write_text('host')
         ROLE.write_text('host')
-        if ROLE.read_text().strip()!='host': raise ValueError('USB host role was not accepted')
+        wait_for_role('host')
         print('USB host enabled. Connect the Pixel with a data cable; select its USB session in LIVI if needed.')
     except (OSError,ValueError,subprocess.CalledProcessError):
         rollback();raise
@@ -146,9 +161,8 @@ def rollback():
         try: path.write_text(value)
         except OSError as error: failures.append(type(error).__name__)
     try:
-        if ROLE.read_text().strip() != state.get('original_role','device'):
-            failures.append('USB role did not return to its original value')
-    except OSError as error: failures.append(type(error).__name__)
+        wait_for_role(state.get('original_role','device'))
+    except (OSError,ValueError) as error: failures.append(str(error))
     OVERRIDE.unlink(missing_ok=True)
     recovery=[('systemctl','daemon-reload')]
     if state.get('adb_active'):

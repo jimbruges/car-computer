@@ -766,3 +766,272 @@ with temporary boot files; it was not induced on the working board. A real nativ
 Race Monitor open/Return to LIVI passed after deployment. The two App Lab archives
 passed ZIP/content/privacy checks; Python/shell syntax and 104 local documentation
 links passed. Existing recordings and MCU firmware were retained.
+
+
+## Qualcomm acceleration audit · December 6, 2026
+
+Read-only checks of the connected board confirmed kernel
+`7.0.14-arduino1+`, the active output pipeline and the compositor renderer.
+The hardware decoder is `v4l2h265dec`, whose inspected device is `/dev/video8`;
+the device's sysfs name is `qcom-venus-decoder`. Output logs report
+1280×720 `DMA_DRM` / NV12 with `memory:DMABuf` and this pipeline:
+
+```text
+appsrc → h265parse → queue → v4l2h265dec → queue → waylandsink
+```
+
+The decoded queue holds at most two buffers and leaks downstream. The active
+pipeline contains no `videoconvert`, CPU RGB conversion or explicit GL upload
+stage. These observations establish hardware decoding and DMA-buffer delivery
+to Wayland; they do not by themselves establish direct display-plane scanout.
+The compositor reports OpenGL ES 3.1, Mesa 26.1.6, vendor `freedreno` and
+renderer `FD702`, confirming GPU rendering. Its physical DSI mode is
+800×1280 at 60 Hz, rotated to the landscape canvas.
+
+LIVI uses its bundled **GStreamer 1.28.9**, rather than the board's system
+**1.26.2**. Inspection using the bundle's library/plugin/scanner paths and a
+separate temporary registry found hardware H.264/H.265/VP9 V4L2 decoders,
+`waylandsink`, `kmssink`, `glupload` and `glcolorconvert`. No Qualcomm `qti`
+or OMX decoder plugins were registered. The pinned LIVI decoder candidates
+also do not include those vendor plugins. Installing a system plugin alone
+would therefore not make this AppImage select it.
+
+GPU devfreq uses `simple_ondemand`, with supported frequencies from 355.2
+to 844.8 MHz. Transition counters show visits to 844.8 MHz, so the GPU is
+not permanently held at its lowest frequency. This cumulative observation
+is not a moving-map benchmark. No GPU policy was changed, and the earlier
+fixed-clock comparison remains unperformed.
+
+The launcher still defaults to `FD_MESA_DEBUG=noubwc,notile`, retaining GPU
+rendering while disabling compressed/tiled render buffers for the previously
+observed display compatibility failure. Remaining acceleration experiments
+are a bounded GPU-clock comparison, verified hardware overlay/scanout usage,
+and revalidation of buffer modifiers on the updated kernel. They require
+actual presentation/flip timing alongside incoming video timing; the December 5
+sink trace alone cannot measure physical display presentation. No runtime
+settings, projection services or phone session were changed by this audit.
+
+### External plugins and Qualcomm Codec2
+
+An isolated check confirmed that the running AppImage's GStreamer can load
+plugins from an external directory. A temporary directory held an unchanged
+copy of its bundled `libgstcoreelements.so`; bundled `gst-inspect-1.0` reported
+that external file as the loaded plugin. A separate registry and the temporary
+directory were automatically cleaned up. This verifies plugin discovery, not
+compatibility of a new Qualcomm plugin or its performance.
+
+GStreamer checks `GST_PLUGIN_PATH_1_0` before `GST_PLUGIN_PATH`. LIVI sets the
+unversioned variable to its bundled plugin directory, so a scoped output wrapper
+can supply the versioned variable containing both an external plugin directory
+and the original bundle directory. The mounted AppImage does not need to be
+modified. Additional libraries would also need a validated library search path;
+ARM64 plugin ABI and all runtime dependencies must be checked against the bundle.
+
+The official Qualcomm `gst-plugins-imsdk` Codec2 engine links against
+`codec2_vndk` and `qtic2module`, and its plugins require Qualcomm GStreamer
+utility libraries. Neither corresponding runtime library was found in the
+board's loader cache or the checked `/usr/lib`, `/lib` and `/opt` directories.
+Its APT cache contains no `qtic2` package. The Debian package called `codec2`
+is a separate audio codec and is not this Qualcomm video backend.
+
+The pinned LIVI decoder candidate list excludes `qtic2vdec`; discovering that
+plugin would not make LIVI select it. Trying this decoder requires verifying
+UNO Q support for the vendor libraries/drivers, staging a compatible plugin
+and its dependencies, and modifying decoder selection in a LIVI build or
+experimental output backend. No compatible vendor stack or frame-rate gain
+has been established. The existing V4L2 decoder already uses Qualcomm Venus.
+
+Primary source files read for this follow-up:
+
+```text
+https://github.com/qualcomm/gst-plugins-imsdk/blob/67189ab335bc31cc13a88b08724d54cd4e852a7c/gst-plugin-codec2/CMakeLists.txt
+https://github.com/qualcomm/gst-plugins-imsdk/blob/67189ab335bc31cc13a88b08724d54cd4e852a7c/gst-plugin-codec2/c2-engine/CMakeLists.txt
+https://github.com/GStreamer/gstreamer/blob/main/subprojects/gstreamer/gst/gstregistry.c
+```
+
+### Wired USB trial follow-up
+
+The Mac established SSH through LIVI's `UNO Q Car Computer` hotspot. App Lab's
+disabled Wi-Fi control corresponds to NetworkManager's explicit unmanaged
+configuration for `wlan0`, which LIVI uses for that hotspot.
+
+With the UNO Q powered through the PD/OTG dongle and the phone connected to
+its data port, the read-only probe reported controller role `device`, Type-C
+data role `host [device]`, power role `[sink]`, and no enumerated USB devices.
+The phone charged but Android Auto stayed closed. A timed activation ran both
+role writes, then failed its immediate host-role readback. Automatic rollback
+restored device mode, ADB and projection; SSH remained available. There is no
+USB accessory negotiation to assess in that attempt.
+
+The controller now waits up to five seconds using monotonic time for both
+host activation and device restoration. A timeout reports the last controller
+role. All ten focused controller tests pass, including delayed activation,
+failed activation with rollback, delayed recovery, and recovery timeout that
+preserves the rollback timer and still requests ADB/display restart. The fix
+was downloaded to the board with a verified SHA-256 checksum, installed with
+`prepare`, and activated through the user's SSH session. After reconnecting
+the Mac to the hotspot, the probe again reported device mode, no enumerated
+USB devices, and active ADB/display/SSH. The boot identity did not change.
+The retry's journal reports `[Errno 110] Connection timed out`, rather than the
+new five-second readback error. Its kernel log contains no new xHCI startup;
+the first trial did briefly register and remove two xHCI root buses. The live
+controller device-tree `dr_mode` is `otg`. These observations establish that
+host initialization can occur, but do not establish a usable host connection
+through this powered dongle. The user identified the first adapter as XMSJSIY
+Amazon ASIN `B0BYMV14NT`, with PD input and a USB-A data port.
+
+The user subsequently fitted the documented GND/VOL_DOWN JCTL jumper and fully
+removed/reapplied power while retaining the first PD dongle. The board still
+reported device mode. An `evtest --query` of the gpio-keys Volume Down input
+returned 10 (pressed), confirming that Linux detects the fitted jumper. No
+xHCI startup appeared in that boot, and the inactive wired-trial state did not
+invoke a role change at boot. The ADB gadget script contains no explicit write
+to the USB role control.
+
+After changing to a different dongle and booting again, the board reports
+controller role `host`, Type-C `[host] device`, and power `[sink]`. The phone
+enumerates as `18d1:2d00` at 480 Mbit/s. LIVI completes USB accessory negotiation,
+TLS and Android Auto protocol 6.2, service discovery and H.265/audio channel setup, then closes
+the session on a five-second ping timeout with `video=0 audio=0`. The installed
+helper SHA-256 matches the 10.6.0 AppImage helper. USB runtime power is `on` /
+`active`, so autosuspend is not enabled for this device.
+
+Temporary LIVI debug logging was enabled through its protocol-11 API with the
+original setting saved for restoration. A reconnect reproduces the timeout;
+the phone requests the advertised Wi-Fi credentials before its last sensor
+subscription messages, but this ordering does not establish a wireless
+handover as the cause. There are no reported USB read/write errors in the
+inspected session log.
+
+The user subsequently reported projection working after re-enabling the
+phone's wireless Android Auto setting. Logs confirm `Android Auto projects
+over usb`, the selected H.265 codec, and the first decoded frame. One successful
+47-second session received 1,064 video and 910 audio records before a physical
+unplug; the subsequent USB session also decoded video. This is an observed
+setting dependency for this phone/session, not proof that wired Android Auto
+generally requires the wireless toggle. The temporary H.264 comparison never
+became active: no override or timer was present, and both successful sessions
+used the original hardware H.265 path with 1280×720 NV12 DMA buffers.
+
+Around the user's map-panning exercise, four consecutive five-second feed
+reports contained 149, 139, 149 and 141 incoming/pushed video records with zero
+reported drops (approximately 28–30 records/s). Other recent intervals were
+around 12 records/s. The counter window was not explicitly synchronized to
+the user's gestures, and these counts are not physical presentation timing;
+they are preliminary evidence of improved video delivery compared with the
+earlier 8–11 fps wireless moving-map trace. The audio counters showed no
+rebuffers or underruns in the inspected active session; subjective sustained
+audio quality still needs assessment.
+
+The original debug-logging setting was restored through LIVI's API. The unused
+codec comparison and temporary restricted SSH key/diagnostic helper were
+removed. The ordinary authenticated SSH session remains available. The jumper
+remained fitted during the successful replacement-dongle test; whether it is
+necessary with that dongle is untested.
+
+Upstream Linux DWC3 source supports the timing concern: its role-switch setter
+calls `dwc3_set_mode()` and returns, while that function queues `drd_work` and
+the getter reads `current_dr_role`. This is evidence for waiting after the
+write, not proof that delayed switching caused this board's failure.
+
+```text
+https://github.com/torvalds/linux/blob/v7.0/drivers/usb/dwc3/drd.c
+https://github.com/torvalds/linux/blob/v7.0/drivers/usb/dwc3/core.c
+```
+
+## Vehicle Console touch and speaker follow-up (6 December 2026)
+
+The user reports smoother wired Maps and clean music. Added a persistent
+display-speaker switch and route enforcement even for an offline Bluetooth
+selection. On-board checks confirmed disabling speakers saves
+`speakers_enabled=false` and turns `LO_RDAC` off. Restoring the previous
+enabled preference turned it back on for the selected display speaker sink.
+Both headphone DACs were previously on alongside the speaker DAC; the UNO Q
+UCM LineOut enable sequence explicitly enables `LO_RDAC`.
+
+Added native Navigation touch remapping in the compositor relay. Socket tests
+cover split event frames, multi-touch, crop round trips, drag edge clamping,
+outside starts, cancellation on lease expiry and recovery from a blocked
+core. The app update passed 43 targeted tests on the board and its real
+WebKit UI check. The subsequent local regression run passed 88 tests, with
+the additional three bounded frame-rate restore tests checked separately.
+Physical Navigation taps/pans still require restarting the display service
+and checking the projected map; implementation tests alone do not establish
+physical touch behaviour.
+
+The five-minute 60 fps trial restarted wired projection successfully. Its
+initial report contained 148 incoming/pushed records and three feed drops;
+later inspected idle windows contained roughly 45–59 records per five seconds
+with no feed drops. These unsynchronized samples do not demonstrate 60 fps
+map rendering. Audio telemetry in the inspected session reported no rebuffers
+or underruns. Retain the 30 fps baseline until a moving-map comparison shows
+an improvement.
+The user-service timer subsequently restored `projectionFps=30`; its journal
+and a fresh LIVI configuration read both confirmed the rollback.
+
+BlueZ still listed only the OBD adapter as paired during inspection. LIVI's
+pairing prompts timed out without a phone-side confirmation. The pinned AA
+protocol handler replies `already_paired=true` unconditionally, so its
+“already paired” log message is not evidence of a BlueZ bond. Manual pairing
+from the phone's Bluetooth settings and matching-code confirmation remain
+to be checked; no unmatched pairing request was automatically accepted.
+
+### Physical input correction and Pixel pairing follow-up
+
+The user reported that Navigation touch still failed after restarting the
+display. Live compositor logs showed `open-vehicle-console.py` classified as
+a **dialog**; stock `ui_transparent_at` deliberately declines to claim dialog
+touches. The previous relay-only mapping could not receive these contacts.
+Added a WebKit touch/pointer bridge to the native window's existing worker
+and private relay socket, preserving frame order and coalescing pending move
+frames. Requests are tied to the active placement lease; changed/expired
+geometry is rejected, and closing the view cancels held contacts. Added a
+bounded Goodix tap check that observes down/up queued through this actual
+path. The corrected local regression run passed 46 tests; 21 relay/worker
+tests cover native input requests and stale-view rejection.
+
+The user unplugged USB and successfully paired the Pixel. BlueZ subsequently
+reported the Pixel 7a paired, bonded, trusted and connected, and LIVI resumed
+USB video. The saved projection configuration remained 1280×800 at 30 fps;
+the decoded video tier is 1280×720. The current original crop is left=64,
+top=0, visible=1152×720; Navigation displays the full 1280×720 picture and
+converts input through that original crop.
+
+After loading the corrected relay, the initial physical Goodix tap check
+passed for both down and up through WebKit and the native bridge. The user
+then confirmed **taps and drags work in Vehicle Console Navigation**. The
+relay subsequently counted 209 native frames, with 12 downs, 205 moves and
+12 ups. The final lease was inactive, with every observed down matched by
+an up. These counters establish input delivery; the user's confirmation
+establishes the map reacted. Physical pinch behaviour has not been confirmed.
+An additional worker-recovery test passed after adding a retry delay for a
+disconnected relay (22 local relay/worker tests). The opt-in physical probe
+now also exercises move events; its automated drag run was deferred because
+the user had opened the Console for the successful manual test.
+
+### Android Auto exit from the Navigation portal
+
+The user reported that AA's exit action revealed a crop of LIVI's full UI
+inside the Navigation aperture. The native helper previously checked only
+session video availability, which remains true when AA yields to LIVI.
+It now reads the core's main front selection with a bounded IPC timeout and,
+after seeing projection, releases the placement lease and closes the native
+Console when the front returns to LIVI. This exit preserves LIVI's selected
+page instead of issuing another projection command. Resolution and UI zoom
+are unchanged. All 24 projection relay/worker tests passed locally and on the
+UNO Q, including
+initial front-transition timing, exit cleanup and temporary IPC failure.
+The updated IPC helper, projection worker and native launcher were deployed
+with a backup of their previous versions. The already-open Console predates
+the update; a live check of that window reproduced `front.main=livi` and an
+active placement lease while `sessions.video=true`. That is direct evidence
+of LIVI being revealed through the portal. After reopening the Console, the
+user confirmed AA now hands back to LIVI correctly across the full display.
+
+The final pre-push regression run used Homebrew Python 3.11 and completed
+235 tests successfully with one skip. The Mac's default Python 3.9 run hit
+two existing radio-kernel tests that require `tarfile.extractall(filter=...)`;
+those tests passed with Python 3.11. All pending Python files parsed and
+`git diff --check` passed. The USB/Wi-Fi comparison is summarized in
+[projection options](projection-options.md#usb-versus-wi-fi-observed-performance-6-december-2026),
+including the different measurement stages and the retained 30 fps baseline.

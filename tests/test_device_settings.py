@@ -51,6 +51,20 @@ class FakeBluetooth:
 
 
 class SettingsTests(unittest.TestCase):
+    def test_speaker_disable_persists_and_survives_output_changes(self):
+        self.settings.state['audio'].update(default='alsa_output.platform-sound.HiFi__LineOut__sink')
+        with patch('carcomputer.device_settings.command',return_value='Mono: Playback [on]') as cmd:
+            self.settings.action('audio_speakers',{'enabled':False});self.finish()
+            self.assertFalse(json.loads(self.path.read_text())['speakers_enabled'])
+            self.assertEqual(json.loads(self.path.read_text())['gps_file'],'existing-gps')
+            self.assertFalse(DeviceSettings(self.path).speakers_enabled)
+            self.settings._analog_route('alsa_output.platform-sound.HiFi__LineOut__sink')
+            self.assertEqual(cmd.call_args.args[-2:],('LO_RDAC','off'))
+            self.settings._analog_route(SINK)
+            self.assertEqual(cmd.call_args.args[-2:],('LO_RDAC','off'))
+        with self.assertRaises(ValueError):self.settings.action('audio_speakers',{'enabled':1})
+        with self.assertRaises(ValueError):self.settings.action('audio_speakers',{'enabled':False,'id':''})
+
     def test_failed_obd_retries_wait_for_projection_end_but_manual_reconnect_still_selects(self):
         self.pair();self.finish()
         self.settings.projection_active=True

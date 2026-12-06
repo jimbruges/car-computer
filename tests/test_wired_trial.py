@@ -3,13 +3,65 @@ import importlib.util
 from pathlib import Path
 import unittest
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 spec=importlib.util.spec_from_file_location('wired_trial',Path(__file__).resolve().parents[1]/'scripts/wired-projection-trial.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 
 
 class WiredTrialTests(unittest.TestCase):
+    def test_delayed_host_role_does_not_trigger_rollback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            role=Mock()
+            role.read_text.side_effect=['device','device','host']
+            with patch.object(module,'ROLE',role),patch.object(module,'TYPEC',Mock()), \
+                 patch.object(module,'OVERRIDE',Path(temporary)/'override'),patch.object(module,'command'), \
+                 patch.object(module,'read_state',return_value={'active':True}),patch.object(module,'rollback') as rollback, \
+                 patch.object(module.time,'monotonic',side_effect=[0,0,0.1]),patch.object(module.time,'sleep') as sleep:
+                module.switch()
+                self.assertEqual(sleep.call_count,2)
+                rollback.assert_not_called()
+
+    def test_host_role_timeout_triggers_rollback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            role=Mock();role.read_text.return_value='device'
+            with patch.object(module,'ROLE',role),patch.object(module,'TYPEC',Mock()), \
+                 patch.object(module,'OVERRIDE',Path(temporary)/'override'),patch.object(module,'command'), \
+                 patch.object(module,'read_state',return_value={'active':True}),patch.object(module,'rollback') as rollback, \
+                 patch.object(module.time,'monotonic',side_effect=[0,0,5]),patch.object(module.time,'sleep') as sleep:
+                with self.assertRaisesRegex(ValueError,'within 5s.*last role: device'):
+                    module.switch()
+                sleep.assert_called_once_with(0.1)
+                rollback.assert_called_once_with()
+
+    def test_delayed_device_restore_completes_recovery(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);role=Mock()
+            role.read_text.side_effect=['host','device']
+            with patch.object(module,'STATE',root/'state'),patch.object(module,'ROLE',role),patch.object(module,'TYPEC',Mock()), \
+                 patch.object(module,'OVERRIDE',root/'override'),patch.object(module,'command') as command, \
+                 patch.object(module.subprocess,'run') as run,patch.object(module.time,'monotonic',side_effect=[0,0]), \
+                 patch.object(module.time,'sleep'):
+                module.save({'active':True,'original_role':'device','adb_active':True})
+                module.rollback()
+                self.assertFalse(module.read_state()['active'])
+                command.assert_any_call('systemctl','start','--no-block','adbd.service')
+                run.assert_called_once()
+
+    def test_device_restore_timeout_retains_recovery_timer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);role=Mock();role.read_text.return_value='host'
+            with patch.object(module,'STATE',root/'state'),patch.object(module,'ROLE',role),patch.object(module,'TYPEC',Mock()), \
+                 patch.object(module,'OVERRIDE',root/'override'),patch.object(module,'command') as command, \
+                 patch.object(module.subprocess,'run') as run,patch.object(module.time,'monotonic',side_effect=[0,5]):
+                module.save({'active':True,'original_role':'device','adb_active':True})
+                with self.assertRaisesRegex(ValueError,'State and timeout kept'):
+                    module.rollback()
+                self.assertTrue(module.read_state()['active'])
+                command.assert_any_call('systemctl','start','--no-block','adbd.service')
+                command.assert_any_call('systemctl','restart','--no-block','unoq-car-display.service')
+                run.assert_not_called()
+
     def test_prepare_can_be_repeated_from_the_installed_controller(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary)

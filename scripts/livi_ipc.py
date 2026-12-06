@@ -68,10 +68,10 @@ def action(connection, identifier, value):
 
 
 @contextmanager
-def connect(client):
+def connect(client, *, timeout=10):
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.settimeout(10)
+        connection.settimeout(timeout)
         connection.connect(str(runtime / "livi/core.sock"))
         send(connection, {"type": "hello", "protocol": PROTOCOL, "client": client})
         # Welcome contains secrets: consumers must never print or save it whole.

@@ -118,6 +118,8 @@
         <div class="settings-grid">
           <article><h2>Where audio plays</h2><p id="audio-status" class="status">Checking audio outputs…</p><p class="note">Lineout feeds the display speakers. For wired car audio use Aux / headphones (stereo jack). Bluetooth output mutes the display speaker DAC.</p>
             <form id="audio-output"><label>Audio output<select name="output"><option value="">System default</option></select></label><button type="submit">Use output</button></form>
+            <div class="actions"><button id="audio-speakers" aria-pressed="true">Display speakers: enabled</button></div>
+            <p id="audio-speakers-status" class="note">Speakers play only when display speaker output is selected. Aux and Bluetooth keep speakers silent.</p>
             <p class="note">Lineout: display speakers. Headphones: stereo aux jack. A Bluetooth receiver must support A2DP media playback.</p>
             <label class="volume-control">Output volume <output id="audio-volume-value">--</output><input id="audio-volume" type="range" min="0" max="100" step="5" value="25"></label>
             <div class="actions"><button id="audio-test">Play test tone</button></div>
