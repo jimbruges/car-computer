@@ -101,7 +101,7 @@ another RFCOMM channel; 1 is the starting value.
 
 This driver supports Bluetooth Classic SPP/RFCOMM ELM327. BLE-only variants
 need a different transport. Projection phones stay managed by LIVI and are
-excluded from these lists. The user confirmed an actual ELM327 connection and
+excluded from these lists. I confirmed an actual ELM327 connection and
 diagnostic scan in the car on December 4, 2026.
 
 ### Available readings and instrument layout
@@ -225,7 +225,7 @@ and saved target, keeping the other devices and all logs/scans. Projection
 phones are managed in LIVI and are excluded from these controls.
 The connection job keeps its scoped agent through profile negotiation and
 retries a busy A2DP profile once. Failures are logged with their BlueZ cause and
-shown separately from pairing success. The user's My_Radiosat paired in the
+shown separately from pairing success. My My_Radiosat paired in the
 car, but media negotiation failed on December 4. These changes still need a
 repeat car test. Call/microphone routing and simultaneous projection/OBD/A2DP
 also remain unverified.

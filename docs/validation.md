@@ -8,12 +8,12 @@
 - A one-cycle telemetry bridge run on the board creates its local latest snapshot/history. LIVI's endpoint correctly reports connection refused while the GUI/core is not running; no live OBD data or location was fabricated.
 - The DSI panel and Goodix touchscreen are detected; raw axis ranges were read without recording touch events.
 - Installation completed and the board rebooted. The direct display and telemetry services are running; LIVI's compositor and UI attach to DSI-1 in landscape.
-- The first rendered kiosk was corrupted. Kernel logs rejected framebuffer modifier `0x0500000000000003` for AR24/XR24, and the compositor logged a legacy framebuffer fallback. After restarting with Freedreno `noubwc,notile`, the user confirmed the picture and aligned touch. No further framebuffer errors appeared during the wireless Android Auto session.
+- The first rendered kiosk was corrupted. Kernel logs rejected framebuffer modifier `0x0500000000000003` for AR24/XR24, and the compositor logged a legacy framebuffer fallback. After restarting with Freedreno `noubwc,notile`, I confirmed the picture and aligned touch. No further framebuffer errors appeared during the wireless Android Auto session.
 - The installed display service was corrected to remove an `ExecStopPost` console start that canceled automatic recovery. The board-only updater installed/validated the unit and restarted it successfully.
 - After reboot, ALSA enumerates `Arduino-Imola-HPH-LOUT`; PipeWire provides headphone/lineout sinks and a headset microphone source. Sound through the jacks has not been tested.
-- A Pixel 7a paired and established wireless Android Auto via the 2.4 GHz AP (channel 6); configured 5 GHz channel 36 was rejected. Logs show the TLS session, first video frame and `v4l2h265dec` hardware decoding to NV12 DMA buffers at 1280×720. The user confirms phone connection and, after the audio format fix, music through the display speakers.
+- A Pixel 7a paired and established wireless Android Auto via the 2.4 GHz AP (channel 6); configured 5 GHz channel 36 was rejected. Logs show the TLS session, first video frame and `v4l2h265dec` hardware decoding to NV12 DMA buffers at 1280×720. I confirmed the phone connection and, after the audio format fix, music through the display speakers.
 - Official Waveshare documentation confirms two built-in speakers and the LineOut speaker connection. LIVI's existing Audio Output selector exposes headphone/lineout routes; no new projection UI is required for optional speaker output.
-- Controlled S16_LE ALSA PCM 0 playback was audible; PipeWire's default S24_LE playback through the same PCM was silent. Both PipeWire playback nodes were then constrained to S16LE/48 kHz, and actual `/proc/asound/.../hw_params` confirmed S16_LE. The user heard tones through both routes and Android Auto music through the display speakers. The user later selected System default, which resolved to the headphone PCM. A fresh WirePlumber restart followed by a continuous LineOut tone was audible without resetting codec controls. The format override is installed in the user's persistent configuration and included in deployment/installation; the experimental codec-reset service is removed.
+- Controlled S16_LE ALSA PCM 0 playback was audible; PipeWire's default S24_LE playback through the same PCM was silent. Both PipeWire playback nodes were then constrained to S16LE/48 kHz, and actual `/proc/asound/.../hw_params` confirmed S16_LE. I heard tones through both routes and Android Auto music through the display speakers. I later selected System default, which resolved to the headphone PCM. A fresh WirePlumber restart followed by a continuous LineOut tone was audible without resetting codec controls. The format override is installed in the `arduino` user's persistent configuration and included in deployment/installation; the experimental codec-reset service is removed.
 - The existing board tests passed again: fifteen telemetry tests, with the optional Cloud SDK integration test skipped because that SDK is not installed on the board. Local Python/Bash syntax checks passed. The Mac sandbox blocked the loopback HTTP test; that test passed on the board.
 - Animation tuning: the Wi-Fi link showed approximately −46 to −48 dBm, 72.2 Mbit/s and no reported retries. An eight-second CPU sample showed about 5% of one core for LIVI output and 3.4% for the compositor; memory/swap pressure was absent. User found full-resolution 60 fps worse and reduced-resolution 30 fps similarly jerky with poor image quality. Hardware decoding at the reduced 800×480 tier was confirmed. Restored the 1280×800 canvas / 1280×720 stream at 30 fps. No smoothness improvement is claimed from these trials; sustained frame pacing remains to be investigated.
 - Auxiliary-stream trial: `dashboard.main=true` causes LIVI to advertise the Android Auto instrument-cluster stream despite the single physical display. Initial settings were 1280×720/60 fps, and earlier logs showed both main and cluster video feeds. Reduced the auxiliary configuration to 800×480/30 fps; new-session logs confirm that tier while the main decoder remains 1280×720. Main image quality is restored, and the native OBD dashboard remains enabled. User assessment of this auxiliary trial is pending. The CLI includes explicit trial/rollback options; installer defaults are unchanged.
@@ -30,7 +30,7 @@
 - The user startup service recognises an app already started in App Lab, waits for WebUI readiness and restarted successfully; user lingering is enabled. Startup configuration and service restart are checked separately from a physical power-cycle. The final app reports fresh motion data with no malformed batches; LIVI's display service remains active.
 - The complete board suite passed 43 tests; the optional Cloud SDK test was skipped (44 total). New contracts cover source expiry/priority, delayed CAN polling, diagnostics parsing/ownership, stationary calibration, MCU timestamps/rollover and bounded recording/export. Local Python syntax and documentation links also passed.
 
-Pending: power-cycle reconnect and sustained projection/app tests; 5 GHz AP operation; jack playback, microphone capture, navigation/call audio, car A2DP and Bluetooth concurrency; ignition-on ELM327 queries; a location producer; real Arduino Cloud delivery; CAN hardware/signal map; positioning-based performance timing. CarPlay is disabled because the user ruled out the MFi authentication hardware LIVI requires.
+Pending: power-cycle reconnect and sustained projection/app tests; 5 GHz AP operation; jack playback, microphone capture, navigation/call audio, car A2DP and Bluetooth concurrency; ignition-on ELM327 queries; a location producer; real Arduino Cloud delivery; CAN hardware/signal map; positioning-based performance timing. CarPlay is disabled because I ruled out the MFi authentication hardware LIVI requires.
 
 ## Device settings and endpoint recovery · December 3, 2026
 
@@ -49,7 +49,7 @@ Pixel pairing was preserved. The ELM327 and an A2DP receiver were not present,
 so actual OBD/car-audio pairing and concurrent projection/OBD/audio remain
 pending. Live audio selection switched LIVI to its Lineout sink, and a
 two-second PipeWire tone completed. This verifies software routing; the tone
-was not separately confirmed by the user in this test. The previous audio
+was not separately confirmed by me in this test. The previous audio
 selection was restored.
 
 The native window now checks the actual bounded `/api/state` response before
@@ -133,7 +133,7 @@ progress and lap-summary borders. Fixtures are confined to browser memory and
 never sent to the backend or included in screenshots.
 
 Thirty real Race Monitor navigation/render cycles passed with live samples.
-The user reported navigation working again after the update. The initial
+I reported navigation working again after the update. The initial
 reported crash was not independently reproduced. A deliberate termination of
 the owned WebKit renderer showed native recovery with an enabled exit while
 the HTTP endpoint remained healthy. One screenshot process emitted
@@ -158,7 +158,7 @@ test was skipped. Eighteen race/motion/polling contracts also passed on the Mac.
 Both Python-only and optional-MCU App Lab ZIPs were rebuilt and checked for
 race code, all eight themes, fonts and exclusion of data/cache. Documentation
 file links, Python syntax and whitespace passed. The normal backend, telemetry
-and native launcher were restored with the user's settings intact.
+and native launcher were restored with my settings intact.
 
 ## Shared trip statistics · December 3, 2026
 
@@ -247,7 +247,7 @@ playback stream attached to the real Lineout sink, rather than Dummy Output.
 
 ### Button loudness adjustment · December 3, 2026
 
-The user found the initial soft click inaudible and the beeps too quiet.
+I found the initial soft click inaudible and the beeps too quiet.
 The updated waveforms are normalized to a 0.92 peak instead of a hidden 0.24
 multiplier. Soft click now uses a 65 ms rounded tonal/noise pulse; LCD beep
 lasts 100 ms with sustained amplitude, and Twin chime uses two 80 ms notes
@@ -264,14 +264,14 @@ one trusted button sound. PipeWire showed the browser stream at 100%, unmuted,
 on the real Lineout sink. All three revised sounds were played at full button
 volume for listening; the active trip ID was preserved during deployment.
 
-After the user's reboot, the onboard soundcard registered normally and the
+After my reboot, the onboard soundcard registered normally and the
 recovery service correctly skipped its DSP reset. Lineout retained 100% output
 volume. The revised UI helper checks minimum RMS and peak bounds so a future
 waveform edit cannot silently reintroduce the original low output level.
 
 ## Car capabilities, vehicle logs and diagnostics · December 4, 2026
 
-The user confirmed an ELM327 connection and working diagnostic scan in the car.
+I confirmed an ELM327 connection and working diagnostic scan in the car.
 The retained host SQLite history contains 363 connected snapshots from
 08:42:18 to 08:50:40 UTC. Five fields have successful observations: speed
 (0 km/h throughout the retained segment), RPM (676–1335), coolant (84–99 °C),
@@ -304,7 +304,7 @@ LIVI works. The actual five-field dashboard and settings screenshots were
 refreshed without fabricated values. The updater preserved settings, recordings
 and host history; no MCU firmware, display or audio DSP was reset.
 
-The user also confirmed car Bluetooth pairing but failed media connection.
+I also confirmed car Bluetooth pairing but failed media connection.
 My_Radiosat advertises A2DP, and both PipeWire/BlueZ audio roles and codecs are
 installed. The Bluetooth journal records service discovery I/O failure, AVDTP
 connection failure (`Function not implemented`) and a busy A2DP profile. This
@@ -426,7 +426,7 @@ The native web view’s loading background was set before its first page load.
 A capture of the actual GTK window at that stage was 1280×800 with every RGB
 channel zero throughout. Normal page loading and native Return to LIVI then
 completed successfully. This checks the native paint, not a video recording
-of the physical screen. The user’s earlier white flash has not yet been
+of the physical screen. My earlier white flash has not yet been
 separately retested by them.
 
 The Python-only App Lab update preserved existing logs/settings and the MCU
@@ -499,7 +499,7 @@ future discovery/live rendering, popup opacity, fixed-screen fit and touch
 sizes. A separate 18-assertion integration check used real per-panel API saves,
 verified persistence and restored the original overrides; base layouts did not
 change. The complete board suite passed 160 tests with one optional Cloud SDK
-skip. These input probes do not claim physical finger confirmation by the user.
+skip. These input probes do not claim physical finger confirmation by me.
 
 The picker/settings captures, portable ZIPs and extension instructions were
 refreshed. The normal native launcher was restored with existing recordings,
@@ -584,7 +584,7 @@ this bench session.
 LIVI's PCM threads previously reported real-time priority denied. Its system
 service did not inherit the user manager's audio limits. `LimitRTPRIO=20`
 now permits its output threads to run FIFO 10; PipeWire remains FIFO 88.
-The user reported that this change alone was still choppy. Short `pw-top`
+I reported that this change alone was still choppy. Short `pw-top`
 checks showed zero xruns and S16LE / 48 kHz playback.
 
 The output relay first ran in byte-exact pass-through mode and measured
@@ -622,7 +622,7 @@ including every catalog page, per-panel hold/picker restoration, large
 Performance metrics, the engine-off confirmation dialog and fixed layouts.
 Vehicle-capability fixtures exercised UI coverage only and never entered
 the backend or recordings. Sustained audio and scrolling/animation remain unacceptable according to
-the user; car A2DP, real Mode 04 clearing and real timing acceptance require
+me; car A2DP, real Mode 04 clearing and real timing acceptance require
 separate vehicle tests.
 
 
@@ -639,15 +639,15 @@ kernel/device trees on failure; it was disabled after the successful boot.
 The backup was copied to the reusable helper's standard root-owned path.
 
 The kernel trial still showed 733 ms music arrival gaps and 650–670 ms output
-silences in a 46.8-second capture. The user reported improved resting audio,
+silences in a 46.8-second capture. I reported improved resting audio,
 but glitches while moving Maps and sluggish UI. A hardware `v4l2h264dec`
 comparison retained 1280×720 NV12 DMA buffers and 30 fps; its 46.9-second capture
-had several 660–680 ms silences, and the user reported it was still poor.
+had several 660–680 ms silences, and I reported it was still poor.
 The native codec report was restored. LIVI 10.6.0 remained the deployed baseline; the later temporary release comparison is recorded below.
 
 Temporarily stopped Vehicle Console, telemetry and the launcher, and used
 stock LIVI output/compositor without either relay. CPU busy time was 6.9%
-over eight seconds, with no observed memory/thermal pressure. The user still
+over eight seconds, with no observed memory/thermal pressure. I still
 reported sluggish map movement and audio glitches. A 41.9-second native sink
 capture had no long digital-silence gaps, which does not contradict subjective
 stutter or prove the phone's media content was continuous. The normal services
@@ -662,7 +662,7 @@ a short interval. Failed reconnect attempts are now limited to one per retry
 cycle; successful pairing and internet preferences remain. Neither this change
 nor the AP U-APSD/DTIM experiments is claimed as a projection fix. No AP
 power-saving override was retained. Android Auto's Unrestricted battery setting
-helped audio somewhat according to the user; frequent stutter still remained.
+helped audio somewhat according to me; frequent stutter still remained.
 
 The music relay's recovery was corrected: a short underrun resumes incoming
 backlog immediately instead of adding another complete prefill delay. Optional
@@ -670,7 +670,7 @@ backlog immediately instead of adding another complete prefill delay. Optional
 At that stage thirteen relay tests passed, including real Unix socket forwarding
 and recovery. The subsequent reserve recovery and its tests are recorded below. A 46.8-second capture of the corrected 1,000 ms reserve had
 no digital-silence gaps. This is a bounded monitor capture, not proof of sustained
-car playback or a fix for animation. The user subsequently reported frequent interruptions with that reserve. The
+car playback or a fix for animation. I then reported frequent interruptions with that reserve. The
 reusable kernel helper's initial boot-entry and active recording/timer guards
 passed two tests; a second full package installation was not performed on this
 already-updated board.
@@ -694,7 +694,7 @@ After one failed OBD attempt, automatic retries now wait during active phone
 projection. Previously working adapters get one recovery attempt; manual
 Reconnect and normal retries outside projection remain. Unavailable saved
 audio receivers use the same projection-aware deferral after their initial
-attempt. The user's selected devices, pairing and enabled preferences remain.
+attempt. My selected devices, pairing and enabled preferences remain.
 Twenty-five device-setting contracts passed, including manual retry behavior.
 
 The music reserve now defaults to 1,000 ms. Recovery after an underrun requires
@@ -708,13 +708,13 @@ A subsequent 90-second live check contained 18 counter reports and about
 underruns, refills, trims or timestamp resets. OBD retry deferral remained true
 throughout, with no new failed-connection journal events; Movement remained
 roughly 87–90 Hz. All normal display/telemetry/app/launcher services were active.
-The user then reported more stable audio, but a painfully slow map. Sustained
+I then reported more stable audio, but a painfully slow map. Sustained
 car audio and map responsiveness are still acceptance work.
 
 A temporary stock 10.5.0 comparison did not establish a release regression: its
 measurement window included reconnect and the first statistics read belonged
 to the previous log. Original 10.6.0 binary/helper/config were restored, and its
-pinned AppImage digest matched. The user confirmed the briefly rotated screen
+pinned AppImage digest matched. I confirmed the briefly rotated screen
 returned to normal. No release change is retained. A separate channel-40 trial
 was refused after the driver reinstated NO-IR; working channel 6 was restored.
 
@@ -869,7 +869,7 @@ role. All ten focused controller tests pass, including delayed activation,
 failed activation with rollback, delayed recovery, and recovery timeout that
 preserves the rollback timer and still requests ADB/display restart. The fix
 was downloaded to the board with a verified SHA-256 checksum, installed with
-`prepare`, and activated through the user's SSH session. After reconnecting
+`prepare`, and activated through my SSH session. After reconnecting
 the Mac to the hotspot, the probe again reported device mode, no enumerated
 USB devices, and active ADB/display/SSH. The boot identity did not change.
 The retry's journal reports `[Errno 110] Connection timed out`, rather than the
@@ -877,10 +877,10 @@ new five-second readback error. Its kernel log contains no new xHCI startup;
 the first trial did briefly register and remove two xHCI root buses. The live
 controller device-tree `dr_mode` is `otg`. These observations establish that
 host initialization can occur, but do not establish a usable host connection
-through this powered dongle. The user identified the first adapter as XMSJSIY
+through this powered dongle. I identified the first adapter as XMSJSIY
 Amazon ASIN `B0BYMV14NT`, with PD input and a USB-A data port.
 
-The user subsequently fitted the documented GND/VOL_DOWN JCTL jumper and fully
+I then fitted the documented GND/VOL_DOWN JCTL jumper and fully
 removed/reapplied power while retaining the first PD dongle. The board still
 reported device mode. An `evtest --query` of the gpio-keys Volume Down input
 returned 10 (pressed), confirming that Linux detects the fitted jumper. No
@@ -903,7 +903,7 @@ subscription messages, but this ordering does not establish a wireless
 handover as the cause. There are no reported USB read/write errors in the
 inspected session log.
 
-The user subsequently reported projection working after re-enabling the
+I then reported projection working after re-enabling the
 phone's wireless Android Auto setting. Logs confirm `Android Auto projects
 over usb`, the selected H.265 codec, and the first decoded frame. One successful
 47-second session received 1,064 video and 910 audio records before a physical
@@ -913,11 +913,11 @@ generally requires the wireless toggle. The temporary H.264 comparison never
 became active: no override or timer was present, and both successful sessions
 used the original hardware H.265 path with 1280×720 NV12 DMA buffers.
 
-Around the user's map-panning exercise, four consecutive five-second feed
+Around my map-panning exercise, four consecutive five-second feed
 reports contained 149, 139, 149 and 141 incoming/pushed video records with zero
 reported drops (approximately 28–30 records/s). Other recent intervals were
 around 12 records/s. The counter window was not explicitly synchronized to
-the user's gestures, and these counts are not physical presentation timing;
+my gestures, and these counts are not physical presentation timing;
 they are preliminary evidence of improved video delivery compared with the
 earlier 8–11 fps wireless moving-map trace. The audio counters showed no
 rebuffers or underruns in the inspected active session; subjective sustained
@@ -941,7 +941,7 @@ https://github.com/torvalds/linux/blob/v7.0/drivers/usb/dwc3/core.c
 
 ## Vehicle Console touch and speaker follow-up (6 December 2026)
 
-The user reports smoother wired Maps and clean music. Added a persistent
+I found smoother wired Maps and clean music. Added a persistent
 display-speaker switch and route enforcement even for an offline Bluetooth
 selection. On-board checks confirmed disabling speakers saves
 `speakers_enabled=false` and turns `LO_RDAC` off. Restoring the previous
@@ -978,7 +978,7 @@ to be checked; no unmatched pairing request was automatically accepted.
 
 ### Physical input correction and Pixel pairing follow-up
 
-The user reported that Navigation touch still failed after restarting the
+I reported that Navigation touch still failed after restarting the
 display. Live compositor logs showed `open-vehicle-console.py` classified as
 a **dialog**; stock `ui_transparent_at` deliberately declines to claim dialog
 touches. The previous relay-only mapping could not receive these contacts.
@@ -990,7 +990,7 @@ bounded Goodix tap check that observes down/up queued through this actual
 path. The corrected local regression run passed 46 tests; 21 relay/worker
 tests cover native input requests and stale-view rejection.
 
-The user unplugged USB and successfully paired the Pixel. BlueZ subsequently
+I unplugged USB and successfully paired the Pixel. BlueZ subsequently
 reported the Pixel 7a paired, bonded, trusted and connected, and LIVI resumed
 USB video. The saved projection configuration remained 1280×800 at 30 fps;
 the decoded video tier is 1280×720. The current original crop is left=64,
@@ -998,20 +998,20 @@ top=0, visible=1152×720; Navigation displays the full 1280×720 picture and
 converts input through that original crop.
 
 After loading the corrected relay, the initial physical Goodix tap check
-passed for both down and up through WebKit and the native bridge. The user
+passed for both down and up through WebKit and the native bridge. I
 then confirmed **taps and drags work in Vehicle Console Navigation**. The
 relay subsequently counted 209 native frames, with 12 downs, 205 moves and
 12 ups. The final lease was inactive, with every observed down matched by
-an up. These counters establish input delivery; the user's confirmation
+an up. These counters establish input delivery; my confirmation
 establishes the map reacted. Physical pinch behaviour has not been confirmed.
 An additional worker-recovery test passed after adding a retry delay for a
 disconnected relay (22 local relay/worker tests). The opt-in physical probe
 now also exercises move events; its automated drag run was deferred because
-the user had opened the Console for the successful manual test.
+I had opened the Console for the successful manual test.
 
 ### Android Auto exit from the Navigation portal
 
-The user reported that AA's exit action revealed a crop of LIVI's full UI
+I reported that AA's exit action revealed a crop of LIVI's full UI
 inside the Navigation aperture. The native helper previously checked only
 session video availability, which remains true when AA yields to LIVI.
 It now reads the core's main front selection with a bounded IPC timeout and,
@@ -1038,7 +1038,7 @@ including the different measurement stages and the retained 30 fps baseline.
 
 ## RadioSat Bluetooth audio versus Sony bench test (6 December 2026)
 
-The user reports unreliable/choppy music through the Renault Wind's
+I found unreliable/choppy music through the Renault Wind's
 My_Radiosat, while a connected Sony CMT-X5CDB sounds acceptable. Live
 inspection found Sony selected in LIVI and running **aptX**, S24LE/48 kHz,
 with a 1024-frame PipeWire graph quantum. The current board runs
@@ -1061,7 +1061,7 @@ Standard SBC negotiated S16LE/48 kHz and produced **25 running graph samples
 with zero errors**, using the same 1024-frame quantum. The original aptX
 profile, volume, mute states and stream routing were restored; nine subsequent
 running aptX samples also had zero errors. No listening assessment was made
-while the user was away. This weakens a general SBC/board scheduling-failure
+while I was away. This weakens a general SBC/board scheduling-failure
 explanation but cannot exclude a RadioSat-specific codec/transport problem,
 different RF conditions or additional Bluetooth connections in the car.
 
@@ -1111,7 +1111,7 @@ negotiation before applying a compatibility change, not proof of its cause.
 
 ## 6 December 2026 — RadioSat media controls and metadata
 
-The user confirmed the UNO Q was selected as an **audio device** on the
+I confirmed the UNO Q was selected as an **audio device** on the
 RadioSat. Its cached A2DP Audio Sink and AVRCP remote-control services support
 using the music-player path; changing it to a telephone is not required for
 the implemented music output. Its precise Bluetooth/AVRCP versions, metadata
@@ -1179,7 +1179,7 @@ https://github.com/WebKit/WebKit/blob/webkitgtk-2.48.3/Source/WebCore/platform/a
 
 ## 6 December 2026 — Sony resume and LIVI playback-status synchronization
 
-The user confirmed Sony pause/next/previous worked, but pressing its button to
+I confirmed Sony pause/next/previous worked, but pressing its button to
 resume left music paused. LIVI logged repeated `remote input Pause`. At the
 same time the Pixel's BlueZ MediaPlayer1 status was paused while LIVI's native
 receiver-facing player still advertised Playing. The phone's exported MPRIS
@@ -1197,7 +1197,7 @@ Inspection of the exact LIVI source pinned by this repository established:
 
 After confirming the Pixel was paused, sending only the supported
 `playback-status paused` command caused LIVI to advertise Paused. The next
-physical Sony press produced `remote input Play`, and the user confirmed
+physical Sony press produced `remote input Play`, and I confirmed
 **Music resumes**. This isolates stale receiver-facing status as the resume
 fault on this bench setup.
 
@@ -1205,7 +1205,7 @@ Added `scripts/bluetooth-playback-status.py` and a persistent user service,
 installed by `configure-bluetooth-media.sh` and the base installer. It selects
 only the single active Android Auto phone from LIVI's device/session state,
 and reads that session's now-playing status. A first version used only
-BlueZ MediaPlayer1.Status, and the user's repeated physical Sony test still
+BlueZ MediaPlayer1.Status, and my repeated physical Sony test still
 failed to resume. Live AA media-action tests showed AA playing toggling
 true/false correctly while the Pixel's Bluetooth status stayed playing;
 Bluetooth-only Pause calls also left that status unchanged. The final
@@ -1255,7 +1255,7 @@ https://github.com/f-io/LIVI/blob/60e2d6572e775d81e6529cbef2a08e85c17b4ce3/nativ
 
 ## 6 December 2026 — Sony timeout and receiver reconnect recovery
 
-The user reported a Sony Bluetooth timeout followed by failed reconnects.
+I reported a Sony Bluetooth timeout followed by failed reconnects.
 BlueZ still reported the Sony paired, trusted and connected, but PipeWire
 offered only its audio-gateway profile and exposed a Sony input stream.
 There was no Sony playback sink. Earlier WirePlumber logs recorded a playback
@@ -1306,6 +1306,6 @@ changed AA state in approximately one second; the reported native PCM queue
 was approximately 0.27–0.81 s during that comparison. These later observations
 do not reproduce or resolve the earlier audible delay/resume failure. No
 additional control-routing or buffer change was deployed from this trace.
-The user left for an in-car test with USB AA playing and the persistent
+I left for an in-car test with USB AA playing and the persistent
 RadioSat capture service verified enabled/running; its car report was still
 absent. Sony physical button resume remains an open issue.

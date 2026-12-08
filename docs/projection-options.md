@@ -6,7 +6,7 @@
 The current setup retains stock LIVI 10.6.0. Wireless Android Auto showed
 sluggish map movement and music stutter through both wired and Bluetooth audio
 outputs. The successful USB session now feels smoother and keeps music clean,
-according to the user's bench test. Repeated automatic attempts to reach
+according to my bench test. Repeated automatic attempts to reach
 absent OBD/audio devices remain deferred while projection is active because
 earlier traces implicated shared-radio activity.
 
@@ -16,7 +16,7 @@ earlier traces implicated shared-radio activity.
 | Targeted LIVI fork | Can instrument/repair transport, media queues and decode pacing directly. Keeps the existing receiver protocol. | ARM64 build/release pipeline, regression tests, upstream licence/NOTICE and versioned deployment. |
 | Independent native receiver | Lets Vehicle Console own projection and its navigation layout. | Android Auto negotiation/TLS, USB and wireless bring-up, codec/audio pipelines, input/focus/microphone and reconnect handling. A new UI alone does not replace these. |
 
-USB is the preferred connection for this tested setup based on the user's
+USB is the preferred connection for this tested setup based on my
 Maps/music assessment and the video-delivery samples below. It retains the
 same receiver and hardware decoder. The stock 10.5.0 comparison did not
 establish a regression, and its temporary rotation was restored.
@@ -38,7 +38,7 @@ decoded AA video is 1280×720. Navigation fits the full video into its portal.
 | AA transport | Observed moving-map video delivery | Maps and music assessment |
 | --- | --- | --- |
 | Wi-Fi, 2.4 GHz | The 5 December controlled-swipe trace measured about 8–11 display-sink records/s. A separate receiver trace showed arrival gaps up to 687 ms. | Earlier map panning/scrolling felt sluggish; music stutter was reported through wired and Bluetooth audio outputs. |
-| USB, replacement powered dongle | Four five-second feed reports near the panning exercise counted 149, 139, 149 and 141 incoming/pushed video records: about 28–30 records/s, with no reported feed drops in those windows. | The user reported Maps felt “way smoother” and music stayed clean. Inspected audio telemetry reported no rebuffers or underruns. |
+| USB, replacement powered dongle | Four five-second feed reports near the panning exercise counted 149, 139, 149 and 141 incoming/pushed video records: about 28–30 records/s, with no reported feed drops in those windows. | Maps felt “way smoother” to me and music stayed clean. Inspected audio telemetry reported no rebuffers or underruns. |
 
 These samples were taken at different times and at different pipeline stages;
 the USB counter windows were not synchronized precisely to the gestures.
@@ -167,7 +167,7 @@ tail -n 20 ~/.config/LIVI/log/output.log
 
 Verify music, map scrolling, touch and the app before retaining any wired mode.
 The trial controller schedules rollback; it does not install a permanent
-forced-host override. The successful dongle test used the user's JCTL jumper.
+forced-host override. The successful dongle test used my JCTL jumper.
 
 To finish early from SSH:
 
@@ -196,7 +196,7 @@ After changing to another dongle, the board reached **host mode** while drawing
 USB power as a sink, and the phone enumerated in Android Open Accessory mode.
 LIVI completed the wired handshake and channel setup, but closed each session
 on a ping timeout with no received video/audio frames while wireless Android
-Auto was disabled on the phone. The user re-enabled that phone setting and
+Auto was disabled on the phone. I re-enabled that phone setting and
 projection then worked. LIVI logs explicitly confirm **projection over USB**
 with hardware H.265 decoding, rather than a wireless video session. Retain
 that phone setting for this tested setup; it does not prove a universal
@@ -205,7 +205,7 @@ requirement for wired Android Auto. The H.264 comparison was not active.
 Recent busy intervals delivered approximately 28–30 video records per second
 with no reported feed drops. These are incoming/output-feed counters, not
 physical display presentation measurements. The two dongles were tested with
-the JCTL jumper fitted by the user; success with the replacement alone does
+the JCTL jumper I fitted; success with the replacement alone does
 not establish whether the jumper is necessary.
 
 ## Fork and independent-app boundaries

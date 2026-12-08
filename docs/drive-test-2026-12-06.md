@@ -1,6 +1,6 @@
 # Drive report: 6 December 2026
 
-The user reports RadioSat pairing without a working connection, occasional
+I found RadioSat pairing without a working connection, occasional
 incomplete boots, slow startup, a Pixel wired-AA reconnect loop, blocked OBD
 code clearing and a G meter held near 1 g. Wi-Fi projection remained usable
 but sluggish; audio otherwise worked. This replaces the earlier assumption
@@ -56,7 +56,7 @@ python3 ~/unoq-car-computer/scripts/probe-wired-projection.py \
   --output /tmp/unoq-usb-drive-report.json
 ```
 
-The user's earlier USB comparison reported smoother Maps and clean music.
+My earlier USB comparison reported smoother Maps and clean music.
 During this drive the Wi-Fi fallback worked but felt sluggish. Those are user
 observations; this drive did not produce a controlled, measured USB-versus-Wi-Fi
 FPS comparison. Neither observation proves the cause of the USB reconnect loop.

@@ -77,3 +77,7 @@ Images were resized proportionally to 1280×768 and saved as optimized PNGs for 
 On December 2, 2026 the pinned LIVI compositor had no standard screenshot-capture protocol exposed in its source. The readable `/dev/fb0` buffer contained a single colour and did not represent the active DRM kiosk. No blank framebuffer image is presented as a hardware screenshot.
 
 Future hardware photos or captures should identify the board/version and distinguish live vehicle data from demonstrations. Review images for phone notifications, location, credentials and other personal details before committing them.
+
+In `vehicle-console-settings-obd.png` and `vehicle-console-settings-audio.png` the
+real Bluetooth addresses of the adapter and receiver were replaced with the
+placeholder `AA:BB:CC:DD:EE:FF` before publishing.

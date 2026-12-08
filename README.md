@@ -9,7 +9,7 @@ LIVI runs projection; Vehicle Console runs alongside it. This repository pins
 the software and supplies the board configuration, installer and app packages.
 **Based on LIVI by Lasse Heitgres.**
 
-[Install](docs/setup.md) · [Vehicle Console](docs/vehicle-console.md) ·
+[Hardware](docs/hardware.md) · [Install](docs/setup.md) · [Vehicle Console](docs/vehicle-console.md) ·
 [Themes](docs/themes.md) · [Race Monitor](docs/race-monitor.md) · [OBD / internet / Cloud](docs/integrations.md) ·
 [Troubleshooting](docs/use-and-troubleshooting.md) · [Update / recovery](docs/maintenance.md)
 
@@ -46,6 +46,17 @@ Checks were made on December 2–6, 2026, using a 4 GB UNO Q, Debian 13.2 and
 LIVI 10.6.0. The tested board now runs Arduino kernel `7.0.14-arduino1+`, with
 the former kernel retained. [Validation](docs/validation.md) distinguishes board tests from
 features still awaiting the car or Cloud provisioning.
+
+## Hardware
+
+- Arduino UNO Q (tested on 4 GB)
+- Waveshare UNO-Q-DSI-TOUCH-10.1A display with its media carrier
+- A USB PD 12 V car charger
+- An Android phone with Android Auto
+- A Bluetooth Classic ELM327 OBD2 adapter
+- Optional: Modulino Movement, a powered USB-C PD/OTG hub for wired Android Auto, and the 3D-printed case and mounts in [`cad/`](cad/README.md)
+
+[Full parts list, screws and print settings](docs/hardware.md).
 
 ## Install
 
@@ -144,7 +155,7 @@ projection is active, avoiding repeated paging of an absent device on the
 shared radio. **Reconnect / Connect & use** always requests a new attempt.
 
 [USB Android Auto](docs/projection-options.md) is verified on this board with
-hardware H.265 decoding at the retained 30 fps setting. The user reports
+hardware H.265 decoding at the retained 30 fps setting. I found
 smoother Maps and clean music compared with Wi-Fi. The guide records the
 performance samples, powered-dongle setup and timed USB/ADB rollback trial,
 and compares a targeted LIVI fork with replacing the projection receiver.
@@ -207,5 +218,12 @@ repository source and App Lab’s imported app are separate directories.
 | `config/` | Version pins, board defaults and audio/native colour presets. |
 | `tests/`, `docs/` | Contract tests, setup, screenshots and evidence. |
 
-LIVI retains its GPL-3.0-or-later licence and attribution terms. Paired-device
-data, credentials, recordings and downloaded artifacts are excluded from Git.
+## Licence
+
+This project is licensed under the [Mozilla Public License 2.0](LICENSE). LIVI is
+downloaded at install time, not included here, and keeps its GPL-3.0-or-later
+licence and attribution terms; the LIVI screenshots in `docs/screenshots/` are
+covered by LIVI's licence ([NOTICE](docs/screenshots/NOTICE)).
+
+Paired-device data, credentials, recordings and downloaded artifacts are
+excluded from Git.

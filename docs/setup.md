@@ -1,6 +1,6 @@
 # Install the complete head unit
 
-[Overview](../README.md) · [Update / recovery](maintenance.md)
+[Overview](../README.md) · [Hardware](hardware.md) · [Update / recovery](maintenance.md)
 
 Install two parts: **LIVI and the board services**, then the **Vehicle Console
 App Lab app**. Modulino Movement is optional and has its own MCU sketch.
@@ -14,7 +14,7 @@ App Lab app**. Modulino Movement is optional and has its own MCU sketch.
 | Arduino App Lab | Installed and able to connect to the UNO Q. |
 | Internet on the board | Needed for Debian packages and first App Lab preparation. |
 | Board’s `arduino` sudo password | Used only for base Linux installation. |
-| Mac/Linux computer | Python 3, Git, ADB and access to this private repository. |
+| Mac/Linux computer | Python 3, Git and ADB. |
 
 The installer expects the carrier setup to be complete. On the tested board,
 `display=10-dsi-touch-a` is enabled and both cameras are disabled. It does not
