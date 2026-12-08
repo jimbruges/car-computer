@@ -1,3 +1,6 @@
+# Optional diagnostic, not installed by install.sh. It waits for the receiver named after
+# --wait-for-receiver (My_Radiosat is the author's car stereo): change it to your receiver's
+# Bluetooth name before enabling. See docs/use-and-troubleshooting.md.
 [Unit]
 Description=One-time RadioSat Bluetooth playback metadata capture
 After=pipewire.service pipewire-pulse.service wireplumber.service

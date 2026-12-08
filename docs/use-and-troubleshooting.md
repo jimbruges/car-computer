@@ -19,7 +19,7 @@ reduces backend work and enables the supported CPU performance governor
 while LIVI runs. These changes and a stock-compositor/output trial did not
 resolve the earlier Wi-Fi scrolling/map lag. Hardware H.264 did not resolve
 it; the HEVC baseline was restored. USB AA now feels smoother and keeps music
-clean in the user's bench assessment. Busy USB feed samples reached about
+clean in my bench assessment. Busy USB feed samples reached about
 28–30 records/s, compared with about 8–11 sink records/s in the earlier
 Wi-Fi moving-map trace; these different samples do not measure physical
 display FPS. See the [USB/Wi-Fi comparison](projection-options.md#usb-versus-wi-fi-observed-performance-6-december-2026).
@@ -75,7 +75,7 @@ display speaker DAC when disabled. Enabled permits speaker playback only for
 the display speaker output. Mono LineOut and the display speakers share this
 route; disabling it silences both. Use the stereo jack for external aux audio.
 
-Keep **Disable Audio** off. Start with **Head Unit** volume around 20%, then adjust. The output choice is optional and can be changed in the same menu. Android Auto music through the display speakers was confirmed by the user on December 2, 2026. Jack playback and calls still need separate listening tests.
+Keep **Disable Audio** off. Start with **Head Unit** volume around 20%, then adjust. The output choice is optional and can be changed in the same menu. Android Auto music through the display speakers was confirmed by me on December 2, 2026. Jack playback and calls still need separate listening tests.
 
 On this board, the default PipeWire `S24_LE` hardware format was silent even with an active stream and unmuted controls. A controlled tone through ALSA `S16_LE` was audible; setting PipeWire to `S16LE` at 48 kHz made both built-in playback routes audible through the speakers. The installer copies [the scoped WirePlumber rule](../config/wireplumber/51-unoq-pcm-format.conf) into `~/.config/wireplumber/wireplumber.conf.d/`. It changes only the UNO Q's two built-in playback nodes and preserves output selection and volume settings. This is an observed compatibility workaround, not a diagnosis of the underlying driver defect. Revalidate after kernel or audio-stack updates.
 
@@ -120,7 +120,7 @@ projection connection, rather than Humdrum's incoming Bluetooth music stream.
 Humdrum also found a Bluetooth UART RX-DMA defect on the older `7.0.0` kernel,
 fixed by Arduino's `7.0.14-arduino1+` package. This board booted that official
 package on December 5, 2026; display, touch, soundcard and WebUI passed its
-trial checks. The old kernel/device trees remain available. The user still
+trial checks. The old kernel/device trees remain available. I still
 reports projection stutter. [Package pin and rollback](maintenance.md#radio-kernel-update).
 The audio updater above does not update the kernel.
 
@@ -128,14 +128,14 @@ Direct Wi-Fi pings to the Pixel ranged from 2.7 to 273 ms in a stock-LIVI
 comparison with the diagnostics app stopped. Strong signal and spare board CPU
 capacity do not establish a low-latency link. Immediate TCP acknowledgements,
 priority-marked packets and live AP power-saving trials did not establish a
-usable improvement. The user found Android Auto's **Unrestricted** battery
+usable improvement. I found Android Auto's **Unrestricted** battery
 setting helped audio somewhat; frequent interruptions and UI lag remained.
 
 ### Projection audio buffering
 
 The December 5 comparison found stereo PCM arrival pauses of 485–886 ms
 before GStreamer playback. PipeWire's short monitor runs had no xruns;
-granting LIVI real-time priority alone did not remove the user's choppiness.
+granting LIVI real-time priority alone did not remove the choppiness I heard.
 These measurements locate delivery stalls, but do not establish whether
 their cause is the phone, radio or upstream processing.
 
